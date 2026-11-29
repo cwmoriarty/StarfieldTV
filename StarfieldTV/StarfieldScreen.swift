@@ -1,0 +1,886 @@
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+import IOKit.pwr_mgt
+#endif
+
+private struct FlatButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.78 : 1)
+    }
+}
+
+private enum UIMetrics {
+    #if os(tvOS)
+    static let screenHPad: CGFloat = 80
+    static let screenVPad: CGFloat = 60
+    static let panelWidth: CGFloat = 620
+    static let titleBarHeight: CGFloat = 56
+    static let titleFont: CGFloat = 24
+    static let subtitleFont: CGFloat = 20
+    static let rowFont: CGFloat = 23
+    static let arrowFont: CGFloat = 19
+    static let rowHeight: CGFloat = 48
+    static let rowSpacing: CGFloat = 6
+    static let sectionPadH: CGFloat = 24
+    static let sectionPadV: CGFloat = 20
+    static let legendFont: CGFloat = 18
+    static let buttonFont: CGFloat = 22
+    static let buttonMinWidth: CGFloat = 140
+    static let buttonHeight: CGFloat = 48
+    static let hudFont: CGFloat = 26
+    static let hudBottomPad: CGFloat = 64
+    static let introPromptFont: CGFloat = 26
+    static let introBottomPad: CGFloat = 64
+    static let introMaxW: CGFloat = 1080
+    static let introMaxH: CGFloat = 340
+    #else
+    static let screenHPad: CGFloat = 32
+    static let screenVPad: CGFloat = 32
+    static let panelWidth: CGFloat = 420
+    static let titleBarHeight: CGFloat = 40
+    static let titleFont: CGFloat = 16
+    static let subtitleFont: CGFloat = 14
+    static let rowFont: CGFloat = 15
+    static let arrowFont: CGFloat = 13
+    static let rowHeight: CGFloat = 34
+    static let rowSpacing: CGFloat = 4
+    static let sectionPadH: CGFloat = 16
+    static let sectionPadV: CGFloat = 14
+    static let legendFont: CGFloat = 12
+    static let buttonFont: CGFloat = 14
+    static let buttonMinWidth: CGFloat = 92
+    static let buttonHeight: CGFloat = 34
+    static let hudFont: CGFloat = 16
+    static let hudBottomPad: CGFloat = 36
+    static let introPromptFont: CGFloat = 16
+    static let introBottomPad: CGFloat = 36
+    static let introMaxW: CGFloat = 680
+    static let introMaxH: CGFloat = 220
+    #endif
+}
+
+private final class DisplaySleepController {
+    #if os(macOS)
+    private var assertionID: IOPMAssertionID = 0
+    private var isHeld = false
+
+    deinit {
+        setPreventSleep(false)
+    }
+    #endif
+
+    func setPreventSleep(_ prevent: Bool) {
+        #if canImport(UIKit)
+        UIApplication.shared.isIdleTimerDisabled = prevent
+        #elseif os(macOS)
+        if prevent && !isHeld {
+            let reason = "StarfieldTV active screensaver" as CFString
+            let result = IOPMAssertionCreateWithName(
+                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                reason,
+                &assertionID
+            )
+            isHeld = (result == kIOReturnSuccess)
+        } else if !prevent && isHeld {
+            IOPMAssertionRelease(assertionID)
+            assertionID = 0
+            isHeld = false
+        }
+        #endif
+    }
+}
+
+private struct AutoCycleKey: Equatable {
+    let interval: AutoCycleInterval
+    let active: Bool
+}
+
+struct StarfieldScreen: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @AppStorage("screensaverMode") private var mode: ScreensaverMode = .starfield
+    @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
+    @AppStorage("starDensity") private var density: StarDensity = .normal
+    @AppStorage("displayPalette") private var palette: DisplayPalette = .ega
+    @AppStorage("crtScanlines") private var scanlines = false
+    @AppStorage("clockFormat") private var clockFormat: ClockFormat = .off
+    @AppStorage("autoCycleInterval") private var autoCycle: AutoCycleInterval = .off
+
+    @State private var sleepController = DisplaySleepController()
+    @State private var paused = false
+    @State private var showIntro: Bool = {
+        #if DEBUG
+        return !CommandLine.arguments.contains("-openSetup")
+        #else
+        return true
+        #endif
+    }()
+    @State private var showControls: Bool = {
+        #if DEBUG
+        return CommandLine.arguments.contains("-openSetup")
+        #else
+        return false
+        #endif
+    }()
+    @State private var saved = SettingsSnapshot()
+    @State private var hudMessage: String?
+    @State private var hudToken = 0
+    @FocusState private var canvasFocused: Bool
+
+    private var isSimulationPaused: Bool {
+        paused || scenePhase != .active
+    }
+
+    private var autoCycleKey: AutoCycleKey {
+        AutoCycleKey(
+            interval: autoCycle,
+            active: scenePhase == .active && !paused && !showControls && !showIntro
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            StarfieldView(
+                speed: speed,
+                paused: isSimulationPaused,
+                reduceMotion: reduceMotion,
+                mode: mode,
+                density: density,
+                palette: palette,
+                scanlines: scanlines
+            )
+            .equatable()
+            .ignoresSafeArea()
+
+            if clockFormat != .off && !showIntro {
+                RetroClockOverlay(format: clockFormat, palette: palette)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+
+            if !showControls {
+                Button {
+                    if showIntro { showIntro = false }
+                    openSettings()
+                } label: {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(FlatButtonStyle())
+                .focusEffectDisabled()
+                .focused($canvasFocused)
+                .defaultFocus($canvasFocused, true)
+                .accessibilityLabel("Starfield screensaver. Press Select for setup.")
+            } else {
+                #if os(macOS)
+                // Clicking outside the side-docked inspector on macOS accepts and closes Setup
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: acceptSettings)
+                #endif
+            }
+
+            if showIntro {
+                IntroOverlay(palette: palette)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            } else if showControls {
+                HStack(spacing: 0) {
+                    SetupPanel(
+                        mode: $mode,
+                        speed: $speed,
+                        density: $density,
+                        palette: $palette,
+                        scanlines: $scanlines,
+                        clockFormat: $clockFormat,
+                        autoCycle: $autoCycle,
+                        paused: $paused,
+                        onReset: resetToDefaults,
+                        onCancel: cancelSettings,
+                        onDone: acceptSettings
+                    )
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, UIMetrics.screenHPad)
+                .padding(.vertical, UIMetrics.screenVPad)
+                .transition(.opacity)
+            } else if let hudMessage {
+                VStack {
+                    Spacer()
+                    QuickStatusHUD(message: hudMessage, palette: palette)
+                        .padding(.bottom, UIMetrics.hudBottomPad)
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
+        .onAppear {
+            #if DEBUG
+            if showControls {
+                saved = currentSnapshot()
+            }
+            #endif
+            updateIdleState()
+        }
+        .onDisappear {
+            sleepController.setPreventSleep(false)
+        }
+        .onChange(of: paused) { _, _ in
+            updateIdleState()
+        }
+        .onChange(of: scenePhase) { _, _ in
+            updateIdleState()
+        }
+        .onChange(of: showControls) { _, visible in
+            if !visible {
+                canvasFocused = true
+            }
+            updateIdleState()
+        }
+        .onMoveCommand { direction in
+            guard !showControls else { return }
+            handleCanvasDirection(direction)
+        }
+        #if os(tvOS)
+        .onPlayPauseCommand(perform: togglePlayback)
+        .onExitCommand(perform: showControls ? cancelSettings : (showIntro ? dismissIntro : nil))
+        #endif
+        #if os(macOS)
+        .onKeyPress(.space) {
+            togglePlayback()
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            if showControls {
+                cancelSettings()
+                return .handled
+            } else if showIntro {
+                dismissIntro()
+                return .handled
+            }
+            return .ignored
+        }
+        .onKeyPress(.leftArrow) {
+            guard !showControls else { return .ignored }
+            handleCanvasDirection(.left)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            guard !showControls else { return .ignored }
+            handleCanvasDirection(.right)
+            return .handled
+        }
+        .onKeyPress(.upArrow) {
+            guard !showControls else { return .ignored }
+            handleCanvasDirection(.up)
+            return .handled
+        }
+        .onKeyPress(.downArrow) {
+            guard !showControls else { return .ignored }
+            handleCanvasDirection(.down)
+            return .handled
+        }
+        #endif
+        .task(id: showIntro) {
+            guard showIntro else { return }
+            try? await Task.sleep(for: .seconds(3.5))
+            guard !Task.isCancelled else { return }
+            dismissIntro()
+        }
+        .task(id: hudToken) {
+            guard hudMessage != nil else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                hudMessage = nil
+            }
+        }
+        .task(id: autoCycleKey) {
+            guard autoCycleKey.active, let seconds = autoCycleKey.interval.seconds else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(seconds))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    mode = mode.stepped(by: 1)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func handleCanvasDirection(_ direction: MoveCommandDirection) {
+        if showIntro {
+            withAnimation(.easeOut(duration: 0.2)) { showIntro = false }
+        }
+        switch direction {
+        case .left:
+            mode = mode.stepped(by: -1)
+            showHUD(mode.rawValue)
+        case .right:
+            mode = mode.stepped(by: 1)
+            showHUD(mode.rawValue)
+        case .up:
+            let next = speed.stepped(by: 1)
+            if next != speed { speed = next }
+            showHUD("Speed \(speed.label)")
+        case .down:
+            let next = speed.stepped(by: -1)
+            if next != speed { speed = next }
+            showHUD("Speed \(speed.label)")
+        @unknown default:
+            openSettings()
+        }
+    }
+
+    private func togglePlayback() {
+        if showIntro {
+            dismissIntro()
+        } else {
+            paused.toggle()
+            if !showControls {
+                showHUD(paused ? "Paused" : "Resumed")
+            }
+        }
+    }
+
+    private func currentSnapshot() -> SettingsSnapshot {
+        SettingsSnapshot(
+            mode: mode,
+            speed: speed,
+            density: density,
+            palette: palette,
+            scanlines: scanlines,
+            clockFormat: clockFormat,
+            autoCycle: autoCycle,
+            paused: paused
+        )
+    }
+
+    private func updateIdleState() {
+        let activeUnpaused = (scenePhase == .active && !paused)
+        sleepController.setPreventSleep(activeUnpaused)
+        #if os(macOS)
+        if activeUnpaused && !showControls {
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
+        #endif
+    }
+
+    private func showHUD(_ text: String) {
+        hudToken += 1
+        withAnimation(.easeOut(duration: 0.14)) {
+            hudMessage = text
+        }
+    }
+
+    private func dismissIntro() {
+        withAnimation(.easeInOut(duration: 0.32)) { showIntro = false }
+    }
+
+    private func openSettings() {
+        hudMessage = nil
+        saved = currentSnapshot()
+        withAnimation(.easeOut(duration: 0.16)) { showControls = true }
+    }
+
+    private func resetToDefaults() {
+        mode = .starfield
+        palette = .ega
+        speed = .normal
+        density = .normal
+        scanlines = false
+        clockFormat = .off
+        autoCycle = .off
+        paused = false
+    }
+
+    private func acceptSettings() {
+        withAnimation(.easeOut(duration: 0.16)) { showControls = false }
+    }
+
+    private func cancelSettings() {
+        mode = saved.mode
+        speed = saved.speed
+        density = saved.density
+        palette = saved.palette
+        scanlines = saved.scanlines
+        clockFormat = saved.clockFormat
+        autoCycle = saved.autoCycle
+        paused = saved.paused
+        withAnimation(.easeOut(duration: 0.16)) { showControls = false }
+    }
+}
+
+private enum SetupItem: Hashable, CaseIterable {
+    case effect
+    case palette
+    case speed
+    case density
+    case scanlines
+    case clock
+    case autoCycle
+    case motion
+    case done
+    case cancel
+    case reset
+
+    static let settingRows: [SetupItem] = [
+        .effect, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
+    ]
+}
+
+struct SetupPanel: View {
+    @Binding var mode: ScreensaverMode
+    @Binding var speed: StarSpeed
+    @Binding var density: StarDensity
+    @Binding var palette: DisplayPalette
+    @Binding var scanlines: Bool
+    @Binding var clockFormat: ClockFormat
+    @Binding var autoCycle: AutoCycleInterval
+    @Binding var paused: Bool
+    let onReset: () -> Void
+    let onCancel: () -> Void
+    let onDone: () -> Void
+
+    @FocusState private var focus: SetupItem?
+    @Namespace private var footerScope
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("STARFIELD.EXE")
+                    .font(.system(size: UIMetrics.titleFont, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.titleBarText)
+                Spacer()
+                Text("Setup")
+                    .font(.system(size: UIMetrics.subtitleFont, weight: .medium, design: .monospaced))
+                    .foregroundStyle(palette.titleBarText.opacity(0.85))
+            }
+            .padding(.horizontal, UIMetrics.sectionPadH)
+            .frame(height: UIMetrics.titleBarHeight)
+            .background(palette.titleBarBackground)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(palette.borderOuter).frame(height: 2)
+            }
+
+            VStack(spacing: UIMetrics.rowSpacing) {
+                stepperRow("Effect", value: mode.rawValue, item: .effect) { delta in
+                    mode = mode.stepped(by: delta)
+                }
+                stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
+                    palette = palette.stepped(by: delta)
+                }
+                stepperRow("Speed", value: speed.label, item: .speed) { delta in
+                    speed = speed.stepped(by: delta, wrap: true)
+                }
+                stepperRow("Density", value: density.rawValue, item: .density) { delta in
+                    density = density.stepped(by: delta)
+                }
+                stepperRow("Scanlines", value: scanlines ? "On" : "Off", item: .scanlines) { _ in
+                    scanlines.toggle()
+                }
+                stepperRow("Clock", value: clockFormat.rawValue, item: .clock) { delta in
+                    clockFormat = clockFormat.stepped(by: delta)
+                }
+                stepperRow("Auto-Cycle", value: autoCycle.rawValue, item: .autoCycle) { delta in
+                    autoCycle = autoCycle.stepped(by: delta)
+                }
+                stepperRow("Motion", value: paused ? "Paused" : "Running", item: .motion) { _ in
+                    paused.toggle()
+                }
+            }
+            .padding(.horizontal, UIMetrics.sectionPadH)
+            .padding(.vertical, UIMetrics.sectionPadV)
+            #if os(tvOS)
+            .focusSection()
+            #endif
+            .onMoveCommand { direction in
+                switch direction {
+                case .left:
+                    stepFocusedItem(by: -1)
+                case .right:
+                    stepFocusedItem(by: 1)
+                default:
+                    break
+                }
+            }
+
+            Rectangle()
+                .fill(palette.borderInner)
+                .frame(height: 2)
+                .padding(.horizontal, UIMetrics.sectionPadH)
+
+            VStack(alignment: .leading, spacing: 12) {
+                #if os(tvOS)
+                let legend = "◀▶ or Select to adjust  ·  Menu to revert"
+                #else
+                let legend = "◀▶ or Click to adjust  ·  Esc to revert"
+                #endif
+                Text(legend)
+                    .font(.system(size: UIMetrics.legendFont, weight: .regular, design: .monospaced))
+                    .foregroundStyle(palette.secondaryText)
+
+                // Done placed first & preferred in footerScope so swiping Down never lands on Reset
+                HStack(spacing: 12) {
+                    actionButton("Done", item: .done, isDefault: true, action: onDone)
+                        #if os(tvOS)
+                        .prefersDefaultFocus(true, in: footerScope)
+                        #endif
+                    actionButton("Cancel", item: .cancel, action: onCancel)
+                    Spacer(minLength: 0)
+                    actionButton("Reset", item: .reset, action: onReset)
+                }
+                #if os(tvOS)
+                .focusScope(footerScope)
+                .focusSection()
+                #endif
+            }
+            .padding(.horizontal, UIMetrics.sectionPadH)
+            .padding(.vertical, UIMetrics.sectionPadV)
+        }
+        .frame(width: UIMetrics.panelWidth)
+        .background(Color.black.opacity(0.92))
+        .overlay(Rectangle().stroke(palette.borderOuter, lineWidth: 2))
+        .overlay(Rectangle().stroke(palette.borderInner, lineWidth: 2).padding(6))
+        .background(alignment: .topLeading) {
+            Canvas { context, size in
+                var shadow = Path()
+                shadow.addRect(CGRect(x: size.width - 8, y: 8, width: 8, height: size.height - 8))
+                shadow.addRect(CGRect(x: 8, y: size.height - 8, width: size.width - 16, height: 8))
+                context.fill(shadow, with: .color(palette.borderInner.opacity(0.75)))
+            }
+            .padding(.trailing, -8)
+            .padding(.bottom, -8)
+            .allowsHitTesting(false)
+        }
+        .defaultFocus($focus, .effect)
+        #if os(macOS)
+        .onKeyPress(.leftArrow) {
+            guard let focus, SetupItem.settingRows.contains(focus) else { return .ignored }
+            stepFocusedItem(by: -1)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            guard let focus, SetupItem.settingRows.contains(focus) else { return .ignored }
+            stepFocusedItem(by: 1)
+            return .handled
+        }
+        .onKeyPress(.downArrow) {
+            moveMacFocus(by: 1)
+            return .handled
+        }
+        .onKeyPress(.upArrow) {
+            moveMacFocus(by: -1)
+            return .handled
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private func moveMacFocus(by delta: Int) {
+        let order: [SetupItem] = SetupItem.settingRows + [.done, .cancel, .reset]
+        guard let current = focus, let idx = order.firstIndex(of: current) else {
+            focus = .effect
+            return
+        }
+        let next = min(max(idx + delta, 0), order.count - 1)
+        focus = order[next]
+    }
+    #endif
+
+    private func stepFocusedItem(by delta: Int) {
+        switch focus {
+        case .effect: mode = mode.stepped(by: delta)
+        case .palette: palette = palette.stepped(by: delta)
+        case .speed: speed = speed.stepped(by: delta, wrap: true)
+        case .density: density = density.stepped(by: delta)
+        case .scanlines: scanlines.toggle()
+        case .clock: clockFormat = clockFormat.stepped(by: delta)
+        case .autoCycle: autoCycle = autoCycle.stepped(by: delta)
+        case .motion: paused.toggle()
+        default: break
+        }
+    }
+
+    private func stepperRow(
+        _ label: String,
+        value: String,
+        item: SetupItem,
+        onStep: @escaping (Int) -> Void
+    ) -> some View {
+        let isFocused = focus == item
+        return Button {
+            focus = item
+            onStep(1)
+        } label: {
+            HStack(spacing: 12) {
+                Text(label)
+                    .font(.system(size: UIMetrics.rowFont, weight: .medium, design: .monospaced))
+                    .foregroundStyle(isFocused ? palette.focusText : palette.primaryText)
+
+                Spacer(minLength: 12)
+
+                HStack(spacing: 6) {
+                    Text(isFocused ? "◀" : " ")
+                        .font(.system(size: UIMetrics.arrowFont, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : .clear)
+
+                    Text(value)
+                        .font(.system(size: UIMetrics.rowFont, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .foregroundStyle(isFocused ? palette.focusText : palette.accent)
+
+                    Text(isFocused ? "▶" : " ")
+                        .font(.system(size: UIMetrics.arrowFont, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : .clear)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: UIMetrics.rowHeight)
+            .background(isFocused ? palette.focusBackground : Color.clear)
+            .overlay {
+                if isFocused {
+                    Rectangle().stroke(palette.borderOuter, lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FlatButtonStyle())
+        .focusEffectDisabled()
+        .focused($focus, equals: item)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: onStep(1)
+            case .decrement: onStep(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func actionButton(
+        _ title: String,
+        item: SetupItem,
+        isDefault: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        let isFocused = focus == item
+        return Button {
+            focus = item
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: UIMetrics.buttonFont, weight: isDefault ? .semibold : .medium, design: .monospaced))
+                .foregroundStyle(isFocused ? palette.focusText : (isDefault ? palette.accent : palette.secondaryText))
+                .frame(minWidth: UIMetrics.buttonMinWidth, minHeight: UIMetrics.buttonHeight)
+                .padding(.horizontal, 12)
+                .background(isFocused ? palette.focusBackground : Color.black)
+                .overlay(Rectangle().stroke(isFocused ? palette.borderOuter : palette.borderInner, lineWidth: 2))
+                .overlay {
+                    if isDefault {
+                        Rectangle()
+                            .stroke(palette.borderOuter, lineWidth: 1)
+                            .padding(-4)
+                    }
+                }
+        }
+        .buttonStyle(FlatButtonStyle())
+        .focusEffectDisabled()
+        .focused($focus, equals: item)
+    }
+}
+
+private struct QuickStatusHUD: View {
+    let message: String
+    let palette: DisplayPalette
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: UIMetrics.hudFont, weight: .semibold, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 10)
+            .background(Color.black.opacity(0.88))
+            .overlay(Rectangle().stroke(palette.borderOuter, lineWidth: 2))
+            .overlay(Rectangle().stroke(palette.borderInner, lineWidth: 1).padding(4))
+            .accessibilityLabel(message)
+    }
+}
+
+private struct IntroOverlay: View {
+    let palette: DisplayPalette
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            PixelWordmark(palette: palette)
+                .frame(maxWidth: UIMetrics.introMaxW, maxHeight: UIMetrics.introMaxH)
+            Spacer()
+            #if os(tvOS)
+            let prompt = "Press Select for setup  ·  Swipe to switch"
+            #else
+            let prompt = "Click or Return for setup  ·  Arrows to switch"
+            #endif
+            Text(prompt)
+                .font(.system(size: UIMetrics.introPromptFont, weight: .medium, design: .monospaced))
+                .foregroundStyle(palette.secondaryText)
+                .padding(.bottom, UIMetrics.introBottomPad)
+        }
+        .padding(.horizontal, UIMetrics.screenHPad)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Starfield TV. Open setup or switch modes.")
+    }
+}
+
+private struct PixelWordmark: View {
+    let palette: DisplayPalette
+
+    private static let glyphs: [Character: [String]] = [
+        "S": [
+            ".###.",
+            "#...#",
+            "#....",
+            ".###.",
+            "....#",
+            "#...#",
+            ".###."
+        ],
+        "T": [
+            "#####",
+            "..#..",
+            "..#..",
+            "..#..",
+            "..#..",
+            "..#..",
+            "..#.."
+        ],
+        "A": [
+            ".###.",
+            "#...#",
+            "#...#",
+            "#####",
+            "#...#",
+            "#...#",
+            "#...#"
+        ],
+        "R": [
+            "####.",
+            "#...#",
+            "#...#",
+            "####.",
+            "#..#.",
+            "#...#",
+            "#...#"
+        ],
+        "F": [
+            "#####",
+            "#....",
+            "#....",
+            "####.",
+            "#....",
+            "#....",
+            "#...."
+        ],
+        "I": [
+            "#####",
+            "..#..",
+            "..#..",
+            "..#..",
+            "..#..",
+            "..#..",
+            "#####"
+        ],
+        "E": [
+            "#####",
+            "#....",
+            "#....",
+            "####.",
+            "#....",
+            "#....",
+            "#####"
+        ],
+        "L": [
+            "#....",
+            "#....",
+            "#....",
+            "#....",
+            "#....",
+            "#....",
+            "#####"
+        ],
+        "D": [
+            "####.",
+            "#...#",
+            "#...#",
+            "#...#",
+            "#...#",
+            "#...#",
+            "####."
+        ],
+        "V": [
+            "#...#",
+            "#...#",
+            "#...#",
+            ".#.#.",
+            ".#.#.",
+            ".#.#.",
+            "..#.."
+        ]
+    ]
+
+    private static let wordmarkPath: Path = {
+        var path = Path()
+
+        func appendWord(_ word: String, yOffset: Int, totalCols: Int) {
+            let wordCols = word.count * 6 - 1
+            let xStart = (totalCols - wordCols) / 2
+            for (index, ch) in word.enumerated() {
+                guard let rows = glyphs[ch] else { continue }
+                let gx = xStart + index * 6
+                for (r, row) in rows.enumerated() {
+                    for (c, bit) in row.enumerated() where bit == "#" {
+                        path.addRect(CGRect(x: gx + c, y: yOffset + r, width: 1, height: 1))
+                    }
+                }
+            }
+        }
+
+        let totalCols = 53 // "STARFIELD": 9 * 6 - 1
+        appendWord("STARFIELD", yOffset: 0, totalCols: totalCols)
+        appendWord("TV", yOffset: 10, totalCols: totalCols)
+        return path
+    }()
+
+    var body: some View {
+        Canvas { context, size in
+            let cols: CGFloat = 53
+            let rows: CGFloat = 17
+            let cell = max(2, floor(min(size.width / cols, size.height / rows)))
+            let ox = floor((size.width - cols * cell) / 2)
+            let oy = floor((size.height - rows * cell) / 2)
+            let shadowOffset = max(1, floor(cell * 0.5))
+
+            var shadowContext = context
+            shadowContext.translateBy(x: ox + shadowOffset, y: oy + shadowOffset)
+            shadowContext.scaleBy(x: cell, y: cell)
+            shadowContext.fill(Self.wordmarkPath, with: .color(palette.wordmarkShadow))
+
+            var mainContext = context
+            mainContext.translateBy(x: ox, y: oy)
+            mainContext.scaleBy(x: cell, y: cell)
+            mainContext.fill(Self.wordmarkPath, with: .color(palette.wordmarkPrimary))
+        }
+        .accessibilityLabel("Starfield TV")
+    }
+}

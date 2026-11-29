@@ -1,0 +1,376 @@
+import SwiftUI
+import CoreGraphics
+
+struct StarfieldView: View, Equatable {
+    let speed: StarSpeed
+    let paused: Bool
+    let reduceMotion: Bool
+    let mode: ScreensaverMode
+    let density: StarDensity
+    let palette: DisplayPalette
+    let scanlines: Bool
+
+    @State private var clock = StarfieldClock()
+
+    static func == (lhs: StarfieldView, rhs: StarfieldView) -> Bool {
+        lhs.speed == rhs.speed &&
+        lhs.paused == rhs.paused &&
+        lhs.reduceMotion == rhs.reduceMotion &&
+        lhs.mode == rhs.mode &&
+        lhs.density == rhs.density &&
+        lhs.palette == rhs.palette &&
+        lhs.scanlines == rhs.scanlines
+    }
+
+    private static let scanlineTile = Image(size: CGSize(width: 1, height: 4)) { context in
+        context.fill(Path(CGRect(x: 0, y: 2, width: 1, height: 2)), with: .color(.black.opacity(0.36)))
+    }
+
+    // Pre-baked 16x18 nearest-neighbor CGImage per palette (rows flipped for CGContext's Y-axis)
+    private static let appleImages: [DisplayPalette: CGImage] = {
+        let mask = [
+            "..........###...",
+            ".........####...",
+            ".........###....",
+            "........##......",
+            "...####...####..",
+            "..############..",
+            ".##############.",
+            ".############...",
+            "############....",
+            "############....",
+            "############....",
+            "############....",
+            ".############...",
+            ".##############.",
+            "..#############.",
+            "..############..",
+            "...###########..",
+            "....####..###..."
+        ]
+        let width = 16
+        let height = mask.count
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+
+        var dict: [DisplayPalette: CGImage] = [:]
+        for pal in DisplayPalette.allCases {
+            let quads = pal.appleQuadrantsRGBA
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+
+            for (srcRow, line) in mask.enumerated() {
+                let dstRow = (height - 1) - srcRow
+                for (col, ch) in line.enumerated() where ch == "#" {
+                    let qIndex = (srcRow < 9 ? 0 : 2) + (col < 8 ? 0 : 1)
+                    let rgba = quads[qIndex]
+                    let offset = (dstRow * width + col) * 4
+                    pixels[offset] = rgba.0
+                    pixels[offset + 1] = rgba.1
+                    pixels[offset + 2] = rgba.2
+                    pixels[offset + 3] = 255
+                }
+            }
+
+            if let provider = CGDataProvider(data: Data(pixels) as CFData),
+               let image = CGImage(
+                   width: width,
+                   height: height,
+                   bitsPerComponent: 8,
+                   bitsPerPixel: 32,
+                   bytesPerRow: width * 4,
+                   space: colorSpace,
+                   bitmapInfo: CGBitmapInfo(rawValue: bitmapInfo),
+                   provider: provider,
+                   decode: nil,
+                   shouldInterpolate: false,
+                   intent: .defaultIntent
+               ) {
+                dict[pal] = image
+            }
+        }
+        return dict
+    }()
+
+    var body: some View {
+        TimelineView(.animation(paused: paused)) { timeline in
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+
+                let tick = clock.advance(
+                    to: timeline.date,
+                    targetSpeed: speed.multiplier,
+                    reduceMotion: reduceMotion,
+                    paused: paused
+                )
+                let progress = tick.elapsed.truncatingRemainder(dividingBy: 1)
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let scaleX = size.width * 0.52
+                let scaleY = size.height * 0.52
+
+                switch mode {
+                case .flyingApples:
+                    guard let cgImage = Self.appleImages[palette] else { break }
+                    let apples = switch density {
+                    case .low: StarSimulation.applesLow
+                    case .normal: StarSimulation.applesNormal
+                    case .high: StarSimulation.applesHigh
+                    }
+                    let split = StarSimulation.depthSplitIndex(in: apples, progress: progress)
+                    context.withCGContext { cg in
+                        cg.interpolationQuality = .none
+                        cg.setShouldAntialias(false)
+                        drawApples(apples[split...], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
+                        drawApples(apples[..<split], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
+                        cg.setAlpha(1.0)
+                    }
+
+                case .warpDrive:
+                    drawWarpField(
+                        progress: progress,
+                        activeSpeed: tick.activeSpeed,
+                        center: center,
+                        scaleX: scaleX,
+                        scaleY: scaleY,
+                        size: size,
+                        into: &context
+                    )
+
+                case .mystify:
+                    drawMystify(elapsed: tick.elapsed, size: size, into: &context)
+
+                case .starfield:
+                    drawStarfield(progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: &context)
+                }
+            }
+        }
+        .overlay {
+            if scanlines {
+                Self.scanlineTile
+                    .resizable(resizingMode: .tile)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func drawStarfield(
+        progress: Double,
+        center: CGPoint,
+        scaleX: CGFloat,
+        scaleY: CGFloat,
+        size: CGSize,
+        into context: inout GraphicsContext
+    ) {
+        var horizonPath = Path()
+        var farPath = Path()
+        var midPath = Path()
+        var nearPath = Path()
+
+        for star in StarSimulation.stars.prefix(density.starCount) {
+            let travel = (star.z0 + progress).truncatingRemainder(dividingBy: 1)
+            let z = max(0.01, 1.0 - travel)
+            let perspective = 1.0 / z
+            let px = floor(center.x + star.x * scaleX * perspective)
+            let py = floor(center.y + star.y * scaleY * perspective)
+
+            guard px >= -6, px <= size.width + 6,
+                  py >= -6, py <= size.height + 6 else { continue }
+
+            if z > 0.88 {
+                horizonPath.addRect(CGRect(x: px, y: py, width: 1, height: 1))
+            } else if z > 0.68 {
+                farPath.addRect(CGRect(x: px, y: py, width: 2, height: 2))
+            } else if z > 0.36 {
+                midPath.addRect(CGRect(x: px, y: py, width: 3, height: 3))
+            } else {
+                let pxSize: CGFloat = z < 0.16 ? 6 : 4
+                nearPath.addRect(CGRect(x: px, y: py, width: pxSize, height: pxSize))
+            }
+        }
+
+        context.fill(horizonPath, with: .color(palette.starHorizon))
+        context.fill(farPath, with: .color(palette.starFar))
+        context.fill(midPath, with: .color(palette.starMid))
+        context.fill(nearPath, with: .color(palette.starNear))
+    }
+
+    private func drawWarpField(
+        progress: Double,
+        activeSpeed: Double,
+        center: CGPoint,
+        scaleX: CGFloat,
+        scaleY: CGFloat,
+        size: CGSize,
+        into context: inout GraphicsContext
+    ) {
+        var horizonPath = Path()
+        var farPath = Path()
+        var midPath = Path()
+        var nearPath = Path()
+        let trailDepth = 0.020 + activeSpeed * 0.020
+
+        for star in StarSimulation.stars.prefix(density.starCount) {
+            let travel = (star.z0 + progress).truncatingRemainder(dividingBy: 1)
+            let rawZ = 1.0 - travel
+            let z = max(0.005, rawZ)
+            let tailZ = min(1.0, rawZ + trailDepth)
+
+            let headP = 1.0 / z
+            let tailP = 1.0 / max(0.005, tailZ)
+            let hx = floor(center.x + star.x * scaleX * headP)
+            let hy = floor(center.y + star.y * scaleY * headP)
+            let tx = floor(center.x + star.x * scaleX * tailP)
+            let ty = floor(center.y + star.y * scaleY * tailP)
+
+            guard max(hx, tx) >= -8, min(hx, tx) <= size.width + 8,
+                  max(hy, ty) >= -8, min(hy, ty) <= size.height + 8 else { continue }
+
+            if z > 0.88 {
+                horizonPath.move(to: CGPoint(x: tx, y: ty))
+                horizonPath.addLine(to: CGPoint(x: hx, y: hy))
+            } else if z > 0.68 {
+                farPath.move(to: CGPoint(x: tx, y: ty))
+                farPath.addLine(to: CGPoint(x: hx, y: hy))
+            } else if z > 0.36 {
+                midPath.move(to: CGPoint(x: tx, y: ty))
+                midPath.addLine(to: CGPoint(x: hx, y: hy))
+            } else {
+                nearPath.move(to: CGPoint(x: tx, y: ty))
+                nearPath.addLine(to: CGPoint(x: hx, y: hy))
+            }
+        }
+
+        context.stroke(horizonPath, with: .color(palette.starHorizon), style: StrokeStyle(lineWidth: 1.5, lineCap: .butt))
+        context.stroke(farPath, with: .color(palette.starFar), style: StrokeStyle(lineWidth: 2, lineCap: .butt))
+        context.stroke(midPath, with: .color(palette.starMid), style: StrokeStyle(lineWidth: 3, lineCap: .butt))
+        context.stroke(nearPath, with: .color(palette.starNear), style: StrokeStyle(lineWidth: 4, lineCap: .butt))
+    }
+
+    private func drawApples(
+        _ slice: ArraySlice<Star>,
+        image: CGImage,
+        progress: Double,
+        center: CGPoint,
+        scaleX: CGFloat,
+        scaleY: CGFloat,
+        size: CGSize,
+        into cg: CGContext
+    ) {
+        var currentAlpha: CGFloat = 1.0
+        cg.setAlpha(1.0)
+
+        for star in slice {
+            let travel = (star.z0 + progress).truncatingRemainder(dividingBy: 1)
+            let z = max(0.012, 1.0 - travel)
+            let perspective = 1.0 / z
+            let px = center.x + star.x * scaleX * perspective
+            let py = center.y + star.y * scaleY * perspective
+
+            let scale = 0.14 + perspective * 0.78
+            let w = max(6, round(16 * scale))
+            let h = max(7, round(18 * scale))
+            let rect = CGRect(
+                x: round(px - w * 0.5),
+                y: round(py - h * 0.5),
+                width: w,
+                height: h
+            )
+            guard rect.maxX >= 0, rect.minX <= size.width,
+                  rect.maxY >= 0, rect.minY <= size.height else { continue }
+
+            let alpha = StarSimulation.horizonAlpha(forZ: z)
+            if alpha != currentAlpha {
+                currentAlpha = alpha
+                cg.setAlpha(alpha)
+            }
+            cg.draw(image, in: rect)
+        }
+    }
+
+    private func drawMystify(
+        elapsed: Double,
+        size: CGSize,
+        into context: inout GraphicsContext
+    ) {
+        let trails = palette.mystifyTrails
+        let inset: CGFloat = 16
+        let usableW = max(1, size.width - inset * 2)
+        let usableH = max(1, size.height - inset * 2)
+        let echoCount = 8
+        let echoSpacing = 0.020
+
+        func appendPolygon(vertices: [MystifyVertex], sampleTime: Double, into path: inout Path) {
+            for (vIndex, v) in vertices.enumerated() {
+                let pt = CGPoint(
+                    x: round(inset + StarSimulation.triangleBounce(v.x0 + sampleTime * v.vx) * usableW),
+                    y: round(inset + StarSimulation.triangleBounce(v.y0 + sampleTime * v.vy) * usableH)
+                )
+                if vIndex == 0 {
+                    path.move(to: pt)
+                } else {
+                    path.addLine(to: pt)
+                }
+            }
+            path.closeSubpath()
+        }
+
+        for polyIndex in 0..<density.mystifyPolygonCount {
+            let vertices = StarSimulation.mystifyPolygons[polyIndex]
+            let colorSet = trails[polyIndex % trails.count]
+            var leadPath = Path()
+            var midPath = Path()
+            var tailPath = Path()
+
+            for echo in 0..<echoCount {
+                let sampleTime = elapsed - Double(echo) * echoSpacing
+                if echo < 2 {
+                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &leadPath)
+                } else if echo < 5 {
+                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &midPath)
+                } else {
+                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &tailPath)
+                }
+            }
+
+            context.stroke(tailPath, with: .color(colorSet.tail), style: StrokeStyle(lineWidth: 1.5, lineJoin: .miter))
+            context.stroke(midPath, with: .color(colorSet.mid), style: StrokeStyle(lineWidth: 2.0, lineJoin: .miter))
+            context.stroke(leadPath, with: .color(colorSet.lead), style: StrokeStyle(lineWidth: 2.5, lineJoin: .miter))
+        }
+    }
+}
+
+struct RetroClockOverlay: View {
+    let format: ClockFormat
+    let palette: DisplayPalette
+
+    #if os(tvOS)
+    private let fontSize: CGFloat = 36
+    private let edgeHPad: CGFloat = 80
+    private let edgeVPad: CGFloat = 56
+    #else
+    private let fontSize: CGFloat = 20
+    private let edgeHPad: CGFloat = 32
+    private let edgeVPad: CGFloat = 24
+    #endif
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { timeline in
+            let placement = ClockFormat.oledSafePlacement(for: timeline.date)
+            ZStack(alignment: placement.alignment) {
+                Color.clear
+                Text(format.formatted(date: timeline.date))
+                    .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.primaryText.opacity(0.82))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.black.opacity(0.68))
+                    .overlay(Rectangle().stroke(palette.borderInner, lineWidth: 1))
+                    .offset(placement.offset)
+                    .padding(.horizontal, edgeHPad)
+                    .padding(.vertical, edgeVPad)
+            }
+            .allowsHitTesting(false)
+            .accessibilityLabel("Current time \(format.formatted(date: timeline.date))")
+        }
+    }
+}
