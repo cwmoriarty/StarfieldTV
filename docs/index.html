@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>StarfieldTV — Classic CRT Screensavers for Apple TV and Mac</title>
+  <meta name="description" content="A native tvOS and macOS retro screensaver with Starfield, Warp Drive, Flying Apples, and Mystify modes, four CRT palettes, scanlines, and an OLED-safe clock.">
+  <meta property="og:title" content="StarfieldTV — Classic CRT Screensavers for Apple TV and Mac">
+  <meta property="og:description" content="Four real-time 1990s CRT screensaver effects, four phosphor palettes, optional scanlines, and an OLED-safe corner clock for Apple TV and Mac.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/icon-256.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="apple-touch-icon" href="assets/icon-256.png">
+  <style>
+    :root {
+      --bg-light: #fafaf7;
+      --bg-dark: #111315;
+      --surface-light: #ffffff;
+      --surface-dark: #181b1e;
+      --surface-subtle-light: #f1f1ec;
+      --surface-subtle-dark: #1f2328;
+      --text-light: #18181b;
+      --text-dark: #f1f3f5;
+      --muted-light: #52525b;
+      --muted-dark: #a1a1aa;
+      --border-light: #dfdfd8;
+      --border-strong-light: #c8c8be;
+      --border-dark: #2a2e34;
+      --border-strong-dark: #3f4650;
+      --accent-light: #2d6a4f;
+      --accent-dark: #74c69d;
+      --accent-hover-light: #23533d;
+      --accent-hover-dark: #8fd4b2;
+      --accent-soft-light: rgba(45, 106, 79, 0.11);
+      --accent-soft-dark: rgba(116, 198, 157, 0.14);
+      --on-accent-light: #ffffff;
+      --on-accent-dark: #0c1f17;
+      --code-bg-light: #ededeb;
+      --code-bg-dark: #22262c;
+
+      --libleft-fade-solid-light: rgba(250, 250, 247, 0.96);
+      --libleft-fade-mid-light: rgba(250, 250, 247, 0.72);
+      --libleft-fade-solid-dark: rgba(17, 19, 21, 0.96);
+      --libleft-fade-mid-dark: rgba(17, 19, 21, 0.72);
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-subtle: var(--surface-subtle-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --border-strong: var(--border-strong-light);
+      --accent: var(--accent-light);
+      --accent-hover: var(--accent-hover-light);
+      --accent-soft: var(--accent-soft-light);
+      --on-accent: var(--on-accent-light);
+      --code-bg: var(--code-bg-light);
+      --libleft-fade-solid: var(--libleft-fade-solid-light);
+      --libleft-fade-mid: var(--libleft-fade-mid-light);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+      @media (prefers-color-scheme: dark) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-subtle: var(--surface-subtle-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --border-strong: var(--border-strong-dark);
+        --accent: var(--accent-dark);
+        --accent-hover: var(--accent-hover-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --on-accent: var(--on-accent-dark);
+        --code-bg: var(--code-bg-dark);
+        --libleft-fade-solid: var(--libleft-fade-solid-dark);
+        --libleft-fade-mid: var(--libleft-fade-mid-dark);
+      }
+
+      @supports (color: light-dark(white, black)) {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+        --on-accent: light-dark(var(--on-accent-light), var(--on-accent-dark));
+        --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+        --libleft-fade-solid: light-dark(var(--libleft-fade-solid-light), var(--libleft-fade-solid-dark));
+        --libleft-fade-mid: light-dark(var(--libleft-fade-mid-light), var(--libleft-fade-mid-dark));
+      }
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: auto;
+      @media (prefers-reduced-motion: no-preference) {
+        scroll-behavior: smooth;
+      }
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Visually hidden utility that becomes visible on focus (for skip link) */
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 0.75rem;
+      left: 0.75rem;
+      z-index: 100;
+      background: var(--accent);
+      color: var(--on-accent);
+      padding: 0.6rem 1rem;
+      border-radius: 0.45rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    :where(a:any-link, button, [tabindex="-1"]):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    h1, h2, h3 {
+      text-wrap: balance;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    p, li {
+      text-wrap: pretty;
+    }
+
+    a {
+      color: var(--accent);
+      text-underline-offset: 0.2em;
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+    }
+
+    code, kbd {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+    }
+
+    kbd {
+      display: inline-block;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 0.3rem;
+      padding: 0.08rem 0.42rem;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .wrap {
+      max-width: 62rem;
+      margin: 0 auto;
+      padding: 0 clamp(1.1rem, 3.5vw, 2rem);
+    }
+
+    /* Site Header */
+    .site-header {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      padding: 0.95rem 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand:hover {
+      color: var(--accent);
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    .header-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 1.25rem;
+      font-size: 0.94rem;
+    }
+
+    .header-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.35rem 0.1rem;
+      min-block-size: 2.25rem;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .header-nav a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    /* Hero */
+    .hero {
+      padding: clamp(1.35rem, 3vw, 2.25rem) 0 clamp(2rem, 4vw, 3rem);
+    }
+
+    .hero-copy {
+      max-width: 52rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.85rem, 1.35rem + 1.9vw, 2.65rem);
+      font-weight: 750;
+    }
+
+    .hero-sub {
+      margin: 0 0 1.15rem;
+      font-size: clamp(1rem, 0.95rem + 0.25vw, 1.14rem);
+      color: var(--muted);
+      max-width: 44rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-block-size: 2.75rem;
+      padding: 0.65rem 1.25rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      font-size: 0.97rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--on-accent);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .platform-meta {
+      margin: 0 0 1.25rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Component-specific dark CRT stage (stays deep OLED black in light & dark mode) */
+    .crt-stage {
+      color-scheme: only dark;
+      background-color: #0b0d10;
+      color: #f1f3f5;
+      accent-color: var(--accent-dark);
+      border: 1px solid var(--border-strong);
+      border-radius: 0.75rem;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    }
+
+    .crt-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 26rem;
+      background-color: #000000;
+      overflow: hidden;
+    }
+
+    .crt-viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .crt-hud {
+      position: absolute;
+      left: 1rem;
+      top: 1rem;
+      font-family: var(--font-mono);
+      font-size: clamp(0.72rem, 0.65rem + 0.25vw, 0.85rem);
+      font-weight: 700;
+      padding: 0.3rem 0.6rem;
+      background: rgba(0, 0, 0, 0.82);
+      border: 1px solid #55ffff;
+      color: #55ffff;
+      pointer-events: none;
+      letter-spacing: 0.02em;
+    }
+
+    .crt-clock {
+      position: absolute;
+      right: 1rem;
+      top: 1rem;
+      font-family: var(--font-mono);
+      font-size: clamp(0.78rem, 0.7rem + 0.35vw, 1rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 0.3rem 0.65rem;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid #0000aa;
+      color: #55ffff;
+      pointer-events: none;
+    }
+
+    .crt-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem 0.65rem;
+      padding: 0.65rem 0.8rem;
+      background-color: #121519;
+      border-top: 1px solid #262b33;
+      color: #e4e8ee;
+    }
+
+    .ctrl-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.28rem;
+    }
+
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #9aa3b0;
+      margin-right: 0.1rem;
+    }
+
+    .stage-btn {
+      appearance: none;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.2;
+      min-block-size: 2rem;
+      min-inline-size: 2rem;
+      padding: 0.28rem 0.42rem;
+      border-radius: 0.35rem;
+      border: 1px solid #353c47;
+      background-color: #1a1f26;
+      color: #e4e8ee;
+      cursor: pointer;
+    }
+
+    .stage-btn:hover {
+      border-color: var(--accent-dark);
+      color: #ffffff;
+    }
+
+    .stage-btn.is-active {
+      background-color: var(--accent-dark);
+      border-color: var(--accent-dark);
+      color: var(--on-accent-dark);
+      font-weight: 700;
+    }
+
+    .stage-btn:focus-visible {
+      outline: 3px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
+
+    @media (pointer: coarse) {
+      .stage-btn {
+        min-block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+        padding: 0.5rem 0.85rem;
+      }
+    }
+
+    .stage-caption {
+      margin: 0.65rem 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    .section {
+      padding: clamp(2.25rem, 5vw, 3.5rem) 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      max-width: 40rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .section-head h2 {
+      margin: 0 0 0.45rem;
+      font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.9rem);
+      font-weight: 700;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    /* Features grid */
+    .feature-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+      gap: 1rem;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 1.2rem 1.25rem;
+    }
+
+    .feature-card h3 {
+      margin: 0 0 0.45rem;
+      font-size: 1.02rem;
+      font-weight: 680;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    /* Controls Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.94rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 0.9rem 1.1rem 0.65rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 0.85rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child th,
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    thead th {
+      font-size: 0.84rem;
+      font-weight: 680;
+      color: var(--muted);
+      background: var(--surface-subtle);
+    }
+
+    tbody th {
+      font-weight: 620;
+      color: var(--text);
+    }
+
+    tbody td {
+      color: var(--muted);
+    }
+
+    /* Install Cards */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+      gap: 1rem;
+    }
+
+    .install-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 1.35rem 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .install-card.featured {
+      border-color: var(--accent);
+    }
+
+    .install-card h3 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .install-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    .install-card ol {
+      margin: 0;
+      padding-left: 1.2rem;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .install-card li {
+      margin-bottom: 0.4rem;
+    }
+
+    .cmd-block {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.45rem;
+      padding: 0.55rem 0.7rem;
+      overflow-x: auto;
+    }
+
+    .cmd-block code {
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      min-block-size: 2rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .card-actions {
+      margin-top: auto;
+      padding-top: 0.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 1.75rem 0 5.5rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem 1.5rem;
+    }
+
+    .footer-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+    }
+
+    /* libleft fixed bottom-left signature */
+    .libleft {
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      z-index: 50;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 2px 4px;
+      line-height: 1.2;
+      color: var(--text);
+      isolation: isolate;
+    }
+
+    .libleft-brand,
+    .libleft-updated {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-shadow:
+        0 0 2px var(--libleft-fade-solid),
+        0 0 5px var(--libleft-fade-solid),
+        0 0 8px var(--libleft-fade-mid);
+    }
+
+    .libleft-brand::before,
+    .libleft-updated::before {
+      content: "";
+      position: absolute;
+      inset: -2px -5px;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: 6px;
+      background: radial-gradient(
+        ellipse at center,
+        var(--libleft-fade-solid) 35%,
+        var(--libleft-fade-mid) 72%,
+        transparent 100%
+      );
+    }
+
+    .libleft-brand {
+      font-size: large;
+    }
+
+    .libleft-brand a {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--border-strong);
+    }
+
+    .libleft-brand a:hover {
+      color: var(--accent);
+      text-decoration-color: var(--accent);
+    }
+
+    .libleft-updated {
+      inline-size: 100%;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .libleft-updated .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .libleft-updated:hover {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Forced Colors Mode (Windows High Contrast) */
+    @media (forced-colors: active) {
+      .btn-primary,
+      .stage-btn.is-active {
+        background-color: Highlight;
+        color: HighlightText;
+        border: 2px solid Highlight;
+      }
+
+      .btn-secondary,
+      .stage-btn,
+      .feature-card,
+      .install-card,
+      .table-wrap,
+      .crt-stage {
+        border: 1px solid CanvasText;
+      }
+
+      :where(a:any-link, button, [tabindex="-1"]):focus-visible {
+        outline: 3px solid Highlight;
+      }
+    }
+
+    @media print {
+      .libleft,
+      .crt-controls,
+      .copy-btn {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <img class="brand-icon" src="assets/icon-32.png" alt="" width="28" height="28">
+        <span>StarfieldTV</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#controls">Controls</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/cwmoriarty/StarfieldTV">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-copy">
+          <h1 id="main-content" tabindex="-1">Classic 1990s CRT screensavers for Apple TV and Mac.</h1>
+          <p class="hero-sub">
+            Four real-time retro effects, four phosphor palettes, optional scanlines, and an OLED-safe corner clock. Native SwiftUI at 60–120 fps, with zero ads or tracking.
+          </p>
+          <div class="cta-row">
+            <a class="btn-primary" href="#install">Install on Apple TV &amp; Mac</a>
+            <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV">View source on GitHub</a>
+          </div>
+          <p class="platform-meta">tvOS 17+ &middot; macOS 14+ (Apple Silicon &amp; Intel) &middot; Zero tracking</p>
+        </div>
+
+        <figure class="crt-stage" style="margin: 0;">
+          <div class="crt-viewport">
+            <canvas id="crt-canvas" aria-hidden="true"></canvas>
+            <div id="crt-hud" class="crt-hud" aria-hidden="true">STARFIELD.EXE &middot; Starfield</div>
+            <div id="crt-clock" class="crt-clock" aria-hidden="true" hidden>12:00 PM</div>
+          </div>
+
+          <div class="crt-controls" role="group" aria-label="Interactive screensaver preview controls">
+            <div class="ctrl-group" role="group" aria-label="Effect mode">
+              <span class="ctrl-label" aria-hidden="true">Effect</span>
+              <button type="button" class="stage-btn is-active" data-mode="starfield" aria-pressed="true">Starfield</button>
+              <button type="button" class="stage-btn" data-mode="warp" aria-pressed="false">Warp Drive</button>
+              <button type="button" class="stage-btn" data-mode="apples" aria-pressed="false">Flying Apples</button>
+              <button type="button" class="stage-btn" data-mode="mystify" aria-pressed="false">Mystify</button>
+            </div>
+
+            <div class="ctrl-group" role="group" aria-label="Color palette">
+              <span class="ctrl-label" aria-hidden="true">Palette</span>
+              <button type="button" class="stage-btn is-active" data-palette="ega" aria-pressed="true">EGA</button>
+              <button type="button" class="stage-btn" data-palette="amber" aria-pressed="false">Amber</button>
+              <button type="button" class="stage-btn" data-palette="phosphor" aria-pressed="false">Green</button>
+              <button type="button" class="stage-btn" data-palette="mono" aria-pressed="false">Mono</button>
+            </div>
+
+            <div class="ctrl-group" role="group" aria-label="Display options">
+              <button type="button" class="stage-btn" id="btn-scanlines" aria-pressed="false">Scanlines</button>
+              <button type="button" class="stage-btn" id="btn-clock" aria-pressed="false">Clock</button>
+              <button type="button" class="stage-btn" id="btn-pause">Pause</button>
+            </div>
+          </div>
+        </figure>
+        <p class="stage-caption">
+          Live browser preview using the same starfield math, pixel-art apple sprite, phosphor trails, and scanlines as the native tvOS and macOS app.
+        </p>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built for big screens and dark rooms</h2>
+          <p>Every effect, color palette, and control is tuned for living-room TVs and desktop monitors.</p>
+        </div>
+
+        <ul class="feature-grid" role="list">
+          <li class="feature-card">
+            <h3>Four classic effects</h3>
+            <p>Switch between Starfield, Warp Drive streaks, nearest-neighbor Flying Apples, and 3-tier Mystify polygons with a single swipe or arrow key.</p>
+          </li>
+          <li class="feature-card">
+            <h3>Four phosphor palettes</h3>
+            <p>Pick EGA Classic, Amber CRT, Green CRT, or Mono White. Add hardware-tiled CRT scanlines anytime.</p>
+          </li>
+          <li class="feature-card">
+            <h3>OLED-safe living-room clock</h3>
+            <p>Show an optional 12-hour or 24-hour monospace clock on pure <code>#000000</code> black. It rotates across all four corners every 3 minutes with pixel shifts.</p>
+          </li>
+          <li class="feature-card">
+            <h3>Live-preview DOS Setup</h3>
+            <p>Open <code>STARFIELD.EXE</code> on the left edge while 70% of the screen stays unobstructed. Adjust speed, density, palette, or auto-cycle and see changes live.</p>
+          </li>
+          <li class="feature-card">
+            <h3>Stays awake, hides the cursor</h3>
+            <p>Keeps your Apple TV or Mac display awake while running, hides the Mac pointer automatically, and respects Reduce Motion with a gentle 0.35&times; speed cap.</p>
+          </li>
+          <li class="feature-card">
+            <h3>Fast, native, and private</h3>
+            <p>Written in pure Swift and SwiftUI for 60/120 fps rendering. Works offline with zero analytics, accounts, ads, or network requests.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="controls" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Instant controls on Siri Remote and Mac</h2>
+          <p>Change effects or speed without opening a menu, or press once to fine-tune everything live.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Apple TV Siri Remote and macOS keyboard controls</caption>
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Apple TV (Siri Remote)</th>
+                <th scope="col">Mac (Keyboard &amp; Mouse)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Switch effect</th>
+                <td>Swipe <kbd>Left</kbd> / <kbd>Right</kbd></td>
+                <td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd> arrow keys</td>
+              </tr>
+              <tr>
+                <th scope="row">Adjust travel speed</th>
+                <td>Swipe <kbd>Up</kbd> / <kbd>Down</kbd> (0.5&times; to 2.0&times;)</td>
+                <td><kbd>&uarr;</kbd> / <kbd>&darr;</kbd> arrow keys</td>
+              </tr>
+              <tr>
+                <th scope="row">Pause or resume</th>
+                <td><kbd>Play / Pause</kbd></td>
+                <td><kbd>Space</kbd></td>
+              </tr>
+              <tr>
+                <th scope="row">Open live Setup panel</th>
+                <td><kbd>Select</kbd></td>
+                <td><kbd>Return</kbd>, <kbd>S</kbd>, or Click</td>
+              </tr>
+              <tr>
+                <th scope="row">Revert and close Setup</th>
+                <td><kbd>Menu</kbd></td>
+                <td><kbd>Esc</kbd></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Install StarfieldTV</h2>
+          <p>Available as a Universal app for Apple TV (tvOS 17+) and Mac (macOS 14+ on Apple Silicon and Intel).</p>
+        </div>
+
+        <div class="install-grid">
+          <article class="install-card featured">
+            <h3>Apple TV &amp; Mac via TestFlight</h3>
+            <p>Install the signed beta directly through Apple's TestFlight app on your Apple TV and Mac.</p>
+            <ol>
+              <li>Install <strong>TestFlight</strong> from the App Store on your Apple TV or Mac.</li>
+              <li>Request beta access or open your TestFlight invite link.</li>
+              <li>Install <strong>StarfieldTV Screensaver</strong> and launch full screen.</li>
+            </ol>
+            <div class="card-actions">
+              <a class="btn-primary" href="mailto:cwm@cwmoriarty.com?subject=StarfieldTV%20TestFlight%20Access">Request TestFlight invite</a>
+              <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV/releases">Releases</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <h3>Build from source in Xcode</h3>
+            <p>Clone the repository and run natively on Mac or deploy to your Apple TV in seconds—zero third-party packages.</p>
+            <div class="cmd-block">
+              <code id="clone-cmd">git clone https://github.com/cwmoriarty/StarfieldTV.git &amp;&amp; open StarfieldTV/StarfieldTV.xcodeproj</code>
+              <button type="button" class="copy-btn" id="btn-copy">Copy</button>
+            </div>
+            <ol>
+              <li>Open <code>StarfieldTV.xcodeproj</code> in Xcode 16 or newer.</li>
+              <li>Select <strong>My Mac</strong> or a paired <strong>Apple TV</strong> and press <kbd>&#8984;R</kbd>.</li>
+            </ol>
+            <div class="card-actions">
+              <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV">Browse source on GitHub</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>StarfieldTV &mdash; Native tvOS &amp; macOS retro screensaver</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://github.com/cwmoriarty/StarfieldTV">GitHub</a>
+        <a href="https://github.com/cwmoriarty/StarfieldTV/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+
+  <p class="visually-hidden" aria-live="polite" id="live-status"></p>
+
+  <div class="libleft">
+    <div class="libleft-brand">👨‍💻 <a href="https://cwmoriarty.com">cwmoriarty.com</a></div>
+    <a class="libleft-updated" href="https://github.com/cwmoriarty/StarfieldTV/commits/main" target="_blank" rel="noopener noreferrer"><span>Updated</span><span class="tabular">2026-12-03 20:44</span></a>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("crt-canvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const hudEl = document.getElementById("crt-hud");
+      const clockEl = document.getElementById("crt-clock");
+      const liveStatus = document.getElementById("live-status");
+      const pauseBtn = document.getElementById("btn-pause");
+      const scanlinesBtn = document.getElementById("btn-scanlines");
+      const clockBtn = document.getElementById("btn-clock");
+      const copyBtn = document.getElementById("btn-copy");
+      const cloneCmd = document.getElementById("clone-cmd");
+
+      const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      const MODE_LABELS = {
+        starfield: "Starfield",
+        warp: "Warp Drive",
+        apples: "Flying Apples",
+        mystify: "Mystify"
+      };
+
+      const PALETTES = {
+        ega: {
+          name: "EGA Classic",
+          starHorizon: "#2e2e2e",
+          starFar: "#555555",
+          starMid: "#aaaaaa",
+          starNear: "#ffffff",
+          hudColor: "#55ffff",
+          hudBorder: "#0000aa",
+          appleQuads: ["#ff5555", "#55ff55", "#5555ff", "#ffff55"],
+          mystify: [
+            { lead: "#55ffff", mid: "#00aaaa", tail: "#004d61" },
+            { lead: "#ff55ff", mid: "#aa00aa", tail: "#5c005c" },
+            { lead: "#ffff55", mid: "#aaaa00", tail: "#5c5c00" }
+          ]
+        },
+        amber: {
+          name: "Amber CRT",
+          starHorizon: "#381f00",
+          starFar: "#754200",
+          starMid: "#c77a0a",
+          starNear: "#ffbd2e",
+          hudColor: "#ffbd2e",
+          hudBorder: "#754200",
+          appleQuads: ["#ffc233", "#e08f0f", "#b26605", "#f5a81e"],
+          mystify: [
+            { lead: "#ffd159", mid: "#c77a0a", tail: "#5c3400" },
+            { lead: "#ffaa24", mid: "#9e5805", tail: "#4a2800" },
+            { lead: "#ffe085", mid: "#b86b08", tail: "#543000" }
+          ]
+        },
+        phosphor: {
+          name: "Green CRT",
+          starHorizon: "#082e0d",
+          starFar: "#0f611a",
+          starMid: "#24b838",
+          starNear: "#66ff73",
+          hudColor: "#66ff73",
+          hudBorder: "#0f611a",
+          appleQuads: ["#73ff80", "#38dc4c", "#1aa32e", "#57f066"],
+          mystify: [
+            { lead: "#66ff73", mid: "#1eb330", tail: "#0b4d14" },
+            { lead: "#99ff9e", mid: "#2ec73e", tail: "#105c19" },
+            { lead: "#3de052", mid: "#158f24", tail: "#083d0f" }
+          ]
+        },
+        mono: {
+          name: "Mono White",
+          starHorizon: "#2e2e2e",
+          starFar: "#555555",
+          starMid: "#aaaaaa",
+          starNear: "#ffffff",
+          hudColor: "#ffffff",
+          hudBorder: "#555555",
+          appleQuads: ["#ffffff", "#cccccc", "#999999", "#e6e6e6"],
+          mystify: [
+            { lead: "#ffffff", mid: "#a6a6a6", tail: "#474747" },
+            { lead: "#d9d9d9", mid: "#858585", tail: "#383838" },
+            { lead: "#b8b8b8", mid: "#6b6b6b", tail: "#2b2b2b" }
+          ]
+        }
+      };
+
+      const APPLE_MASK = [
+        "..........###...",
+        ".........####...",
+        ".........###....",
+        "........##......",
+        "...####...####..",
+        "..############..",
+        ".##############.",
+        ".############...",
+        "############....",
+        "############....",
+        "############....",
+        "############....",
+        ".############...",
+        ".##############.",
+        "..#############.",
+        "..############..",
+        "...###########..",
+        "....####..###..."
+      ];
+
+      // Pre-bake nearest-neighbor pixel-art apple sprites per palette
+      const appleSprites = {};
+      for (const [key, pal] of Object.entries(PALETTES)) {
+        const off = document.createElement("canvas");
+        off.width = 16;
+        off.height = 18;
+        const octx = off.getContext("2d");
+        for (let r = 0; r < APPLE_MASK.length; r++) {
+          const line = APPLE_MASK[r];
+          for (let c = 0; c < line.length; c++) {
+            if (line[c] === "#") {
+              const q = (r < 9 ? 0 : 2) + (c < 8 ? 0 : 1);
+              octx.fillStyle = pal.appleQuads[q];
+              octx.fillRect(c, r, 1, 1);
+            }
+          }
+        }
+        appleSprites[key] = off;
+      }
+
+      // Deterministic PRNG matching StarfieldModel's radial clearance (>= 0.09)
+      function makeStars(count, seed, spread) {
+        let s = seed >>> 0;
+        const next = () => {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+        const list = [];
+        while (list.length < count) {
+          const x = (next() * 2 - 1) * spread;
+          const y = (next() * 2 - 1) * spread;
+          if (Math.hypot(x, y) < 0.09) continue;
+          list.push({ x, y, z0: next() });
+        }
+        list.sort((a, b) => a.z0 - b.z0);
+        return list;
+      }
+
+      const stars = makeStars(480, 0x57a4f1e1, 0.82);
+      const apples = makeStars(72, 0xA991E001, 0.68);
+
+      const mystifyPolys = [
+        [
+          { x0: 0.14, y0: 0.22, vx: 0.31, vy: 0.23 },
+          { x0: 0.78, y0: 0.18, vx: -0.25, vy: 0.34 },
+          { x0: 0.62, y0: 0.81, vx: -0.29, vy: -0.27 },
+          { x0: 0.21, y0: 0.74, vx: 0.36, vy: -0.21 }
+        ],
+        [
+          { x0: 0.85, y0: 0.30, vx: -0.27, vy: 0.29 },
+          { x0: 0.42, y0: 0.12, vx: 0.33, vy: 0.24 },
+          { x0: 0.16, y0: 0.64, vx: 0.26, vy: -0.32 },
+          { x0: 0.72, y0: 0.88, vx: -0.35, vy: -0.22 }
+        ],
+        [
+          { x0: 0.32, y0: 0.48, vx: 0.28, vy: -0.31 },
+          { x0: 0.68, y0: 0.26, vx: -0.32, vy: 0.22 },
+          { x0: 0.82, y0: 0.72, vx: -0.24, vy: -0.28 },
+          { x0: 0.28, y0: 0.84, vx: 0.31, vy: 0.26 }
+        ]
+      ];
+
+      function triangleBounce(v) {
+        const mod = ((v % 2) + 2) % 2;
+        return mod <= 1 ? mod : 2 - mod;
+      }
+
+      function horizonAlpha(z) {
+        if (z > 0.96) return 0.2;
+        if (z > 0.92) return 0.45;
+        if (z > 0.86) return 0.75;
+        return 1.0;
+      }
+
+      const state = {
+        mode: "starfield",
+        palette: "ega",
+        scanlines: false,
+        showClock: false,
+        paused: reduceMotionQuery.matches,
+        reduceMotion: reduceMotionQuery.matches,
+        visible: true,
+        elapsed: 0.42,
+        lastTs: 0
+      };
+
+      function announce(msg) {
+        liveStatus.textContent = "";
+        window.setTimeout(() => {
+          liveStatus.textContent = msg;
+        }, 30);
+      }
+
+      function updateClock() {
+        if (!state.showClock) {
+          clockEl.hidden = true;
+          return;
+        }
+        clockEl.hidden = false;
+        const now = new Date();
+        let h = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, "0");
+        const ampm = h < 12 ? "AM" : "PM";
+        h = h % 12 || 12;
+        clockEl.textContent = `${h}:${m} ${ampm}`;
+      }
+
+      function syncChrome() {
+        const pal = PALETTES[state.palette];
+        hudEl.textContent = `STARFIELD.EXE · ${MODE_LABELS[state.mode]}`;
+        hudEl.style.color = pal.hudColor;
+        hudEl.style.borderColor = pal.hudColor;
+        clockEl.style.color = pal.hudColor;
+        clockEl.style.borderColor = pal.hudBorder;
+        pauseBtn.textContent = state.paused ? "Play" : "Pause";
+        scanlinesBtn.setAttribute("aria-pressed", String(state.scanlines));
+        scanlinesBtn.classList.toggle("is-active", state.scanlines);
+        clockBtn.setAttribute("aria-pressed", String(state.showClock));
+        clockBtn.classList.toggle("is-active", state.showClock);
+        document.querySelectorAll("[data-mode]").forEach((b) => {
+          const active = b.dataset.mode === state.mode;
+          b.setAttribute("aria-pressed", String(active));
+          b.classList.toggle("is-active", active);
+        });
+        document.querySelectorAll("[data-palette]").forEach((b) => {
+          const active = b.dataset.palette === state.palette;
+          b.setAttribute("aria-pressed", String(active));
+          b.classList.toggle("is-active", active);
+        });
+        updateClock();
+      }
+
+      let cssW = 960;
+      let cssH = 540;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cssW = rect.width;
+        cssH = rect.height;
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderFrame();
+      }
+
+      function renderFrame() {
+        const pal = PALETTES[state.palette];
+        const w = cssW;
+        const h = cssH;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const sx = w * 0.52;
+        const sy = h * 0.52;
+        const progress = ((state.elapsed % 1) + 1) % 1;
+
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, w, h);
+
+        if (state.mode === "starfield") {
+          const tiers = [
+            { color: pal.starHorizon, items: [] },
+            { color: pal.starFar, items: [] },
+            { color: pal.starMid, items: [] },
+            { color: pal.starNear, items: [] }
+          ];
+          for (let i = 0; i < stars.length; i++) {
+            const st = stars[i];
+            const travel = (st.z0 + progress) % 1;
+            const z = Math.max(0.01, 1 - travel);
+            const p = 1 / z;
+            const px = Math.floor(cx + st.x * sx * p);
+            const py = Math.floor(cy + st.y * sy * p);
+            if (px < -6 || px > w + 6 || py < -6 || py > h + 6) continue;
+            if (z > 0.88) tiers[0].items.push(px, py, 1);
+            else if (z > 0.68) tiers[1].items.push(px, py, 2);
+            else if (z > 0.36) tiers[2].items.push(px, py, 3);
+            else tiers[3].items.push(px, py, z < 0.16 ? 5 : 4);
+          }
+          for (const tier of tiers) {
+            ctx.fillStyle = tier.color;
+            const arr = tier.items;
+            for (let j = 0; j < arr.length; j += 3) {
+              ctx.fillRect(arr[j], arr[j + 1], arr[j + 2], arr[j + 2]);
+            }
+          }
+        } else if (state.mode === "warp") {
+          const trailDepth = state.reduceMotion ? 0.028 : 0.042;
+          const tiers = [
+            { color: pal.starHorizon, width: 1.5, segs: [] },
+            { color: pal.starFar, width: 2, segs: [] },
+            { color: pal.starMid, width: 2.5, segs: [] },
+            { color: pal.starNear, width: 3.5, segs: [] }
+          ];
+          for (let i = 0; i < stars.length; i++) {
+            const st = stars[i];
+            const travel = (st.z0 + progress) % 1;
+            const rawZ = 1 - travel;
+            const z = Math.max(0.008, rawZ);
+            const tz = Math.min(1, rawZ + trailDepth);
+            const hx = Math.floor(cx + st.x * sx / z);
+            const hy = Math.floor(cy + st.y * sy / z);
+            const tx = Math.floor(cx + st.x * sx / tz);
+            const ty = Math.floor(cy + st.y * sy / tz);
+            if (Math.max(hx, tx) < -8 || Math.min(hx, tx) > w + 8 ||
+                Math.max(hy, ty) < -8 || Math.min(hy, ty) > h + 8) continue;
+            const idx = z > 0.88 ? 0 : z > 0.68 ? 1 : z > 0.36 ? 2 : 3;
+            tiers[idx].segs.push(tx, ty, hx, hy);
+          }
+          ctx.lineCap = "butt";
+          for (const tier of tiers) {
+            ctx.strokeStyle = tier.color;
+            ctx.lineWidth = tier.width;
+            ctx.beginPath();
+            const segs = tier.segs;
+            for (let j = 0; j < segs.length; j += 4) {
+              ctx.moveTo(segs[j], segs[j + 1]);
+              ctx.lineTo(segs[j + 2], segs[j + 3]);
+            }
+            ctx.stroke();
+          }
+        } else if (state.mode === "apples") {
+          const sprite = appleSprites[state.palette];
+          ctx.imageSmoothingEnabled = false;
+          // Painter's order (far to near)
+          const projected = [];
+          for (let i = 0; i < apples.length; i++) {
+            const st = apples[i];
+            const travel = (st.z0 + progress) % 1;
+            const z = Math.max(0.06, 1 - travel);
+            projected.push({ st, z });
+          }
+          projected.sort((a, b) => b.z - a.z);
+          for (const item of projected) {
+            const z = item.z;
+            const p = 1 / z;
+            const px = cx + item.st.x * sx * p;
+            const py = cy + item.st.y * sy * p;
+            const aw = Math.max(8, Math.round((w * 0.019) * p));
+            const ah = Math.round(aw * 1.125);
+            if (px + aw < 0 || px - aw > w || py + ah < 0 || py - ah > h) continue;
+            ctx.globalAlpha = horizonAlpha(z);
+            ctx.drawImage(sprite, Math.round(px - aw * 0.5), Math.round(py - ah * 0.5), aw, ah);
+          }
+          ctx.globalAlpha = 1;
+        } else if (state.mode === "mystify") {
+          const tNow = state.elapsed * 3.1;
+          const echoes = 7;
+          const step = 0.11;
+          ctx.lineJoin = "miter";
+          for (let pIdx = 0; pIdx < mystifyPolys.length; pIdx++) {
+            const verts = mystifyPolys[pIdx];
+            const colors = pal.mystify[pIdx % pal.mystify.length];
+
+            const strokeGroup = (indices, color, lineWidth) => {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = lineWidth;
+              ctx.beginPath();
+              for (const e of indices) {
+                const t = tNow - e * step;
+                for (let v = 0; v < verts.length; v++) {
+                  const pt = verts[v];
+                  const vx = triangleBounce(pt.x0 + pt.vx * t) * w;
+                  const vy = triangleBounce(pt.y0 + pt.vy * t) * h;
+                  if (v === 0) ctx.moveTo(vx, vy);
+                  else ctx.lineTo(vx, vy);
+                }
+                ctx.closePath();
+              }
+              ctx.stroke();
+            };
+
+            strokeGroup([6, 5, 4], colors.tail, 1.25);
+            strokeGroup([3, 2, 1], colors.mid, 1.75);
+            strokeGroup([0], colors.lead, 2.5);
+          }
+        }
+
+        if (state.scanlines) {
+          ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+          for (let y = 2; y < h; y += 4) {
+            ctx.fillRect(0, y, w, 2);
+          }
+        }
+      }
+
+      let rafId = 0;
+      function tick(ts) {
+        rafId = 0;
+        if (!state.visible || state.paused || document.hidden) return;
+        if (state.lastTs) {
+          const dt = Math.min((ts - state.lastTs) / 1000, 0.05);
+          const speed = state.reduceMotion ? 0.08 : 0.22;
+          state.elapsed += dt * speed;
+        }
+        state.lastTs = ts;
+        renderFrame();
+        rafId = window.requestAnimationFrame(tick);
+      }
+
+      function startLoop() {
+        if (!rafId && state.visible && !state.paused && !document.hidden) {
+          state.lastTs = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
+
+      // Wire mode buttons
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll("[data-mode]").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          syncChrome();
+          renderFrame();
+          announce(`Effect changed to ${MODE_LABELS[state.mode]}.`);
+        });
+      });
+
+      // Wire palette buttons
+      document.querySelectorAll("[data-palette]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.palette = btn.dataset.palette;
+          document.querySelectorAll("[data-palette]").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          syncChrome();
+          renderFrame();
+          announce(`Palette changed to ${PALETTES[state.palette].name}.`);
+        });
+      });
+
+      scanlinesBtn.addEventListener("click", () => {
+        state.scanlines = !state.scanlines;
+        syncChrome();
+        renderFrame();
+        announce(`Scanlines ${state.scanlines ? "enabled" : "disabled"}.`);
+      });
+
+      clockBtn.addEventListener("click", () => {
+        state.showClock = !state.showClock;
+        syncChrome();
+        announce(`Corner clock ${state.showClock ? "shown" : "hidden"}.`);
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        state.paused = !state.paused;
+        syncChrome();
+        if (state.paused) {
+          stopLoop();
+          announce("Preview paused.");
+        } else {
+          startLoop();
+          announce("Preview playing.");
+        }
+      });
+
+      reduceMotionQuery.addEventListener("change", (event) => {
+        state.reduceMotion = event.matches;
+        if (event.matches && !state.paused) {
+          state.paused = true;
+          stopLoop();
+          syncChrome();
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stopLoop();
+        else startLoop();
+      });
+
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => {
+          state.visible = entries[0]?.isIntersecting ?? true;
+          if (state.visible) startLoop();
+          else stopLoop();
+        }, { threshold: 0.05 });
+        io.observe(canvas);
+      }
+
+      if (copyBtn && cloneCmd) {
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(cloneCmd.textContent.trim());
+            copyBtn.textContent = "Copied";
+            announce("Clone command copied to clipboard.");
+            window.setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+          } catch {
+            copyBtn.textContent = "Select text";
+          }
+        });
+      }
+
+      window.addEventListener("resize", resizeCanvas, { passive: true });
+      window.setInterval(updateClock, 15000);
+
+      syncChrome();
+      resizeCanvas();
+      startLoop();
+    })();
+  </script>
+</body>
+</html>
