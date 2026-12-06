@@ -1,10 +1,14 @@
 # Xcode & build artifacts
 build/
+dist/
 DerivedData/
 *.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 *.ipa
+*.dmg
+*.pkg
+*.zip
 *.dSYM.zip
 *.dSYM
 
