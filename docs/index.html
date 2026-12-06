@@ -568,7 +568,7 @@
     /* Install Cards */
     .install-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
       gap: 1rem;
     }
 
@@ -814,8 +814,8 @@
             Four real-time retro effects, four phosphor palettes, optional scanlines, and an OLED-safe corner clock. Native SwiftUI at 60–120 fps, with zero ads or tracking.
           </p>
           <div class="cta-row">
-            <a class="btn-primary" href="#install">Install on Apple TV &amp; Mac</a>
-            <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV">View source on GitHub</a>
+            <a class="btn-primary" href="https://github.com/cwmoriarty/StarfieldTV/releases/latest/download/StarfieldTV.dmg">Download for Mac (.dmg)</a>
+            <a class="btn-secondary" href="https://testflight.apple.com/join/DEjMF72E">Join TestFlight Beta</a>
           </div>
           <p class="platform-meta">tvOS 17+ &middot; macOS 14+ (Apple Silicon &amp; Intel) &middot; Zero tracking</p>
         </div>
@@ -951,22 +951,34 @@
 
         <div class="install-grid">
           <article class="install-card featured">
+            <h3>Direct download for Mac</h3>
+            <p>Signed and Apple-notarized Universal app for macOS 14+ (Apple Silicon &amp; Intel, 448 KB).</p>
+            <ol>
+              <li>Download <code>StarfieldTV.dmg</code> and drag <strong>StarfieldTV</strong> to <strong>Applications</strong>.</li>
+              <li>Open <strong>StarfieldTV</strong> and press <kbd>&#8963;&#8984;F</kbd> for full screen.</li>
+            </ol>
+            <div class="card-actions">
+              <a class="btn-primary" href="https://github.com/cwmoriarty/StarfieldTV/releases/latest/download/StarfieldTV.dmg">Download for Mac (.dmg)</a>
+              <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV/releases/tag/v1.0.0">Release notes</a>
+            </div>
+          </article>
+
+          <article class="install-card">
             <h3>Apple TV &amp; Mac via TestFlight</h3>
-            <p>Install the signed beta directly through Apple's TestFlight app on your Apple TV and Mac.</p>
+            <p>Install automatic beta updates through Apple's TestFlight app on tvOS 17+ and macOS 14+.</p>
             <ol>
               <li>Install <strong>TestFlight</strong> from the App Store on your Apple TV or Mac.</li>
-              <li>Request beta access or open your TestFlight invite link.</li>
+              <li>Open the public TestFlight invite link.</li>
               <li>Install <strong>StarfieldTV Screensaver</strong> and launch full screen.</li>
             </ol>
             <div class="card-actions">
-              <a class="btn-primary" href="mailto:cwm@cwmoriarty.com?subject=StarfieldTV%20TestFlight%20Access">Request TestFlight invite</a>
-              <a class="btn-secondary" href="https://github.com/cwmoriarty/StarfieldTV/releases">Releases</a>
+              <a class="btn-secondary" href="https://testflight.apple.com/join/DEjMF72E">Join TestFlight Beta</a>
             </div>
           </article>
 
           <article class="install-card">
             <h3>Build from source in Xcode</h3>
-            <p>Clone the repository and run natively on Mac or deploy to your Apple TV in seconds—zero third-party packages.</p>
+            <p>Clone and run natively on Mac or a paired Apple TV—zero third-party packages.</p>
             <div class="cmd-block">
               <code id="clone-cmd">git clone https://github.com/cwmoriarty/StarfieldTV.git &amp;&amp; open StarfieldTV/StarfieldTV.xcodeproj</code>
               <button type="button" class="copy-btn" id="btn-copy">Copy</button>
@@ -999,7 +1011,7 @@
 
   <div class="libleft">
     <div class="libleft-brand">👨‍💻 <a href="https://cwmoriarty.com">cwmoriarty.com</a></div>
-    <a class="libleft-updated" href="https://github.com/cwmoriarty/StarfieldTV/commits/main" target="_blank" rel="noopener noreferrer"><span>Updated</span><span class="tabular">2026-12-06 02:33</span></a>
+    <a class="libleft-updated" href="https://github.com/cwmoriarty/StarfieldTV/commits/main" target="_blank" rel="noopener noreferrer"><span>Updated</span><span class="tabular">2026-12-06 05:59</span></a>
   </div>
 
   <script>
