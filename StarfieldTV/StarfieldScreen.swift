@@ -37,6 +37,29 @@ private enum UIMetrics {
     static let introBottomPad: CGFloat = 64
     static let introMaxW: CGFloat = 1080
     static let introMaxH: CGFloat = 340
+    #elseif os(iOS)
+    static let screenHPad: CGFloat = 20
+    static let screenVPad: CGFloat = 20
+    static let panelWidth: CGFloat = 348
+    static let titleBarHeight: CGFloat = 40
+    static let titleFont: CGFloat = 15
+    static let subtitleFont: CGFloat = 13
+    static let rowFont: CGFloat = 15
+    static let arrowFont: CGFloat = 13
+    static let rowHeight: CGFloat = 38
+    static let rowSpacing: CGFloat = 4
+    static let sectionPadH: CGFloat = 14
+    static let sectionPadV: CGFloat = 12
+    static let legendFont: CGFloat = 11
+    static let buttonFont: CGFloat = 14
+    static let buttonMinWidth: CGFloat = 84
+    static let buttonHeight: CGFloat = 38
+    static let hudFont: CGFloat = 16
+    static let hudBottomPad: CGFloat = 44
+    static let introPromptFont: CGFloat = 14
+    static let introBottomPad: CGFloat = 44
+    static let introMaxW: CGFloat = 520
+    static let introMaxH: CGFloat = 180
     #else
     static let screenHPad: CGFloat = 32
     static let screenVPad: CGFloat = 32
@@ -167,6 +190,30 @@ struct StarfieldScreen: View {
             }
 
             if !showControls {
+                #if os(iOS)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        togglePlayback()
+                    }
+                    .onTapGesture(count: 1) {
+                        if showIntro { showIntro = false }
+                        openSettings()
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 44)
+                            .onEnded { value in
+                                let dx = value.translation.width
+                                let dy = value.translation.height
+                                if abs(dx) > abs(dy) {
+                                    handleCanvasDirection(dx < 0 ? .right : .left)
+                                } else {
+                                    handleCanvasDirection(dy < 0 ? .up : .down)
+                                }
+                            }
+                    )
+                    .accessibilityLabel("Starfield screensaver. Tap for setup or swipe to switch.")
+                #else
                 Button {
                     if showIntro { showIntro = false }
                     openSettings()
@@ -178,9 +225,10 @@ struct StarfieldScreen: View {
                 .focused($canvasFocused)
                 .defaultFocus($canvasFocused, true)
                 .accessibilityLabel("Starfield screensaver. Press Select for setup.")
+                #endif
             } else {
-                #if os(macOS)
-                // Clicking outside the side-docked inspector on macOS accepts and closes Setup
+                #if os(macOS) || os(iOS)
+                // Tapping or clicking outside the inspector accepts and closes Setup
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture(perform: acceptSettings)
@@ -244,10 +292,16 @@ struct StarfieldScreen: View {
             }
             updateIdleState()
         }
+        #if os(tvOS) || os(macOS)
         .onMoveCommand { direction in
             guard !showControls else { return }
             handleCanvasDirection(direction)
         }
+        #endif
+        #if os(iOS)
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        #endif
         #if os(tvOS)
         .onPlayPauseCommand(perform: togglePlayback)
         .onExitCommand(perform: showControls ? cancelSettings : (showIntro ? dismissIntro : nil))
@@ -315,6 +369,12 @@ struct StarfieldScreen: View {
         .preferredColorScheme(.dark)
     }
 
+    #if os(iOS)
+    private enum MoveCommandDirection {
+        case left, right, up, down
+    }
+    #endif
+
     private func handleCanvasDirection(_ direction: MoveCommandDirection) {
         if showIntro {
             withAnimation(.easeOut(duration: 0.2)) { showIntro = false }
@@ -334,8 +394,10 @@ struct StarfieldScreen: View {
             let next = speed.stepped(by: -1)
             if next != speed { speed = next }
             showHUD("Speed \(speed.label)")
+        #if os(tvOS) || os(macOS)
         @unknown default:
             openSettings()
+        #endif
         }
     }
 
@@ -501,6 +563,7 @@ struct SetupPanel: View {
             #if os(tvOS)
             .focusSection()
             #endif
+            #if os(tvOS) || os(macOS)
             .onMoveCommand { direction in
                 switch direction {
                 case .left:
@@ -511,6 +574,7 @@ struct SetupPanel: View {
                     break
                 }
             }
+            #endif
 
             Rectangle()
                 .fill(palette.borderInner)
@@ -520,6 +584,8 @@ struct SetupPanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 #if os(tvOS)
                 let legend = "◀▶ or Select to adjust  ·  Menu to revert"
+                #elseif os(iOS)
+                let legend = "Tap rows to adjust  ·  Tap outside to close"
                 #else
                 let legend = "◀▶ or Click to adjust  ·  Esc to revert"
                 #endif
@@ -729,6 +795,8 @@ private struct IntroOverlay: View {
             Spacer()
             #if os(tvOS)
             let prompt = "Press Select for setup  ·  Swipe to switch"
+            #elseif os(iOS)
+            let prompt = "Tap for setup  ·  Swipe to switch"
             #else
             let prompt = "Click or Return for setup  ·  Arrows to switch"
             #endif
