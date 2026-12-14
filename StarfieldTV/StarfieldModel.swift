@@ -434,7 +434,7 @@ final class StarfieldClock {
         reduceMotion: Bool = false,
         paused: Bool
     ) -> (elapsed: Double, activeSpeed: Double) {
-        let desired = reduceMotion ? min(targetSpeed, 0.5) : targetSpeed
+        let desired = reduceMotion ? min(targetSpeed, 0.35) : targetSpeed
         if !initializedSpeed {
             activeSpeed = desired
             initializedSpeed = true

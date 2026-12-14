@@ -62,7 +62,7 @@ final class StarfieldModelTests: XCTestCase {
         let clock = StarfieldClock()
         let t0 = Date(timeIntervalSince1970: 2_000)
         let first = clock.advance(to: t0, targetSpeed: 2.0, reduceMotion: true, paused: false)
-        XCTAssertEqual(first.activeSpeed, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(first.activeSpeed, 0.35, accuracy: 1e-9)
     }
 
     func testTriangleBounceStaysWithinUnitBounds() {

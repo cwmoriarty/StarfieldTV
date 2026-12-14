@@ -241,6 +241,26 @@ struct StarfieldScreen: View {
                     .transition(.opacity)
             } else if showControls {
                 HStack(spacing: 0) {
+                    #if os(iOS)
+                    ScrollView(.vertical, showsIndicators: false) {
+                        SetupPanel(
+                            mode: $mode,
+                            speed: $speed,
+                            density: $density,
+                            palette: $palette,
+                            scanlines: $scanlines,
+                            clockFormat: $clockFormat,
+                            autoCycle: $autoCycle,
+                            paused: $paused,
+                            onReset: resetToDefaults,
+                            onCancel: cancelSettings,
+                            onDone: acceptSettings
+                        )
+                        .padding(.trailing, 8)
+                        .padding(.bottom, 8)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    #else
                     SetupPanel(
                         mode: $mode,
                         speed: $speed,
@@ -254,6 +274,7 @@ struct StarfieldScreen: View {
                         onCancel: cancelSettings,
                         onDone: acceptSettings
                     )
+                    #endif
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, UIMetrics.screenHPad)
@@ -611,7 +632,11 @@ struct SetupPanel: View {
             .padding(.horizontal, UIMetrics.sectionPadH)
             .padding(.vertical, UIMetrics.sectionPadV)
         }
+        #if os(iOS)
+        .frame(maxWidth: UIMetrics.panelWidth)
+        #else
         .frame(width: UIMetrics.panelWidth)
+        #endif
         .background(Color.black.opacity(0.92))
         .overlay(Rectangle().stroke(palette.borderOuter, lineWidth: 2))
         .overlay(Rectangle().stroke(palette.borderInner, lineWidth: 2).padding(6))

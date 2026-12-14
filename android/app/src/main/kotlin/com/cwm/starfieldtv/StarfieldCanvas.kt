@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.View
@@ -449,6 +450,27 @@ class StarfieldDreamView(
     private var activeSpeed = settings.speed.multiplier
     private var running = false
 
+    private val densityScale = context.resources.displayMetrics.density
+    private val clockBgPaint = Paint().apply {
+        style = Paint.Style.FILL
+        color = Color.argb(184, 0, 0, 0)
+    }
+    private val clockBorderPaint = Paint().apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * densityScale
+        color = settings.palette.borderInner
+    }
+    private val clockTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.MONOSPACE
+        isFakeBoldText = true
+        textSize = 20f * densityScale
+        color = settings.palette.primaryText
+    }
+    private val clockRect = RectF()
+    private var lastClockCheckMs = 0L
+    private var cachedClockText = ""
+    private var cachedClockPlacement = ClockPlacement(ClockCorner.BOTTOM_END, 0f, 0f)
+
     fun startAnimation() {
         if (!running) {
             running = true
@@ -472,12 +494,18 @@ class StarfieldDreamView(
         elapsed = tick.elapsed
         activeSpeed = tick.activeSpeed
 
+        val now = System.currentTimeMillis()
         settings.autoCycle.seconds?.let { intervalSec ->
-            val now = System.currentTimeMillis()
             if (now - lastAutoCycleMs >= intervalSec * 1000L) {
                 lastAutoCycleMs = now
                 activeMode = activeMode.stepped(1)
             }
+        }
+
+        if (settings.clockFormat != ClockFormat.OFF && (lastClockCheckMs == 0L || now - lastClockCheckMs >= 15_000L)) {
+            lastClockCheckMs = now
+            cachedClockText = settings.clockFormat.formatted(now)
+            cachedClockPlacement = ClockFormat.oledSafePlacement(now)
         }
 
         invalidate()
@@ -485,10 +513,12 @@ class StarfieldDreamView(
     }
 
     override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
         renderer.draw(
             canvas = canvas,
-            width = width.toFloat(),
-            height = height.toFloat(),
+            width = w,
+            height = h,
             elapsed = elapsed,
             activeSpeed = activeSpeed,
             mode = activeMode,
@@ -496,6 +526,33 @@ class StarfieldDreamView(
             palette = settings.palette,
             scanlines = settings.scanlines
         )
+
+        if (settings.clockFormat != ClockFormat.OFF && cachedClockText.isNotEmpty()) {
+            val padH = 12f * densityScale
+            val padV = 6f * densityScale
+            val edgeH = 28f * densityScale
+            val edgeV = 22f * densityScale
+            val textW = clockTextPaint.measureText(cachedClockText)
+            val fm = clockTextPaint.fontMetrics
+            val textH = fm.descent - fm.ascent
+            val boxW = textW + padH * 2f
+            val boxH = textH + padV * 2f
+
+            val baseX = when (cachedClockPlacement.corner) {
+                ClockCorner.TOP_START, ClockCorner.BOTTOM_START -> edgeH
+                ClockCorner.TOP_END, ClockCorner.BOTTOM_END -> w - edgeH - boxW
+            }
+            val baseY = when (cachedClockPlacement.corner) {
+                ClockCorner.TOP_START, ClockCorner.TOP_END -> edgeV
+                ClockCorner.BOTTOM_START, ClockCorner.BOTTOM_END -> h - edgeV - boxH
+            }
+            val left = baseX + cachedClockPlacement.offsetX * densityScale
+            val top = baseY + cachedClockPlacement.offsetY * densityScale
+            clockRect.set(left, top, left + boxW, top + boxH)
+            canvas.drawRect(clockRect, clockBgPaint)
+            canvas.drawRect(clockRect, clockBorderPaint)
+            canvas.drawText(cachedClockText, left + padH, top + padV - fm.ascent, clockTextPaint)
+        }
     }
 }
 

@@ -32,10 +32,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -80,6 +83,12 @@ fun StarfieldScreen(
     var focusedItem by remember { mutableStateOf(SetupItem.EFFECT) }
     var hudMessage by remember { mutableStateOf<String?>(null) }
     var hudToken by remember { mutableIntStateOf(0) }
+    val rootFocusRequester = remember { FocusRequester() }
+    val currentSettings by rememberUpdatedState(settings)
+
+    LaunchedEffect(Unit) {
+        rootFocusRequester.requestFocus()
+    }
 
     fun updateSettings(transform: (SettingsSnapshot) -> SettingsSnapshot) {
         val updated = transform(settings)
@@ -164,6 +173,7 @@ fun StarfieldScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusRequester(rootFocusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -273,7 +283,7 @@ fun StarfieldScreen(
                     else -> false
                 }
             }
-            .pointerInput(showControls, settings) {
+            .pointerInput(showControls) {
                 detectTapGestures(
                     onTap = {
                         if (showControls) {
@@ -285,14 +295,14 @@ fun StarfieldScreen(
                     onDoubleTap = {
                         if (!showControls) {
                             showIntro = false
-                            val nextPaused = !settings.paused
+                            val nextPaused = !currentSettings.paused
                             updateSettings { it.copy(paused = nextPaused) }
                             showHud(if (nextPaused) "Paused" else "Resumed")
                         }
                     }
                 )
             }
-            .pointerInput(showControls, settings) {
+            .pointerInput(showControls) {
                 detectDragGestures(
                     onDragStart = {
                         dragX = 0f
@@ -304,13 +314,13 @@ fun StarfieldScreen(
                         if (abs(dragX) > abs(dragY) && abs(dragX) > threshold) {
                             showIntro = false
                             val delta = if (dragX > 0) -1 else 1
-                            val nextMode = settings.mode.stepped(delta)
+                            val nextMode = currentSettings.mode.stepped(delta)
                             updateSettings { it.copy(mode = nextMode) }
                             showHud(nextMode.label)
                         } else if (abs(dragY) > threshold) {
                             showIntro = false
                             val delta = if (dragY < 0) 1 else -1
-                            val nextSpeed = settings.speed.stepped(delta, wrap = false)
+                            val nextSpeed = currentSettings.speed.stepped(delta, wrap = false)
                             updateSettings { it.copy(speed = nextSpeed) }
                             showHud("Speed ${nextSpeed.label}")
                         }
