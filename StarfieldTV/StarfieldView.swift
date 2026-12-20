@@ -9,6 +9,7 @@ struct StarfieldView: View, Equatable {
     let density: StarDensity
     let palette: DisplayPalette
     let scanlines: Bool
+    var clockFormat: ClockFormat = .off
 
     @State private var clock = StarfieldClock()
 
@@ -19,7 +20,8 @@ struct StarfieldView: View, Equatable {
         lhs.mode == rhs.mode &&
         lhs.density == rhs.density &&
         lhs.palette == rhs.palette &&
-        lhs.scanlines == rhs.scanlines
+        lhs.scanlines == rhs.scanlines &&
+        lhs.clockFormat == rhs.clockFormat
     }
 
     private static let scanlineTile = Image(size: CGSize(width: 1, height: 4)) { context in
@@ -140,6 +142,37 @@ struct StarfieldView: View, Equatable {
 
                 case .starfield:
                     drawStarfield(progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: &context)
+
+                case .pipes3D:
+                    Retro3DEngine.drawPipes(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .maze3D:
+                    Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .flowerBox3D:
+                    Retro3DEngine.drawFlowerBox(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .flyingObjects3D:
+                    Retro3DEngine.drawFlyingObjects(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .text3D:
+                    let text = clockFormat == .off ? "STARFIELD" : clockFormat.formatted(date: timeline.date)
+                    Retro3DEngine.drawText3D(context: &context, size: size, elapsed: tick.elapsed, text: text, palette: palette)
+
+                case .bezier, .marquee, .fishTank, .moire, .kaleidoscope, .gameOfLife,
+                     .plasma, .fireworks, .tunnel3D, .lissajous, .fire, .rain,
+                     .snowfall, .lightning, .spirograph, .radar, .bouncingClock,
+                     .rasterBars, .ribbons, .spiral, .swirl, .waves, .checkerboard,
+                     .gridFlight, .starburst:
+                    let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
+                    RetroClassicsA.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, clockText: clockText)
+
+                case .metaballs, .julia, .mandelbrot, .sierpinski, .dragonCurve,
+                     .fractalTree, .kochSnowflake, .hopalong, .lorenz, .rossler,
+                     .harmonograph, .pendulumWave, .orbits, .helix, .cubeField,
+                     .citySkyline, .raindropsGlass, .bounceBall, .breakout, .pong,
+                     .snake, .langtonsAnt, .circuit, .sonar, .tvStatic:
+                    RetroClassicsB.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
                 }
             }
         }

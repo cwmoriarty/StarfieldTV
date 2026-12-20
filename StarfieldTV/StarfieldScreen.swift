@@ -127,6 +127,7 @@ struct StarfieldScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage("screensaverPack") private var pack: ScreensaverPack = .all
     @AppStorage("screensaverMode") private var mode: ScreensaverMode = .starfield
     @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
     @AppStorage("starDensity") private var density: StarDensity = .normal
@@ -178,7 +179,8 @@ struct StarfieldScreen: View {
                 mode: mode,
                 density: density,
                 palette: palette,
-                scanlines: scanlines
+                scanlines: scanlines,
+                clockFormat: clockFormat
             )
             .equatable()
             .ignoresSafeArea()
@@ -244,6 +246,7 @@ struct StarfieldScreen: View {
                     #if os(iOS)
                     ScrollView(.vertical, showsIndicators: false) {
                         SetupPanel(
+                            pack: $pack,
                             mode: $mode,
                             speed: $speed,
                             density: $density,
@@ -262,6 +265,7 @@ struct StarfieldScreen: View {
                     .scrollBounceBehavior(.basedOnSize)
                     #else
                     SetupPanel(
+                        pack: $pack,
                         mode: $mode,
                         speed: $speed,
                         density: $density,
@@ -383,7 +387,7 @@ struct StarfieldScreen: View {
                 try? await Task.sleep(for: .seconds(seconds))
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    mode = mode.stepped(by: 1)
+                    mode = mode.stepped(by: 1, in: pack)
                 }
             }
         }
@@ -402,10 +406,10 @@ struct StarfieldScreen: View {
         }
         switch direction {
         case .left:
-            mode = mode.stepped(by: -1)
+            mode = mode.stepped(by: -1, in: pack)
             showHUD(mode.rawValue)
         case .right:
-            mode = mode.stepped(by: 1)
+            mode = mode.stepped(by: 1, in: pack)
             showHUD(mode.rawValue)
         case .up:
             let next = speed.stepped(by: 1)
@@ -435,6 +439,7 @@ struct StarfieldScreen: View {
 
     private func currentSnapshot() -> SettingsSnapshot {
         SettingsSnapshot(
+            pack: pack,
             mode: mode,
             speed: speed,
             density: density,
@@ -474,6 +479,7 @@ struct StarfieldScreen: View {
     }
 
     private func resetToDefaults() {
+        pack = .all
         mode = .starfield
         palette = .ega
         speed = .normal
@@ -489,6 +495,7 @@ struct StarfieldScreen: View {
     }
 
     private func cancelSettings() {
+        pack = saved.pack
         mode = saved.mode
         speed = saved.speed
         density = saved.density
@@ -502,6 +509,7 @@ struct StarfieldScreen: View {
 }
 
 private enum SetupItem: Hashable, CaseIterable {
+    case pack
     case effect
     case palette
     case speed
@@ -515,11 +523,12 @@ private enum SetupItem: Hashable, CaseIterable {
     case reset
 
     static let settingRows: [SetupItem] = [
-        .effect, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
+        .pack, .effect, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
     ]
 }
 
 struct SetupPanel: View {
+    @Binding var pack: ScreensaverPack
     @Binding var mode: ScreensaverMode
     @Binding var speed: StarSpeed
     @Binding var density: StarDensity
@@ -554,8 +563,15 @@ struct SetupPanel: View {
             }
 
             VStack(spacing: UIMetrics.rowSpacing) {
+                stepperRow("Pack", value: pack.rawValue, item: .pack) { delta in
+                    let next = pack.stepped(by: delta)
+                    pack = next
+                    if next != .all && mode.pack != next {
+                        mode = next.modes[0]
+                    }
+                }
                 stepperRow("Effect", value: mode.rawValue, item: .effect) { delta in
-                    mode = mode.stepped(by: delta)
+                    mode = mode.stepped(by: delta, in: pack)
                 }
                 stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
                     palette = palette.stepped(by: delta)
@@ -688,7 +704,13 @@ struct SetupPanel: View {
 
     private func stepFocusedItem(by delta: Int) {
         switch focus {
-        case .effect: mode = mode.stepped(by: delta)
+        case .pack:
+            let next = pack.stepped(by: delta)
+            pack = next
+            if next != .all && mode.pack != next {
+                mode = next.modes[0]
+            }
+        case .effect: mode = mode.stepped(by: delta, in: pack)
         case .palette: palette = palette.stepped(by: delta)
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)

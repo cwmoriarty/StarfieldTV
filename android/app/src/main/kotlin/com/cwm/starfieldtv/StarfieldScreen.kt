@@ -59,10 +59,10 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 private enum class SetupItem {
-    EFFECT, PALETTE, SPEED, DENSITY, SCANLINES, CLOCK, AUTO_CYCLE, MOTION, DONE, CANCEL, RESET;
+    PACK, EFFECT, PALETTE, SPEED, DENSITY, SCANLINES, CLOCK, AUTO_CYCLE, MOTION, DONE, CANCEL, RESET;
 
     companion object {
-        val settingRows = listOf(EFFECT, PALETTE, SPEED, DENSITY, SCANLINES, CLOCK, AUTO_CYCLE, MOTION)
+        val settingRows = listOf(PACK, EFFECT, PALETTE, SPEED, DENSITY, SCANLINES, CLOCK, AUTO_CYCLE, MOTION)
         val footerItems = listOf(DONE, CANCEL, RESET)
     }
 }
@@ -127,7 +127,12 @@ fun StarfieldScreen(
 
     fun stepSetting(item: SetupItem, delta: Int) {
         when (item) {
-            SetupItem.EFFECT -> updateSettings { it.copy(mode = it.mode.stepped(delta)) }
+            SetupItem.PACK -> updateSettings {
+                val nextPack = it.pack.stepped(delta)
+                val nextMode = if (nextPack != ScreensaverPack.ALL && it.mode.pack != nextPack) nextPack.modes.first() else it.mode
+                it.copy(pack = nextPack, mode = nextMode)
+            }
+            SetupItem.EFFECT -> updateSettings { it.copy(mode = it.mode.stepped(delta, it.pack)) }
             SetupItem.PALETTE -> updateSettings { it.copy(palette = it.palette.stepped(delta)) }
             SetupItem.SPEED -> updateSettings { it.copy(speed = it.speed.stepped(delta, wrap = true)) }
             SetupItem.DENSITY -> updateSettings { it.copy(density = it.density.stepped(delta)) }
@@ -162,7 +167,7 @@ fun StarfieldScreen(
         if (settings.paused || showControls) return@LaunchedEffect
         while (true) {
             delay(intervalSec * 1000L)
-            updateSettings { it.copy(mode = it.mode.stepped(1)) }
+            updateSettings { it.copy(mode = it.mode.stepped(1, it.pack)) }
         }
     }
 
@@ -205,7 +210,7 @@ fun StarfieldScreen(
                             }
                         } else {
                             showIntro = false
-                            val nextMode = settings.mode.stepped(-1)
+                            val nextMode = settings.mode.stepped(-1, settings.pack)
                             updateSettings { it.copy(mode = nextMode) }
                             showHud(nextMode.label)
                         }
@@ -222,7 +227,7 @@ fun StarfieldScreen(
                             }
                         } else {
                             showIntro = false
-                            val nextMode = settings.mode.stepped(1)
+                            val nextMode = settings.mode.stepped(1, settings.pack)
                             updateSettings { it.copy(mode = nextMode) }
                             showHud(nextMode.label)
                         }
@@ -314,7 +319,7 @@ fun StarfieldScreen(
                         if (abs(dragX) > abs(dragY) && abs(dragX) > threshold) {
                             showIntro = false
                             val delta = if (dragX > 0) -1 else 1
-                            val nextMode = currentSettings.mode.stepped(delta)
+                            val nextMode = currentSettings.mode.stepped(delta, currentSettings.pack)
                             updateSettings { it.copy(mode = nextMode) }
                             showHud(nextMode.label)
                         } else if (abs(dragY) > threshold) {
@@ -339,7 +344,8 @@ fun StarfieldScreen(
             mode = settings.mode,
             density = settings.density,
             palette = settings.palette,
-            scanlines = settings.scanlines
+            scanlines = settings.scanlines,
+            clockFormat = settings.clockFormat
         )
 
         RetroClockOverlay(
@@ -511,6 +517,7 @@ private fun SetupPanel(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                SetupRow("Pack", settings.pack.label, SetupItem.PACK, focusedItem, palette, onStep)
                 SetupRow("Effect", settings.mode.label, SetupItem.EFFECT, focusedItem, palette, onStep)
                 SetupRow("Palette", settings.palette.label, SetupItem.PALETTE, focusedItem, palette, onStep)
                 SetupRow("Speed", settings.speed.label, SetupItem.SPEED, focusedItem, palette, onStep)

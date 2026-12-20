@@ -1,18 +1,119 @@
 import SwiftUI
 
+enum ScreensaverPack: String, CaseIterable, Identifiable {
+    case all = "All (59)"
+    case core = "Core (4)"
+    case win95GL = "Win95 3D (5)"
+    case classics = "90s Pack (50)"
+
+    var id: String { rawValue }
+
+    var modes: [ScreensaverMode] {
+        switch self {
+        case .all: ScreensaverMode.allCases
+        case .core: ScreensaverMode.allCases.filter { $0.pack == .core }
+        case .win95GL: ScreensaverMode.allCases.filter { $0.pack == .win95GL }
+        case .classics: ScreensaverMode.allCases.filter { $0.pack == .classics }
+        }
+    }
+
+    func stepped(by delta: Int) -> ScreensaverPack {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        let offset = ((index + delta) % all.count + all.count) % all.count
+        return all[offset]
+    }
+}
+
 enum ScreensaverMode: String, CaseIterable, Identifiable {
+    // Core (4)
     case starfield = "Starfield"
     case warpDrive = "Warp Drive"
     case flyingApples = "Flying Apples"
     case mystify = "Mystify"
 
+    // Windows 95 OpenGL 3D (5)
+    case pipes3D = "3D Pipes"
+    case maze3D = "3D Maze"
+    case flowerBox3D = "3D FlowerBox"
+    case flyingObjects3D = "3D Flying Objects"
+    case text3D = "3D Text"
+
+    // 1991–1998 Classics Group A (25)
+    case bezier = "Bézier"
+    case marquee = "Marquee"
+    case fishTank = "Fish Tank"
+    case moire = "Moiré"
+    case kaleidoscope = "Kaleidoscope"
+    case gameOfLife = "Game of Life"
+    case plasma = "Plasma"
+    case fireworks = "Fireworks"
+    case tunnel3D = "3D Tunnel"
+    case lissajous = "Lissajous"
+    case fire = "Fire"
+    case rain = "Rain"
+    case snowfall = "Snowfall"
+    case lightning = "Lightning"
+    case spirograph = "Spirograph"
+    case radar = "Radar"
+    case bouncingClock = "Bouncing Clock"
+    case rasterBars = "Raster Bars"
+    case ribbons = "Ribbons"
+    case spiral = "Spiral"
+    case swirl = "Swirl"
+    case waves = "Waves"
+    case checkerboard = "Checkerboard"
+    case gridFlight = "Grid Flight"
+    case starburst = "Starburst"
+
+    // 1991–1998 Classics Group B (25)
+    case metaballs = "Metaballs"
+    case julia = "Julia"
+    case mandelbrot = "Mandelbrot"
+    case sierpinski = "Sierpinski"
+    case dragonCurve = "Dragon Curve"
+    case fractalTree = "Fractal Tree"
+    case kochSnowflake = "Koch Snowflake"
+    case hopalong = "Hopalong"
+    case lorenz = "Lorenz"
+    case rossler = "Rössler"
+    case harmonograph = "Harmonograph"
+    case pendulumWave = "Pendulum Wave"
+    case orbits = "Orbits"
+    case helix = "Helix"
+    case cubeField = "Cube Field"
+    case citySkyline = "City Skyline"
+    case raindropsGlass = "Window Rain"
+    case bounceBall = "Bounce Ball"
+    case breakout = "Breakout"
+    case pong = "Pong"
+    case snake = "Snake"
+    case langtonsAnt = "Langton's Ant"
+    case circuit = "Circuit"
+    case sonar = "Sonar"
+    case tvStatic = "TV Static"
+
     var id: String { rawValue }
 
-    func stepped(by delta: Int) -> ScreensaverMode {
-        let all = Self.allCases
-        let index = all.firstIndex(of: self) ?? 0
-        let offset = ((index + delta) % all.count + all.count) % all.count
-        return all[offset]
+    var pack: ScreensaverPack {
+        switch self {
+        case .starfield, .warpDrive, .flyingApples, .mystify:
+            return .core
+        case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D:
+            return .win95GL
+        default:
+            return .classics
+        }
+    }
+
+    func stepped(by delta: Int, in pack: ScreensaverPack = .all) -> ScreensaverMode {
+        let pool = pack.modes
+        guard !pool.isEmpty else { return self }
+        if let index = pool.firstIndex(of: self) {
+            let offset = ((index + delta) % pool.count + pool.count) % pool.count
+            return pool[offset]
+        }
+        return pool[0]
     }
 }
 
@@ -66,6 +167,14 @@ enum StarDensity: String, CaseIterable, Identifiable {
         case .low: 1
         case .normal: 2
         case .high: 3
+        }
+    }
+
+    var scaleFactor: Double {
+        switch self {
+        case .low: 0.65
+        case .normal: 1.0
+        case .high: 1.35
         }
     }
 
@@ -155,6 +264,30 @@ enum AutoCycleInterval: String, CaseIterable, Identifiable {
     }
 }
 
+struct PaletteRGB: Equatable {
+    let r: Double
+    let g: Double
+    let b: Double
+
+    func scaled(by k: Double) -> Color {
+        let f = max(0.0, min(1.0, k))
+        return Color(red: min(1, r * f), green: min(1, g * f), blue: min(1, b * f))
+    }
+
+    func color(alpha: Double = 1.0) -> Color {
+        Color(red: min(1, max(0, r)), green: min(1, max(0, g)), blue: min(1, max(0, b)), opacity: alpha)
+    }
+
+    func mixed(with other: PaletteRGB, t: Double) -> PaletteRGB {
+        let f = max(0.0, min(1.0, t))
+        return PaletteRGB(
+            r: r + (other.r - r) * f,
+            g: g + (other.g - g) * f,
+            b: b + (other.b - b) * f
+        )
+    }
+}
+
 enum DisplayPalette: String, CaseIterable, Identifiable {
     case ega = "EGA Classic"
     case amber = "Amber CRT"
@@ -202,14 +335,86 @@ enum DisplayPalette: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 6-slot base colors for 3D OpenGL objects, plasma, fireworks, and multi-hue retro modes.
+    var rgbAccents: [PaletteRGB] {
+        switch self {
+        case .ega:
+            [
+                PaletteRGB(r: 0.25, g: 0.92, b: 0.96), // Cyan
+                PaletteRGB(r: 0.96, g: 0.32, b: 0.30), // Red
+                PaletteRGB(r: 0.30, g: 0.94, b: 0.40), // Green
+                PaletteRGB(r: 0.98, g: 0.90, b: 0.28), // Yellow
+                PaletteRGB(r: 0.95, g: 0.36, b: 0.95), // Magenta
+                PaletteRGB(r: 0.42, g: 0.62, b: 1.00)  // Sky blue
+            ]
+        case .amber:
+            [
+                PaletteRGB(r: 1.00, g: 0.78, b: 0.22),
+                PaletteRGB(r: 0.88, g: 0.54, b: 0.06),
+                PaletteRGB(r: 1.00, g: 0.88, b: 0.46),
+                PaletteRGB(r: 0.74, g: 0.42, b: 0.04),
+                PaletteRGB(r: 0.96, g: 0.66, b: 0.14),
+                PaletteRGB(r: 0.58, g: 0.32, b: 0.02)
+            ]
+        case .phosphor:
+            [
+                PaletteRGB(r: 0.40, g: 1.00, b: 0.45),
+                PaletteRGB(r: 0.18, g: 0.78, b: 0.26),
+                PaletteRGB(r: 0.70, g: 1.00, b: 0.72),
+                PaletteRGB(r: 0.10, g: 0.58, b: 0.18),
+                PaletteRGB(r: 0.28, g: 0.90, b: 0.36),
+                PaletteRGB(r: 0.08, g: 0.42, b: 0.12)
+            ]
+        case .mono:
+            [
+                PaletteRGB(r: 1.00, g: 1.00, b: 1.00),
+                PaletteRGB(r: 0.82, g: 0.82, b: 0.82),
+                PaletteRGB(r: 0.68, g: 0.68, b: 0.68),
+                PaletteRGB(r: 0.92, g: 0.92, b: 0.92),
+                PaletteRGB(r: 0.54, g: 0.54, b: 0.54),
+                PaletteRGB(r: 0.76, g: 0.76, b: 0.76)
+            ]
+        }
+    }
+
+    func shaded(index: Int, intensity: Double) -> Color {
+        let arr = rgbAccents
+        let base = arr[((index % arr.count) + arr.count) % arr.count]
+        return base.scaled(by: max(0.14, min(1.15, intensity)))
+    }
+
+    /// Smooth ramp color for plasma, fire, fractals, metaballs, and heat maps.
+    func ramp(_ t: Double) -> Color {
+        let v = max(0.0, min(1.0, t))
+        switch self {
+        case .ega:
+            if v < 0.25 {
+                return PaletteRGB(r: 0.02, g: 0.02, b: 0.25).mixed(with: PaletteRGB(r: 0.0, g: 0.45, b: 0.90), t: v * 4).color()
+            } else if v < 0.5 {
+                return PaletteRGB(r: 0.0, g: 0.45, b: 0.90).mixed(with: PaletteRGB(r: 0.15, g: 0.92, b: 0.75), t: (v - 0.25) * 4).color()
+            } else if v < 0.75 {
+                return PaletteRGB(r: 0.15, g: 0.92, b: 0.75).mixed(with: PaletteRGB(r: 1.0, g: 0.72, b: 0.15), t: (v - 0.5) * 4).color()
+            } else {
+                return PaletteRGB(r: 1.0, g: 0.72, b: 0.15).mixed(with: PaletteRGB(r: 1.0, g: 1.0, b: 0.95), t: (v - 0.75) * 4).color()
+            }
+        case .amber:
+            return PaletteRGB(r: 0.14, g: 0.06, b: 0.0).mixed(with: PaletteRGB(r: 1.0, g: 0.88, b: 0.48), t: v * v * 0.35 + v * 0.65).color()
+        case .phosphor:
+            return PaletteRGB(r: 0.01, g: 0.10, b: 0.02).mixed(with: PaletteRGB(r: 0.78, g: 1.0, b: 0.80), t: v * v * 0.35 + v * 0.65).color()
+        case .mono:
+            let g = 0.06 + v * 0.94
+            return Color(white: g)
+        }
+    }
+
     var appleQuadrantsRGBA: [(UInt8, UInt8, UInt8)] {
         switch self {
         case .ega:
             [
-                (255, 85, 85),     // EGA bright red
-                (85, 255, 85),     // EGA bright green
-                (85, 85, 255),     // EGA bright blue
-                (255, 255, 85)     // EGA yellow
+                (255, 85, 85),
+                (85, 255, 85),
+                (85, 85, 255),
+                (255, 255, 85)
             ]
         case .amber:
             [
@@ -239,57 +444,21 @@ enum DisplayPalette: String, CaseIterable, Identifiable {
         switch self {
         case .ega:
             [
-                (
-                    Color(red: 1.0 / 3.0, green: 1, blue: 1),
-                    Color(red: 0, green: 2.0 / 3.0, blue: 2.0 / 3.0),
-                    Color(red: 0, green: 0.30, blue: 0.38)
-                ),
-                (
-                    Color(red: 1, green: 1.0 / 3.0, blue: 1),
-                    Color(red: 2.0 / 3.0, green: 0, blue: 2.0 / 3.0),
-                    Color(red: 0.36, green: 0, blue: 0.36)
-                ),
-                (
-                    Color(red: 1, green: 1, blue: 1.0 / 3.0),
-                    Color(red: 0.72, green: 0.60, blue: 0),
-                    Color(red: 0.36, green: 0.28, blue: 0)
-                )
+                (Color(red: 1.0 / 3.0, green: 1, blue: 1), Color(red: 0, green: 2.0 / 3.0, blue: 2.0 / 3.0), Color(red: 0, green: 0.30, blue: 0.38)),
+                (Color(red: 1, green: 1.0 / 3.0, blue: 1), Color(red: 2.0 / 3.0, green: 0, blue: 2.0 / 3.0), Color(red: 0.36, green: 0, blue: 0.36)),
+                (Color(red: 1, green: 1, blue: 1.0 / 3.0), Color(red: 0.72, green: 0.60, blue: 0), Color(red: 0.36, green: 0.28, blue: 0))
             ]
         case .amber:
             [
-                (
-                    Color(red: 1.0, green: 0.76, blue: 0.20),
-                    Color(red: 0.70, green: 0.44, blue: 0.04),
-                    Color(red: 0.34, green: 0.19, blue: 0.0)
-                ),
-                (
-                    Color(red: 0.90, green: 0.56, blue: 0.08),
-                    Color(red: 0.56, green: 0.32, blue: 0.02),
-                    Color(red: 0.26, green: 0.14, blue: 0.0)
-                ),
-                (
-                    Color(red: 1.0, green: 0.86, blue: 0.42),
-                    Color(red: 0.74, green: 0.50, blue: 0.08),
-                    Color(red: 0.36, green: 0.22, blue: 0.02)
-                )
+                (Color(red: 1.0, green: 0.76, blue: 0.20), Color(red: 0.70, green: 0.44, blue: 0.04), Color(red: 0.34, green: 0.19, blue: 0.0)),
+                (Color(red: 0.90, green: 0.56, blue: 0.08), Color(red: 0.56, green: 0.32, blue: 0.02), Color(red: 0.26, green: 0.14, blue: 0.0)),
+                (Color(red: 1.0, green: 0.86, blue: 0.42), Color(red: 0.74, green: 0.50, blue: 0.08), Color(red: 0.36, green: 0.22, blue: 0.02))
             ]
         case .phosphor:
             [
-                (
-                    Color(red: 0.42, green: 1.0, blue: 0.46),
-                    Color(red: 0.16, green: 0.66, blue: 0.22),
-                    Color(red: 0.06, green: 0.30, blue: 0.09)
-                ),
-                (
-                    Color(red: 0.22, green: 0.84, blue: 0.30),
-                    Color(red: 0.10, green: 0.50, blue: 0.16),
-                    Color(red: 0.04, green: 0.22, blue: 0.07)
-                ),
-                (
-                    Color(red: 0.68, green: 1.0, blue: 0.70),
-                    Color(red: 0.24, green: 0.72, blue: 0.28),
-                    Color(red: 0.08, green: 0.34, blue: 0.11)
-                )
+                (Color(red: 0.42, green: 1.0, blue: 0.46), Color(red: 0.16, green: 0.66, blue: 0.22), Color(red: 0.06, green: 0.30, blue: 0.09)),
+                (Color(red: 0.22, green: 0.84, blue: 0.30), Color(red: 0.10, green: 0.50, blue: 0.16), Color(red: 0.04, green: 0.22, blue: 0.07)),
+                (Color(red: 0.68, green: 1.0, blue: 0.70), Color(red: 0.24, green: 0.72, blue: 0.28), Color(red: 0.08, green: 0.34, blue: 0.11))
             ]
         case .mono:
             [
@@ -411,6 +580,7 @@ struct MystifyVertex: Equatable {
 }
 
 struct SettingsSnapshot: Equatable {
+    var pack: ScreensaverPack = .all
     var mode: ScreensaverMode = .starfield
     var speed: StarSpeed = .normal
     var density: StarDensity = .normal
@@ -452,26 +622,40 @@ final class StarfieldClock {
     }
 }
 
+/// Deterministic fast PRNG for reproducible procedural scenes without mutating global state.
+struct RetroRNG {
+    var state: UInt64
+
+    init(seed: UInt64) {
+        self.state = seed == 0 ? 0x9E37_79B9_7F4A_7C15 : seed
+    }
+
+    mutating func nextUnit() -> Double {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Double(state >> 11) / Double(1 << 53)
+    }
+
+    mutating func nextInt(_ bound: Int) -> Int {
+        guard bound > 0 else { return 0 }
+        return Int(nextUnit() * Double(bound)) % bound
+    }
+}
+
 enum StarSimulation {
     static let minimumRadialClearance: Double = 0.09
 
     static let stars: [Star] = {
-        var state: UInt64 = 0x5EED_CAFE_1995
-        func nextUnit() -> Double {
-            state = state &* 6364136223846793005 &+ 1442695040888963407
-            return Double(state >> 11) / Double(1 << 53)
-        }
-
+        var rng = RetroRNG(seed: 0x5EED_CAFE_1995)
         return (0..<540).map { _ in
-            var x = nextUnit() * 2 - 1
-            var y = nextUnit() * 2 - 1
+            var x = rng.nextUnit() * 2 - 1
+            var y = rng.nextUnit() * 2 - 1
             let r = hypot(x, y)
             if r < minimumRadialClearance {
-                let angle = nextUnit() * .pi * 2
+                let angle = rng.nextUnit() * .pi * 2
                 x = cos(angle) * 0.10
                 y = sin(angle) * 0.10
             }
-            return Star(x: x, y: y, z0: nextUnit())
+            return Star(x: x, y: y, z0: rng.nextUnit())
         }
     }()
 
@@ -480,19 +664,14 @@ enum StarSimulation {
     static let applesHigh: [Star] = stars.prefix(72).sorted { $0.z0 < $1.z0 }
 
     static let mystifyPolygons: [[MystifyVertex]] = {
-        var state: UInt64 = 0x1992_3110_BEEF
-        func nextUnit() -> Double {
-            state = state &* 6364136223846793005 &+ 1442695040888963407
-            return Double(state >> 11) / Double(1 << 53)
-        }
-
+        var rng = RetroRNG(seed: 0x1992_3110_BEEF)
         return (0..<3).map { _ in
             (0..<4).map { _ in
-                let speedX = (0.95 + nextUnit() * 0.75) * (nextUnit() < 0.5 ? -1 : 1)
-                let speedY = (0.95 + nextUnit() * 0.75) * (nextUnit() < 0.5 ? -1 : 1)
+                let speedX = (0.95 + rng.nextUnit() * 0.75) * (rng.nextUnit() < 0.5 ? -1 : 1)
+                let speedY = (0.95 + rng.nextUnit() * 0.75) * (rng.nextUnit() < 0.5 ? -1 : 1)
                 return MystifyVertex(
-                    x0: nextUnit() * 2.0,
-                    y0: nextUnit() * 2.0,
+                    x0: rng.nextUnit() * 2.0,
+                    y0: rng.nextUnit() * 2.0,
                     vx: speedX,
                     vy: speedY
                 )

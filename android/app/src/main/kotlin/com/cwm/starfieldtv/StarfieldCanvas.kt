@@ -81,7 +81,8 @@ class StarfieldRenderer {
         mode: ScreensaverMode,
         density: StarDensity,
         palette: DisplayPalette,
-        scanlines: Boolean
+        scanlines: Boolean,
+        clockText: String = ""
     ) {
         if (width <= 0f || height <= 0f) return
         canvas.drawColor(Color.BLACK)
@@ -101,6 +102,31 @@ class StarfieldRenderer {
                 drawApples(canvas, width, height, cx, cy, scaleX, scaleY, progress, density, palette)
             ScreensaverMode.MYSTIFY ->
                 drawMystify(canvas, width, height, elapsed, density, palette)
+
+            ScreensaverMode.PIPES_3D ->
+                Retro3DEngine.drawPipes(canvas, width, height, elapsed, density, palette)
+            ScreensaverMode.MAZE_3D ->
+                Retro3DEngine.drawMaze(canvas, width, height, elapsed, density, palette)
+            ScreensaverMode.FLOWER_BOX_3D ->
+                Retro3DEngine.drawFlowerBox(canvas, width, height, elapsed, density, palette)
+            ScreensaverMode.FLYING_OBJECTS_3D ->
+                Retro3DEngine.drawFlyingObjects(canvas, width, height, elapsed, density, palette)
+            ScreensaverMode.TEXT_3D ->
+                Retro3DEngine.drawText3D(canvas, width, height, elapsed, clockText.ifEmpty { "STARFIELD" }, palette)
+
+            ScreensaverMode.BEZIER, ScreensaverMode.MARQUEE, ScreensaverMode.FISH_TANK,
+            ScreensaverMode.MOIRE, ScreensaverMode.KALEIDOSCOPE, ScreensaverMode.GAME_OF_LIFE,
+            ScreensaverMode.PLASMA, ScreensaverMode.FIREWORKS, ScreensaverMode.TUNNEL_3D,
+            ScreensaverMode.LISSAJOUS, ScreensaverMode.FIRE, ScreensaverMode.RAIN,
+            ScreensaverMode.SNOWFALL, ScreensaverMode.LIGHTNING, ScreensaverMode.SPIROGRAPH,
+            ScreensaverMode.RADAR, ScreensaverMode.BOUNCING_CLOCK, ScreensaverMode.RASTER_BARS,
+            ScreensaverMode.RIBBONS, ScreensaverMode.SPIRAL, ScreensaverMode.SWIRL,
+            ScreensaverMode.WAVES, ScreensaverMode.CHECKERBOARD, ScreensaverMode.GRID_FLIGHT,
+            ScreensaverMode.STARBURST ->
+                RetroClassicsA.draw(mode, canvas, width, height, elapsed, density, palette, clockText)
+
+            else ->
+                RetroClassicsB.draw(mode, canvas, width, height, elapsed, density, palette)
         }
 
         if (scanlines) {
@@ -347,12 +373,14 @@ fun StarfieldCanvas(
     density: StarDensity,
     palette: DisplayPalette,
     scanlines: Boolean,
+    clockFormat: ClockFormat = ClockFormat.OFF,
     modifier: Modifier = Modifier
 ) {
     val clock = remember { StarfieldClock() }
     val renderer = remember { StarfieldRenderer() }
     var elapsed by remember { mutableDoubleStateOf(0.42) }
     var activeSpeed by remember { mutableDoubleStateOf(speed.multiplier) }
+    val clockText = if (clockFormat == ClockFormat.OFF) "" else clockFormat.formatted(System.currentTimeMillis())
 
     LaunchedEffect(paused, speed, reduceMotion) {
         if (paused) {
@@ -386,7 +414,8 @@ fun StarfieldCanvas(
             mode = mode,
             density = density,
             palette = palette,
-            scanlines = scanlines
+            scanlines = scanlines,
+            clockText = clockText
         )
     }
 }
@@ -498,7 +527,7 @@ class StarfieldDreamView(
         settings.autoCycle.seconds?.let { intervalSec ->
             if (now - lastAutoCycleMs >= intervalSec * 1000L) {
                 lastAutoCycleMs = now
-                activeMode = activeMode.stepped(1)
+                activeMode = activeMode.stepped(1, settings.pack)
             }
         }
 
@@ -524,7 +553,8 @@ class StarfieldDreamView(
             mode = activeMode,
             density = settings.density,
             palette = settings.palette,
-            scanlines = settings.scanlines
+            scanlines = settings.scanlines,
+            clockText = cachedClockText
         )
 
         if (settings.clockFormat != ClockFormat.OFF && cachedClockText.isNotEmpty()) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>StarfieldTV — Classic CRT Screensavers for Apple TV and Mac</title>
-  <meta name="description" content="A native tvOS and macOS retro screensaver with Starfield, Warp Drive, Flying Apples, and Mystify modes, four CRT palettes, scanlines, and an OLED-safe clock.">
+  <meta name="description" content="59 retro CRT screensavers including Starfield, Warp Drive, Flying Apples, Mystify, all 5 Windows 95 OpenGL 3D screensavers, and 50 1991–1998 classics for Apple, Android, and Web.">
   <meta property="og:title" content="StarfieldTV — Classic CRT Screensavers for Apple TV and Mac">
   <meta property="og:description" content="Four real-time 1990s CRT screensaver effects, four phosphor palettes, optional scanlines, and an OLED-safe corner clock for Apple TV and Mac.">
   <meta property="og:type" content="website">
@@ -832,8 +832,11 @@
               <span class="ctrl-label" aria-hidden="true">Effect</span>
               <button type="button" class="stage-btn is-active" data-mode="starfield" aria-pressed="true">Starfield</button>
               <button type="button" class="stage-btn" data-mode="warp" aria-pressed="false">Warp Drive</button>
-              <button type="button" class="stage-btn" data-mode="apples" aria-pressed="false">Flying Apples</button>
-              <button type="button" class="stage-btn" data-mode="mystify" aria-pressed="false">Mystify</button>
+              <button type="button" class="stage-btn" data-mode="pipes3d" aria-pressed="false">3D Pipes</button>
+              <button type="button" class="stage-btn" data-mode="maze3d" aria-pressed="false">3D Maze</button>
+              <button type="button" class="stage-btn" id="btn-prev-mode" aria-label="Previous effect">◀</button>
+              <select id="mode-select" class="stage-btn" aria-label="All 59 screensaver effects"></select>
+              <button type="button" class="stage-btn" id="btn-next-mode" aria-label="Next effect">▶</button>
             </div>
 
             <div class="ctrl-group" role="group" aria-label="Color palette">
@@ -1014,6 +1017,7 @@
     <a class="libleft-updated" href="https://github.com/cwmoriarty/StarfieldTV/commits/main" target="_blank" rel="noopener noreferrer"><span>Updated</span><span class="tabular">2026-12-06 05:59</span></a>
   </div>
 
+  <script src="js/retro-modes.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1399,6 +1403,9 @@
             strokeGroup([3, 2, 1], colors.mid, 1.75);
             strokeGroup([0], colors.lead, 2.5);
           }
+        } else if (window.StarfieldRetroModes) {
+          const clockText = state.showClock ? clockEl.textContent : "";
+          window.StarfieldRetroModes.draw(state.mode, ctx, w, h, state.elapsed, state.palette, clockText);
         }
 
         if (state.scanlines) {
@@ -1437,17 +1444,60 @@
         }
       }
 
+      const modeSelect = document.getElementById("mode-select");
+      const prevModeBtn = document.getElementById("btn-prev-mode");
+      const nextModeBtn = document.getElementById("btn-next-mode");
+      const ALL_MODE_IDS = ["starfield", "warp", "apples", "mystify"];
+      if (window.StarfieldRetroModes && modeSelect) {
+        const coreGrp = document.createElement("optgroup");
+        coreGrp.label = "Core (4)";
+        [["starfield","Starfield"],["warp","Warp Drive"],["apples","Flying Apples"],["mystify","Mystify"]].forEach(([id, lbl]) => {
+          MODE_LABELS[id] = lbl;
+          const opt = document.createElement("option");
+          opt.value = id; opt.textContent = lbl;
+          coreGrp.appendChild(opt);
+        });
+        modeSelect.appendChild(coreGrp);
+
+        const groups = {};
+        window.StarfieldRetroModes.LIST.forEach((m) => {
+          MODE_LABELS[m.id] = m.label;
+          ALL_MODE_IDS.push(m.id);
+          if (!groups[m.pack]) {
+            const g = document.createElement("optgroup");
+            g.label = m.pack;
+            groups[m.pack] = g;
+            modeSelect.appendChild(g);
+          }
+          const opt = document.createElement("option");
+          opt.value = m.id; opt.textContent = m.label;
+          groups[m.pack].appendChild(opt);
+        });
+        if (groups["Win95 3D"]) groups["Win95 3D"].label = "Win95 OpenGL 3D (5)";
+        if (groups["90s Classics"]) groups["90s Classics"].label = "1991–1998 Classics (50)";
+      }
+
+      function setMode(nextId) {
+        state.mode = nextId;
+        if (modeSelect) modeSelect.value = nextId;
+        syncChrome();
+        renderFrame();
+        announce(`Effect changed to ${MODE_LABELS[state.mode]}.`);
+      }
+
+      if (modeSelect) modeSelect.addEventListener("change", () => setMode(modeSelect.value));
+      if (prevModeBtn) prevModeBtn.addEventListener("click", () => {
+        const i = ALL_MODE_IDS.indexOf(state.mode);
+        setMode(ALL_MODE_IDS[(i - 1 + ALL_MODE_IDS.length) % ALL_MODE_IDS.length]);
+      });
+      if (nextModeBtn) nextModeBtn.addEventListener("click", () => {
+        const i = ALL_MODE_IDS.indexOf(state.mode);
+        setMode(ALL_MODE_IDS[(i + 1) % ALL_MODE_IDS.length]);
+      });
+
       // Wire mode buttons
       document.querySelectorAll("[data-mode]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.mode = btn.dataset.mode;
-          document.querySelectorAll("[data-mode]").forEach((b) => {
-            b.setAttribute("aria-pressed", String(b === btn));
-          });
-          syncChrome();
-          renderFrame();
-          announce(`Effect changed to ${MODE_LABELS[state.mode]}.`);
-        });
+        btn.addEventListener("click", () => setMode(btn.dataset.mode));
       });
 
       // Wire palette buttons

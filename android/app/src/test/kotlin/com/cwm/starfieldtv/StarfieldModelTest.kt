@@ -66,8 +66,15 @@ class StarfieldModelTest {
 
     @Test
     fun modeAndPaletteCyclicStepping() {
-        assertEquals(ScreensaverMode.WARP_DRIVE, ScreensaverMode.STARFIELD.stepped(1))
-        assertEquals(ScreensaverMode.MYSTIFY, ScreensaverMode.STARFIELD.stepped(-1))
+        assertEquals(59, ScreensaverMode.entries.size)
+        assertEquals(4, ScreensaverPack.CORE.modes.size)
+        assertEquals(5, ScreensaverPack.WIN95_GL.modes.size)
+        assertEquals(50, ScreensaverPack.CLASSICS.modes.size)
+
+        assertEquals(ScreensaverMode.WARP_DRIVE, ScreensaverMode.STARFIELD.stepped(1, ScreensaverPack.CORE))
+        assertEquals(ScreensaverMode.MYSTIFY, ScreensaverMode.STARFIELD.stepped(-1, ScreensaverPack.CORE))
+        assertEquals(ScreensaverMode.TV_STATIC, ScreensaverMode.STARFIELD.stepped(-1))
+        assertEquals(ScreensaverMode.STARFIELD, ScreensaverMode.TV_STATIC.stepped(1))
         assertEquals(DisplayPalette.AMBER, DisplayPalette.EGA.stepped(1))
         assertEquals(DisplayPalette.MONO, DisplayPalette.EGA.stepped(-1))
     }

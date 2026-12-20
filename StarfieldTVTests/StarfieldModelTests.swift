@@ -4,8 +4,15 @@ import SwiftUI
 
 final class StarfieldModelTests: XCTestCase {
     func testModeAndPaletteCyclicStepping() {
-        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1), .mystify)
-        XCTAssertEqual(ScreensaverMode.mystify.stepped(by: 1), .starfield)
+        XCTAssertEqual(ScreensaverMode.allCases.count, 59)
+        XCTAssertEqual(ScreensaverPack.core.modes.count, 4)
+        XCTAssertEqual(ScreensaverPack.win95GL.modes.count, 5)
+        XCTAssertEqual(ScreensaverPack.classics.modes.count, 50)
+
+        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1, in: .core), .mystify)
+        XCTAssertEqual(ScreensaverMode.mystify.stepped(by: 1, in: .core), .starfield)
+        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1), .tvStatic)
+        XCTAssertEqual(ScreensaverMode.tvStatic.stepped(by: 1), .starfield)
 
         XCTAssertEqual(DisplayPalette.ega.stepped(by: -1), .mono)
         XCTAssertEqual(DisplayPalette.mono.stepped(by: 1), .ega)
@@ -109,6 +116,7 @@ final class StarfieldModelTests: XCTestCase {
             RetroClockOverlay(format: .twelveHour, palette: .ega)
             HStack {
                 SetupPanel(
+                    pack: .constant(.all),
                     mode: .constant(.mystify),
                     speed: .constant(.normal),
                     density: .constant(.high),
@@ -140,6 +148,41 @@ final class StarfieldModelTests: XCTestCase {
            let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: outPath) as CFURL, "public.png" as CFString, 1, nil) {
             CGImageDestinationAddImage(dest, cgImage, nil)
             CGImageDestinationFinalize(dest)
+        }
+    }
+
+    @MainActor
+    func testAll59ModesRenderWithoutError() {
+        let previewDir = ProcessInfo.processInfo.environment["PREVIEW_DIR"]
+        for mode in ScreensaverMode.allCases {
+            let view = StarfieldView(
+                speed: .normal,
+                paused: false,
+                reduceMotion: false,
+                mode: mode,
+                density: .normal,
+                palette: .ega,
+                scanlines: false,
+                clockFormat: .twelveHour
+            )
+            .frame(width: 480, height: 270)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1.0
+            guard let img = renderer.cgImage else {
+                XCTFail("Failed to render mode \(mode.rawValue)")
+                return
+            }
+            XCTAssertEqual(img.width, 480, "Bad width for \(mode.rawValue)")
+            XCTAssertEqual(img.height, 270, "Bad height for \(mode.rawValue)")
+
+            if let previewDir,
+               [.pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D, .plasma, .fire, .fishTank].contains(mode) {
+                let path = "\(previewDir)/\(mode.rawValue.replacingOccurrences(of: " ", with: "_")).png"
+                if let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, img, nil)
+                    CGImageDestinationFinalize(dest)
+                }
+            }
         }
     }
 }

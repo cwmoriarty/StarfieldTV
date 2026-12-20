@@ -9,16 +9,107 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-enum class ScreensaverMode(val label: String) {
-    STARFIELD("Starfield"),
-    WARP_DRIVE("Warp Drive"),
-    FLYING_APPLES("Flying Apples"),
-    MYSTIFY("Mystify");
+enum class ScreensaverPack(val label: String) {
+    ALL("All (59)"),
+    CORE("Core (4)"),
+    WIN95_GL("Win95 3D (5)"),
+    CLASSICS("90s Pack (50)");
 
-    fun stepped(delta: Int): ScreensaverMode {
+    val modes: List<ScreensaverMode>
+        get() = when (this) {
+            ALL -> ScreensaverMode.entries
+            CORE -> ScreensaverMode.entries.filter { it.pack == CORE }
+            WIN95_GL -> ScreensaverMode.entries.filter { it.pack == WIN95_GL }
+            CLASSICS -> ScreensaverMode.entries.filter { it.pack == CLASSICS }
+        }
+
+    fun stepped(delta: Int): ScreensaverPack {
         val all = entries
         val offset = ((ordinal + delta) % all.size + all.size) % all.size
         return all[offset]
+    }
+
+    companion object {
+        fun fromStored(value: String?): ScreensaverPack =
+            entries.firstOrNull { it.name == value || it.label == value } ?: ALL
+    }
+}
+
+enum class ScreensaverMode(val label: String, val pack: ScreensaverPack = ScreensaverPack.CLASSICS) {
+    // Core (4)
+    STARFIELD("Starfield", ScreensaverPack.CORE),
+    WARP_DRIVE("Warp Drive", ScreensaverPack.CORE),
+    FLYING_APPLES("Flying Apples", ScreensaverPack.CORE),
+    MYSTIFY("Mystify", ScreensaverPack.CORE),
+
+    // Windows 95 OpenGL 3D (5)
+    PIPES_3D("3D Pipes", ScreensaverPack.WIN95_GL),
+    MAZE_3D("3D Maze", ScreensaverPack.WIN95_GL),
+    FLOWER_BOX_3D("3D FlowerBox", ScreensaverPack.WIN95_GL),
+    FLYING_OBJECTS_3D("3D Flying Objects", ScreensaverPack.WIN95_GL),
+    TEXT_3D("3D Text", ScreensaverPack.WIN95_GL),
+
+    // 1991–1998 Classics Group A (25)
+    BEZIER("Bézier"),
+    MARQUEE("Marquee"),
+    FISH_TANK("Fish Tank"),
+    MOIRE("Moiré"),
+    KALEIDOSCOPE("Kaleidoscope"),
+    GAME_OF_LIFE("Game of Life"),
+    PLASMA("Plasma"),
+    FIREWORKS("Fireworks"),
+    TUNNEL_3D("3D Tunnel"),
+    LISSAJOUS("Lissajous"),
+    FIRE("Fire"),
+    RAIN("Rain"),
+    SNOWFALL("Snowfall"),
+    LIGHTNING("Lightning"),
+    SPIROGRAPH("Spirograph"),
+    RADAR("Radar"),
+    BOUNCING_CLOCK("Bouncing Clock"),
+    RASTER_BARS("Raster Bars"),
+    RIBBONS("Ribbons"),
+    SPIRAL("Spiral"),
+    SWIRL("Swirl"),
+    WAVES("Waves"),
+    CHECKERBOARD("Checkerboard"),
+    GRID_FLIGHT("Grid Flight"),
+    STARBURST("Starburst"),
+
+    // 1991–1998 Classics Group B (25)
+    METABALLS("Metaballs"),
+    JULIA("Julia"),
+    MANDELBROT("Mandelbrot"),
+    SIERPINSKI("Sierpinski"),
+    DRAGON_CURVE("Dragon Curve"),
+    FRACTAL_TREE("Fractal Tree"),
+    KOCH_SNOWFLAKE("Koch Snowflake"),
+    HOPALONG("Hopalong"),
+    LORENZ("Lorenz"),
+    ROSSLER("Rössler"),
+    HARMONOGRAPH("Harmonograph"),
+    PENDULUM_WAVE("Pendulum Wave"),
+    ORBITS("Orbits"),
+    HELIX("Helix"),
+    CUBE_FIELD("Cube Field"),
+    CITY_SKYLINE("City Skyline"),
+    RAINDROPS_GLASS("Window Rain"),
+    BOUNCE_BALL("Bounce Ball"),
+    BREAKOUT("Breakout"),
+    PONG("Pong"),
+    SNAKE("Snake"),
+    LANGTONS_ANT("Langton's Ant"),
+    CIRCUIT("Circuit"),
+    SONAR("Sonar"),
+    TV_STATIC("TV Static");
+
+    fun stepped(delta: Int, inPack: ScreensaverPack = ScreensaverPack.ALL): ScreensaverMode {
+        val pool = inPack.modes
+        if (pool.isEmpty()) return this
+        val idx = pool.indexOf(this)
+        if (idx < 0) return pool[0]
+        val offset = ((idx + delta) % pool.size + pool.size) % pool.size
+        return pool[offset]
     }
 
     companion object {
@@ -289,6 +380,77 @@ enum class DisplayPalette(
         return all[offset]
     }
 
+    val rgbAccents: IntArray
+        get() = when (this) {
+            EGA -> intArrayOf(
+                0xFF40EAF5.toInt(), // Cyan
+                0xFFF5524C.toInt(), // Red
+                0xFF4CF066.toInt(), // Green
+                0xFFFAE647.toInt(), // Yellow
+                0xFFF25CF2.toInt(), // Magenta
+                0xFF6B9EFF.toInt()  // Sky blue
+            )
+            AMBER -> intArrayOf(
+                0xFFFFC738.toInt(),
+                0xFFE08A0F.toInt(),
+                0xFFFFE075.toInt(),
+                0xFFBD6B0A.toInt(),
+                0xFFF5A824.toInt(),
+                0xFF945205.toInt()
+            )
+            PHOSPHOR -> intArrayOf(
+                0xFF66FF73.toInt(),
+                0xFF2EC742.toInt(),
+                0xFFB3FFB8.toInt(),
+                0xFF1A942E.toInt(),
+                0xFF47E65C.toInt(),
+                0xFF146B1F.toInt()
+            )
+            MONO -> intArrayOf(
+                0xFFFFFFFF.toInt(),
+                0xFFD1D1D1.toInt(),
+                0xFFADADAD.toInt(),
+                0xFFEBEBEB.toInt(),
+                0xFF8A8A8A.toInt(),
+                0xFFC2C2C2.toInt()
+            )
+        }
+
+    fun shaded(index: Int, intensity: Double, alpha: Double = 1.0): Int {
+        val arr = rgbAccents
+        val base = arr[((index % arr.size) + arr.size) % arr.size]
+        val k = intensity.coerceIn(0.14, 1.15)
+        val r = (((base ushr 16) and 0xFF) * k).toInt().coerceIn(0, 255)
+        val g = (((base ushr 8) and 0xFF) * k).toInt().coerceIn(0, 255)
+        val b = ((base and 0xFF) * k).toInt().coerceIn(0, 255)
+        val a = (alpha.coerceIn(0.0, 1.0) * 255.0).toInt().coerceIn(0, 255)
+        return (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    fun ramp(t: Double): Int {
+        val v = t.coerceIn(0.0, 1.0)
+        fun mix(c1: Int, c2: Int, f: Double): Int {
+            val r = (((c1 ushr 16) and 0xFF) + (((c2 ushr 16) and 0xFF) - ((c1 ushr 16) and 0xFF)) * f).toInt().coerceIn(0, 255)
+            val g = (((c1 ushr 8) and 0xFF) + (((c2 ushr 8) and 0xFF) - ((c1 ushr 8) and 0xFF)) * f).toInt().coerceIn(0, 255)
+            val b = ((c1 and 0xFF) + ((c2 and 0xFF) - (c1 and 0xFF)) * f).toInt().coerceIn(0, 255)
+            return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return when (this) {
+            EGA -> when {
+                v < 0.25 -> mix(0xFF050540.toInt(), 0xFF0073E6.toInt(), v * 4.0)
+                v < 0.50 -> mix(0xFF0073E6.toInt(), 0xFF26EBBE.toInt(), (v - 0.25) * 4.0)
+                v < 0.75 -> mix(0xFF26EBBE.toInt(), 0xFFFFB826.toInt(), (v - 0.50) * 4.0)
+                else -> mix(0xFFFFB826.toInt(), 0xFFFFFEF2.toInt(), (v - 0.75) * 4.0)
+            }
+            AMBER -> mix(0xFF240F00.toInt(), 0xFFFFE07A.toInt(), v * v * 0.35 + v * 0.65)
+            PHOSPHOR -> mix(0xFF031A05.toInt(), 0xFFC7FFCC.toInt(), v * v * 0.35 + v * 0.65)
+            MONO -> {
+                val g = ((0.06 + v * 0.94) * 255.0).toInt().coerceIn(0, 255)
+                (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+            }
+        }
+    }
+
     companion object {
         fun fromStored(value: String?): DisplayPalette =
             entries.firstOrNull { it.name == value || it.label == value } ?: EGA
@@ -296,6 +458,7 @@ enum class DisplayPalette(
 }
 
 data class SettingsSnapshot(
+    val pack: ScreensaverPack = ScreensaverPack.ALL,
     val mode: ScreensaverMode = ScreensaverMode.STARFIELD,
     val speed: StarSpeed = StarSpeed.NORMAL,
     val density: StarDensity = StarDensity.NORMAL,
@@ -308,6 +471,7 @@ data class SettingsSnapshot(
 
 object StarfieldPreferences {
     private const val PREFS_NAME = "starfieldtv_prefs"
+    private const val KEY_PACK = "pack"
     private const val KEY_MODE = "mode"
     private const val KEY_SPEED = "speed"
     private const val KEY_DENSITY = "density"
@@ -322,6 +486,7 @@ object StarfieldPreferences {
     fun load(context: Context): SettingsSnapshot {
         val p = prefs(context)
         return SettingsSnapshot(
+            pack = ScreensaverPack.fromStored(p.getString(KEY_PACK, null)),
             mode = ScreensaverMode.fromStored(p.getString(KEY_MODE, null)),
             speed = StarSpeed.fromStored(p.getString(KEY_SPEED, null)),
             density = StarDensity.fromStored(p.getString(KEY_DENSITY, null)),
@@ -335,6 +500,7 @@ object StarfieldPreferences {
 
     fun save(context: Context, snapshot: SettingsSnapshot) {
         prefs(context).edit()
+            .putString(KEY_PACK, snapshot.pack.name)
             .putString(KEY_MODE, snapshot.mode.name)
             .putString(KEY_SPEED, snapshot.speed.name)
             .putString(KEY_DENSITY, snapshot.density.name)
@@ -343,6 +509,21 @@ object StarfieldPreferences {
             .putString(KEY_CLOCK, snapshot.clockFormat.name)
             .putString(KEY_AUTO_CYCLE, snapshot.autoCycle.name)
             .apply()
+    }
+}
+
+class RetroRng(seed: Long) {
+    private var state: Long = if (seed == 0L) -7046029254386353131L else seed
+
+    fun nextUnit(): Double {
+        state = state * 6364136223846793005L + 1442695040888963407L
+        val bits = state ushr 11
+        return bits.toDouble() / 9007199254740992.0
+    }
+
+    fun nextInt(bound: Int): Int {
+        if (bound <= 0) return 0
+        return (nextUnit() * bound).toInt().coerceIn(0, bound - 1)
     }
 }
 

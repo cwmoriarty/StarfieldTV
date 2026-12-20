@@ -13,6 +13,9 @@
 		A10000000000000000000018 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* Assets.xcassets */; };
 		A1000000000000000000001A /* StarfieldModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000019 /* StarfieldModel.swift */; };
 		A10000000000000000000022 /* StarfieldModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* StarfieldModelTests.swift */; };
+		A10000000000000000000032 /* Retro3DEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000031 /* Retro3DEngine.swift */; };
+		A10000000000000000000034 /* RetroClassicsA.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* RetroClassicsA.swift */; };
+		A10000000000000000000036 /* RetroClassicsB.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* RetroClassicsB.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +41,9 @@
 		A1000000000000000000002C /* StarfieldTV-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "StarfieldTV-macOS.entitlements"; sourceTree = "<group>"; };
 		A1000000000000000000002D /* Info-macOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-macOS.plist"; sourceTree = "<group>"; };
 		A1000000000000000000002E /* Info-iOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-iOS.plist"; sourceTree = "<group>"; };
+		A10000000000000000000031 /* Retro3DEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Retro3DEngine.swift; sourceTree = "<group>"; };
+		A10000000000000000000033 /* RetroClassicsA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroClassicsA.swift; sourceTree = "<group>"; };
+		A10000000000000000000035 /* RetroClassicsB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroClassicsB.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +69,9 @@
 			children = (
 				A10000000000000000000001 /* StarfieldTVApp.swift */,
 				A10000000000000000000019 /* StarfieldModel.swift */,
+				A10000000000000000000031 /* Retro3DEngine.swift */,
+				A10000000000000000000033 /* RetroClassicsA.swift */,
+				A10000000000000000000035 /* RetroClassicsB.swift */,
 				A10000000000000000000002 /* StarfieldScreen.swift */,
 				A10000000000000000000003 /* StarfieldView.swift */,
 				A10000000000000000000017 /* Assets.xcassets */,
@@ -192,6 +201,9 @@
 			files = (
 				A10000000000000000000009 /* StarfieldTVApp.swift in Sources */,
 				A1000000000000000000001A /* StarfieldModel.swift in Sources */,
+				A10000000000000000000032 /* Retro3DEngine.swift in Sources */,
+				A10000000000000000000034 /* RetroClassicsA.swift in Sources */,
+				A10000000000000000000036 /* RetroClassicsB.swift in Sources */,
 				A1000000000000000000000A /* StarfieldScreen.swift in Sources */,
 				A1000000000000000000000B /* StarfieldView.swift in Sources */,
 			);
