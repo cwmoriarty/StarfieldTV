@@ -97,62 +97,124 @@ enum RetroClassicsA {
         ctx.fill(bright, with: .color(pal.primaryText))
     }
 
-    // 3. Fish Tank (After Dark, 1991)
+    // 3. Fish Tank — Original 1991 After Dark "Fish!" (pitch-black pixel-accurate 320x200 sprites)
+    private static let pixelFishSprites: [[String]] = [
+        // Clownfish
+        [
+            ".....OOOOO......",
+            "...OOWOOOWOO....",
+            "OO.OOWOOOWOOO...",
+            "OOOOOWOOOWOKOO..",
+            "OOOOOWOOOWOOOO..",
+            "OO.OOWOOOWOOO...",
+            "...OOWOOOWOO....",
+            ".....OOOOO......"
+        ],
+        // Regal Blue Tang
+        [
+            "....BBBBBBB.....",
+            "..BBKKKKKKBBB...",
+            "YY.BKKBBKKBBKB..",
+            "YYYBKKKKKKBBBB..",
+            "YY.BBBBBBBBBB...",
+            "....BBBBBBB....."
+        ],
+        // Yellow Tang
+        [
+            ".....YYYY.......",
+            "...YYYYYYYY.....",
+            ".Y.YYYYYYKY.....",
+            "YYYYYYYYYYYY....",
+            ".Y.YYYYYYYY.....",
+            "...YYYYYYYY.....",
+            ".....YYYY......."
+        ],
+        // Moorish / Striped Angelfish
+        [
+            "......W.........",
+            "....WWKWW.......",
+            "..WWKWWKWW......",
+            "K.WKWWKWWKW.....",
+            "KKWKWWKWWKKW....",
+            "K.WKWWKWWKW.....",
+            "..WWKWWKWW......",
+            "....WWKWW......."
+        ]
+    ]
+
     private static func drawFishTank(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        // Subtle water backdrop
-        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(pal.shaded(index: 5, intensity: 0.10)))
-        // Sandy floor
-        ctx.fill(Path(CGRect(x: 0, y: h * 0.90, width: w, height: h * 0.10)), with: .color(pal.shaded(index: 3, intensity: 0.24)))
+        let bw = 320, bh = 200
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.clear(RetroPixelBuffer.black)
 
-        // Swaying kelp
-        let kelpCount = density == .low ? 6 : (density == .normal ? 10 : 14)
+        // Authentic 1991 pixel gravel floor
+        let gravelY = bh - 18
+        let gBase = RetroPixelBuffer.tint(112, 84, 52, palette: pal)
+        let gLight = RetroPixelBuffer.tint(176, 146, 98, palette: pal)
+        let gDark = RetroPixelBuffer.tint(68, 48, 28, palette: pal)
+        let gBlue = RetroPixelBuffer.tint(86, 124, 148, palette: pal)
+        buf.fillRect(0, gravelY, bw, 18, gBase)
         var rng = RetroRNG(seed: 0xF154_1991)
+        for _ in 0..<110 {
+            let px = rng.nextInt(bw)
+            let py = gravelY + rng.nextInt(17)
+            let pick = rng.nextInt(3)
+            buf.fillRect(px, py, 2, 2, pick == 0 ? gLight : (pick == 1 ? gDark : gBlue))
+        }
+
+        // Authentic wavy 1px/2px pixel-art kelp stalks
+        let kelpCount = density == .low ? 8 : (density == .normal ? 14 : 20)
+        let kelpCol = RetroPixelBuffer.tint(42, 168, 56, palette: pal)
+        let kelpHi = RetroPixelBuffer.tint(88, 214, 78, palette: pal)
         for i in 0..<kelpCount {
-            let kx = (0.06 + Double(i) / Double(kelpCount) * 0.88 + rng.nextUnit() * 0.04) * w
-            let kh = h * (0.18 + rng.nextUnit() * 0.26)
-            var p = Path()
-            p.move(to: CGPoint(x: kx, y: h * 0.92))
-            for s in 1...8 {
-                let frac = Double(s) / 8.0
-                let sway = sin(t * 7.0 + Double(i) * 1.1 + frac * 3.2) * 18.0 * frac
-                p.addLine(to: CGPoint(x: kx + sway, y: h * 0.92 - kh * frac))
+            let kx = 12 + (i * (bw - 24)) / max(1, kelpCount - 1)
+            let kh = 32 + (i * 19) % 44
+            for dy in 0..<kh {
+                let sway = Int(round(sin(t * 7.5 + Double(i) * 1.1 + Double(dy) * 0.14) * 2.5))
+                let py = gravelY - dy
+                buf.setPixel(kx + sway, py, (dy & 3) == 0 ? kelpHi : kelpCol)
+                buf.setPixel(kx + sway + 1, py, kelpCol)
             }
-            ctx.stroke(p, with: .color(pal.shaded(index: 2, intensity: 0.65)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         }
 
-        // Rising bubbles
-        let bubbleCount = density == .low ? 12 : 24
+        // Authentic 1px pixel-art rising bubbles
+        let bubbleCol = RetroPixelBuffer.tint(138, 224, 255, palette: pal)
+        let bubbleCount = density == .low ? 14 : 26
         for i in 0..<bubbleCount {
-            let bx = (rng.nextUnit() * 0.92 + 0.04) * w + sin(t * 9.0 + Double(i)) * 8.0
-            let by = (1.0 - ((t * (1.2 + rng.nextUnit() * 0.8) + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0))) * h * 0.90
-            let r = CGFloat(3 + rng.nextUnit() * 6)
-            ctx.stroke(Path(ellipseIn: CGRect(x: bx - r, y: by - r, width: r * 2, height: r * 2)), with: .color(pal.primaryText.opacity(0.6)), lineWidth: 1.4)
+            let bx = 18 + (i * 47) % (bw - 36) + Int(round(sin(t * 9.0 + Double(i)) * 2.0))
+            let rawY = (t * (1.2 + Double(i % 4) * 0.35) + Double(i) * 0.19).truncatingRemainder(dividingBy: 1.0)
+            let by = gravelY - 4 - Int(rawY * Double(gravelY - 12))
+            buf.setPixel(bx, by - 1, bubbleCol); buf.setPixel(bx, by + 1, bubbleCol)
+            buf.setPixel(bx - 1, by, bubbleCol); buf.setPixel(bx + 1, by, bubbleCol)
         }
 
-        // Swimming fish
-        let fishCount = density == .low ? 5 : (density == .normal ? 9 : 14)
+        // Authentic crisp pixel-art sprites swimming across pure black water
+        let fishPal: [Character: UInt32] = [
+            "O": RetroPixelBuffer.tint(255, 118, 24, palette: pal),
+            "W": RetroPixelBuffer.tint(248, 250, 255, palette: pal),
+            "K": RetroPixelBuffer.tint(16, 18, 24, palette: pal),
+            "B": RetroPixelBuffer.tint(38, 114, 248, palette: pal),
+            "Y": RetroPixelBuffer.tint(255, 226, 44, palette: pal)
+        ]
+        let fishCount = density == .low ? 6 : (density == .normal ? 10 : 15)
         for i in 0..<fishCount {
-            let dir: CGFloat = i % 2 == 0 ? 1 : -1
-            let speed = 0.85 + rng.nextUnit() * 0.9
-            let rawX = (t * speed + rng.nextUnit() * 10.0).truncatingRemainder(dividingBy: 1.3) - 0.15
-            let fx = dir > 0 ? rawX * w : (1.0 - rawX) * w
-            let fy = (0.14 + rng.nextUnit() * 0.64) * h + sin(t * 8.0 + Double(i) * 2.1) * 14.0
-            let s = CGFloat(14 + rng.nextUnit() * 20)
-            let wag = sin(t * 24.0 + Double(i) * 3.0) * s * 0.18
-            let col = pal.shaded(index: i % 6, intensity: 0.95)
-
-            let body = CGRect(x: fx - s, y: fy - s * 0.52, width: s * 2, height: s * 1.04)
-            ctx.fill(Path(ellipseIn: body), with: .color(col))
-            var tail = Path()
-            tail.move(to: CGPoint(x: fx - dir * s * 0.85, y: fy))
-            tail.addLine(to: CGPoint(x: fx - dir * s * 1.55, y: fy - s * 0.52 + wag))
-            tail.addLine(to: CGPoint(x: fx - dir * s * 1.55, y: fy + s * 0.52 + wag))
-            tail.closeSubpath()
-            ctx.fill(tail, with: .color(pal.shaded(index: i % 6, intensity: 0.72)))
-            // Eye
-            ctx.fill(Path(ellipseIn: CGRect(x: fx + dir * s * 0.45 - 2.5, y: fy - s * 0.18 - 2.5, width: 5, height: 5)), with: .color(.black))
+            let dir = i % 2 == 0 ? 1 : -1
+            let spd = 0.55 + Double(i % 5) * 0.18
+            let rawX = (t * spd + Double(i) * 0.23).truncatingRemainder(dividingBy: 1.24) - 0.12
+            let fx = Int((dir > 0 ? rawX : 1.0 - rawX) * Double(bw))
+            let fy = 22 + (i * 29) % (gravelY - 44) + Int(round(sin(t * 8.0 + Double(i) * 2.1) * 4.0))
+            let spr = pixelFishSprites[i % pixelFishSprites.count]
+            let scale = (i % 3 == 0) ? 2 : 1
+            for (ry, row) in spr.enumerated() {
+                let chars = Array(row)
+                for (rx, ch) in chars.enumerated() {
+                    guard let col = fishPal[ch] else { continue }
+                    let dx = dir > 0 ? rx : (chars.count - 1 - rx)
+                    buf.fillRect(fx + dx * scale, fy + ry * scale, scale, scale, col)
+                }
+            }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 4. Moiré (After Dark, 1991)

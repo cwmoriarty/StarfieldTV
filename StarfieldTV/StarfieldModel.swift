@@ -250,6 +250,17 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum RenderMode: String, CaseIterable, Identifiable {
+    case hiDef = "Hi-Def"
+    case original = "Original"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> RenderMode {
+        self == .hiDef ? .original : .hiDef
+    }
+}
+
 enum StarSpeed: String, CaseIterable, Identifiable {
     case slow = "0.5×"
     case normal = "1.0×"
@@ -715,6 +726,7 @@ struct MystifyVertex: Equatable {
 struct SettingsSnapshot: Equatable {
     var pack: ScreensaverPack = .all
     var mode: ScreensaverMode = .starfield
+    var renderMode: RenderMode = .hiDef
     var speed: StarSpeed = .normal
     var density: StarDensity = .normal
     var palette: DisplayPalette = .ega

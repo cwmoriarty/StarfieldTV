@@ -10,6 +10,7 @@ struct StarfieldView: View, Equatable {
     let palette: DisplayPalette
     let scanlines: Bool
     var clockFormat: ClockFormat = .off
+    var renderMode: RenderMode = .hiDef
 
     @State private var clock = StarfieldClock()
 
@@ -21,7 +22,8 @@ struct StarfieldView: View, Equatable {
         lhs.density == rhs.density &&
         lhs.palette == rhs.palette &&
         lhs.scanlines == rhs.scanlines &&
-        lhs.clockFormat == rhs.clockFormat
+        lhs.clockFormat == rhs.clockFormat &&
+        lhs.renderMode == rhs.renderMode
     }
 
     private static let scanlineTile = Image(size: CGSize(width: 1, height: 4)) { context in
@@ -128,6 +130,18 @@ struct StarfieldView: View, Equatable {
                 let scaleX = size.width * 0.52
                 let scaleY = size.height * 0.52
 
+                if renderMode == .hiDef,
+                   RetroHiDefEngine.draw(
+                       mode: mode,
+                       context: &context,
+                       size: size,
+                       elapsed: tick.elapsed,
+                       density: density,
+                       palette: palette
+                   ) {
+                    return
+                }
+
                 switch mode {
                 case .flyingApples:
                     guard let cgImage = Self.appleImages[palette] else { break }
@@ -166,7 +180,7 @@ struct StarfieldView: View, Equatable {
                     Retro3DEngine.drawPipes(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
 
                 case .maze3D:
-                    Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+                    Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: renderMode == .hiDef)
 
                 case .flowerBox3D:
                     Retro3DEngine.drawFlowerBox(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)

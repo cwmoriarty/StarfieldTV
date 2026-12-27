@@ -124,6 +124,7 @@ final class StarfieldModelTests: XCTestCase {
                 SetupPanel(
                     pack: .constant(.all),
                     mode: .constant(.mystify),
+                    renderMode: .constant(.hiDef),
                     speed: .constant(.normal),
                     density: .constant(.high),
                     palette: .constant(.ega),
@@ -159,6 +160,9 @@ final class StarfieldModelTests: XCTestCase {
 
     @MainActor
     func testAll150ModesRenderWithoutError() {
+        XCTAssertEqual(RenderMode.hiDef.stepped(by: 1), .original)
+        XCTAssertEqual(RenderMode.original.stepped(by: 1), .hiDef)
+
         let previewDir = ProcessInfo.processInfo.environment["PREVIEW_DIR"]
         for mode in ScreensaverMode.allCases {
             let view = StarfieldView(
@@ -169,20 +173,21 @@ final class StarfieldModelTests: XCTestCase {
                 density: .normal,
                 palette: .ega,
                 scanlines: false,
-                clockFormat: .twelveHour
+                clockFormat: .twelveHour,
+                renderMode: .hiDef
             )
             .frame(width: 480, height: 270)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1.0
             guard let img = renderer.cgImage else {
-                XCTFail("Failed to render mode \(mode.rawValue)")
+                XCTFail("Failed to render Hi-Def mode \(mode.rawValue)")
                 return
             }
             XCTAssertEqual(img.width, 480, "Bad width for \(mode.rawValue)")
             XCTAssertEqual(img.height, 270, "Bad height for \(mode.rawValue)")
 
             if let previewDir,
-               [.maze3D, .plasma, .fire, .metaballs, .osxFlurry, .adToasters, .sierraCastaway, .demoSecondReality, .sgiGears, .x11GLMatrix].contains(mode) {
+               [.fishTank, .maze3D, .adToasters, .sierraCastaway, .raindropsGlass, .plus95Space, .plus95Nature, .plus95Travel, .osxFlurry, .sgiAtlantis].contains(mode) {
                 let safe = mode.rawValue.replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: ":", with: "")
                 let path = "\(previewDir)/\(safe).png"
                 if let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
@@ -190,6 +195,25 @@ final class StarfieldModelTests: XCTestCase {
                     CGImageDestinationFinalize(dest)
                 }
             }
+        }
+
+        // Also verify pixel-accurate Original render path across flagship showcase modes
+        for mode: ScreensaverMode in [.fishTank, .adToasters, .sierraCastaway, .maze3D, .citySkyline, .starfield] {
+            let origView = StarfieldView(
+                speed: .normal,
+                paused: false,
+                reduceMotion: false,
+                mode: mode,
+                density: .normal,
+                palette: .ega,
+                scanlines: false,
+                clockFormat: .off,
+                renderMode: .original
+            )
+            .frame(width: 480, height: 270)
+            let renderer = ImageRenderer(content: origView)
+            renderer.scale = 1.0
+            XCTAssertNotNil(renderer.cgImage, "Failed to render Original mode \(mode.rawValue)")
         }
     }
 }

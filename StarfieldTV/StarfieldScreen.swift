@@ -132,6 +132,7 @@ struct StarfieldScreen: View {
 
     @AppStorage("screensaverPack") private var pack: ScreensaverPack = .all
     @AppStorage("screensaverMode") private var mode: ScreensaverMode = .starfield
+    @AppStorage("renderMode") private var renderMode: RenderMode = .hiDef
     @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
     @AppStorage("starDensity") private var density: StarDensity = .normal
     @AppStorage("displayPalette") private var palette: DisplayPalette = .ega
@@ -183,7 +184,8 @@ struct StarfieldScreen: View {
                 density: density,
                 palette: palette,
                 scanlines: scanlines,
-                clockFormat: clockFormat
+                clockFormat: clockFormat,
+                renderMode: renderMode
             )
             .equatable()
             .ignoresSafeArea()
@@ -251,6 +253,7 @@ struct StarfieldScreen: View {
                         SetupPanel(
                             pack: $pack,
                             mode: $mode,
+                            renderMode: $renderMode,
                             speed: $speed,
                             density: $density,
                             palette: $palette,
@@ -270,6 +273,7 @@ struct StarfieldScreen: View {
                     SetupPanel(
                         pack: $pack,
                         mode: $mode,
+                        renderMode: $renderMode,
                         speed: $speed,
                         density: $density,
                         palette: $palette,
@@ -444,6 +448,7 @@ struct StarfieldScreen: View {
         SettingsSnapshot(
             pack: pack,
             mode: mode,
+            renderMode: renderMode,
             speed: speed,
             density: density,
             palette: palette,
@@ -484,6 +489,7 @@ struct StarfieldScreen: View {
     private func resetToDefaults() {
         pack = .all
         mode = .starfield
+        renderMode = .hiDef
         palette = .ega
         speed = .normal
         density = .normal
@@ -500,6 +506,7 @@ struct StarfieldScreen: View {
     private func cancelSettings() {
         pack = saved.pack
         mode = saved.mode
+        renderMode = saved.renderMode
         speed = saved.speed
         density = saved.density
         palette = saved.palette
@@ -521,6 +528,7 @@ private enum SetupItem: Hashable {
     case tabSettings
     case pack
     case modeRow(ScreensaverMode)
+    case render
     case palette
     case speed
     case density
@@ -533,13 +541,14 @@ private enum SetupItem: Hashable {
     case reset
 
     static let settingsRows: [SetupItem] = [
-        .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
+        .render, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
     ]
 }
 
 struct SetupPanel: View {
     @Binding var pack: ScreensaverPack
     @Binding var mode: ScreensaverMode
+    @Binding var renderMode: RenderMode
     @Binding var speed: StarSpeed
     @Binding var density: StarDensity
     @Binding var palette: DisplayPalette
@@ -650,6 +659,9 @@ struct SetupPanel: View {
                 #endif
             } else {
                 VStack(spacing: UIMetrics.rowSpacing) {
+                    stepperRow("Render", value: renderMode.rawValue, item: .render) { delta in
+                        renderMode = renderMode.stepped(by: delta)
+                    }
                     stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
                         palette = palette.stepped(by: delta)
                     }
@@ -829,6 +841,7 @@ struct SetupPanel: View {
     private func stepFocusedItem(by delta: Int) {
         switch focus {
         case .pack: stepPack(by: delta)
+        case .render: renderMode = renderMode.stepped(by: delta)
         case .palette: palette = palette.stepped(by: delta)
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)

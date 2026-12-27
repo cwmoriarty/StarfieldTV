@@ -23,6 +23,8 @@
 		A10000000000000000000040 /* RetroWorkstation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* RetroWorkstation.swift */; };
 		A10000000000000000000042 /* RetroComputers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* RetroComputers.swift */; };
 		A10000000000000000000044 /* RetroDemoscene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000043 /* RetroDemoscene.swift */; };
+		A10000000000000000000046 /* RetroAquariumHD.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* RetroAquariumHD.swift */; };
+		A10000000000000000000048 /* RetroHiDefEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* RetroHiDefEngine.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -58,6 +60,8 @@
 		A1000000000000000000003F /* RetroWorkstation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroWorkstation.swift; sourceTree = "<group>"; };
 		A10000000000000000000041 /* RetroComputers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroComputers.swift; sourceTree = "<group>"; };
 		A10000000000000000000043 /* RetroDemoscene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroDemoscene.swift; sourceTree = "<group>"; };
+		A10000000000000000000045 /* RetroAquariumHD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroAquariumHD.swift; sourceTree = "<group>"; };
+		A10000000000000000000047 /* RetroHiDefEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroHiDefEngine.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -93,6 +97,8 @@
 				A1000000000000000000003F /* RetroWorkstation.swift */,
 				A10000000000000000000041 /* RetroComputers.swift */,
 				A10000000000000000000043 /* RetroDemoscene.swift */,
+				A10000000000000000000045 /* RetroAquariumHD.swift */,
+				A10000000000000000000047 /* RetroHiDefEngine.swift */,
 				A10000000000000000000002 /* StarfieldScreen.swift */,
 				A10000000000000000000003 /* StarfieldView.swift */,
 				A10000000000000000000017 /* Assets.xcassets */,
@@ -232,6 +238,8 @@
 				A10000000000000000000040 /* RetroWorkstation.swift in Sources */,
 				A10000000000000000000042 /* RetroComputers.swift in Sources */,
 				A10000000000000000000044 /* RetroDemoscene.swift in Sources */,
+				A10000000000000000000046 /* RetroAquariumHD.swift in Sources */,
+				A10000000000000000000048 /* RetroHiDefEngine.swift in Sources */,
 				A1000000000000000000000A /* StarfieldScreen.swift in Sources */,
 				A1000000000000000000000B /* StarfieldView.swift in Sources */,
 			);
@@ -358,7 +366,7 @@
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "StarfieldTV/StarfieldTV-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = H6PKD5RFCR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"GENERATE_INFOPLIST_FILE[sdk=appletv*]" = NO;
@@ -376,7 +384,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.cwm.StarfieldTV;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -394,7 +402,7 @@
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "StarfieldTV/StarfieldTV-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = H6PKD5RFCR;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"GENERATE_INFOPLIST_FILE[sdk=appletv*]" = NO;
@@ -412,7 +420,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.cwm.StarfieldTV;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

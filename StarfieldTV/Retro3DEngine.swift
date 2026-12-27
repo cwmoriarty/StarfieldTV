@@ -343,15 +343,18 @@ enum Retro3DEngine {
         context.opacity = 1.0
     }
 
-    // MARK: - 2. 3D Maze (ssmaze.scr — Textured DDA Raycaster with Brick Walls, Wood Floor & Coffered Ceiling)
+    // MARK: - 2. 3D Maze (ssmaze.scr — Textured DDA Raycaster with Hi-Def & Original Modes)
     static func drawMaze(
         context: inout GraphicsContext,
         size: CGSize,
         elapsed: Double,
         density: StarDensity,
-        palette: DisplayPalette
+        palette: DisplayPalette,
+        hiDef: Bool = false
     ) {
-        let bw = density == .low ? 240 : (density == .normal ? 320 : 384)
+        let bw: Int = hiDef
+            ? (density == .low ? 384 : (density == .normal ? 480 : 576))
+            : (density == .low ? 200 : (density == .normal ? 240 : 300))
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let halfH = bh / 2
@@ -487,7 +490,7 @@ enum Retro3DEngine {
             }
         }
 
-        buf.blit(into: &context, size: size, smooth: false)
+        buf.blit(into: &context, size: size, smooth: hiDef)
 
         // Classic floating rotating OpenGL polyhedron ahead in the corridor
         let w = size.width, h = size.height
