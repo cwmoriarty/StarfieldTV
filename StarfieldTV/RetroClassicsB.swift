@@ -105,7 +105,7 @@ enum RetroClassicsB {
                     it += 1
                 }
                 if it == maxIt {
-                    buf.pixels[row + x] = 0x000000FF
+                    buf.pixels[row + x] = RetroPixelBuffer.black
                 } else {
                     let hue = Double(it) / Double(maxIt) * 1.4 + t * 0.15
                     buf.pixels[row + x] = RetroPixelBuffer.hsv(hue, 0.88, 0.96, palette: pal)
@@ -140,7 +140,7 @@ enum RetroClassicsB {
                     it += 1
                 }
                 if it == maxIt {
-                    buf.pixels[row + x] = 0x000000FF
+                    buf.pixels[row + x] = RetroPixelBuffer.black
                 } else {
                     let hue = Double(it) / Double(maxIt) * 1.6 + t * 0.12
                     buf.pixels[row + x] = RetroPixelBuffer.hsv(hue, 0.85, 0.96, palette: pal)

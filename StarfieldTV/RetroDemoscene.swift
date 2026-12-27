@@ -99,24 +99,35 @@ enum RetroDemoscene {
             let c = RetroPixelBuffer.tint(Int(45 + f * 185), Int(85 + f * 125), Int(175 + f * 50), palette: pal)
             buf.fillRect(0, y, bw, 1, c)
         }
-        // Procedural voxel-space heightmap columns
-        let camZ = t * 28.0
-        let camX = sin(t * 2.5) * 6.0
+        // Procedural voxel-space alpine mountain range flyover at sunrise with directional slope shading
+        buf.drawGlowDisk(bw * 3 / 4, bh / 4, radius: 34, r: 255, g: 224, b: 145, palette: pal)
+        let camZ = t * 24.0
+        let camX = sin(t * 2.0) * 5.0
+        let camH = 3.25
         for x in 0..<bw {
-            let rayX = (Double(x) / Double(bw) - 0.5) * 1.4
+            let rayX = (Double(x) / Double(bw) - 0.5) * 1.45
             var maxY = bh
-            for step in 1..<48 {
+            var prevH = 0.0
+            for step in 5..<76 {
                 let d = Double(step) * 0.45
                 let wx = camX + rayX * d
                 let wz = camZ + d
-                let hVal = sin(wx * 0.7) * cos(wz * 0.5) * 1.2 + sin(wx * 1.8 + wz * 1.3) * 0.45 + 1.4
-                let screenY = Int(Double(bh) * 0.55 - (hVal - 1.3) * 42.0 / d)
+                let hVal = abs(sin(wx * 0.34) * cos(wz * 0.28)) * 1.95
+                    + sin(wx * 0.85 + wz * 0.72) * 0.55
+                    + cos(wx * 1.9 - wz * 1.4) * 0.24
+                let slopeShade = max(0.38, min(1.15, 0.72 + (hVal - prevH) * 1.8))
+                prevH = hVal
+                let screenY = Int(Double(bh) * 0.40 + (camH - hVal) * 26.0 / d)
                 if screenY < maxY {
-                    let fog = max(0.15, 1.0 - d / 24.0)
-                    let snow = hVal > 1.85
-                    let r = snow ? Int(240 * fog + 180 * (1 - fog)) : Int(72 * fog + 160 * (1 - fog))
-                    let g = snow ? Int(245 * fog + 185 * (1 - fog)) : Int(108 * fog + 175 * (1 - fog))
-                    let b = snow ? Int(255 * fog + 210 * (1 - fog)) : Int(86 * fog + 205 * (1 - fog))
+                    let fog = max(0.10, 1.0 - d / 34.0)
+                    let snow = hVal > 1.92
+                    let rock = hVal > 1.15
+                    let baseR = (snow ? 242.0 : (rock ? 114.0 : 48.0)) * slopeShade
+                    let baseG = (snow ? 244.0 : (rock ? 104.0 : 88.0)) * slopeShade
+                    let baseB = (snow ? 255.0 : (rock ? 118.0 : 58.0)) * slopeShade
+                    let r = min(255, Int(baseR * fog + 214.0 * (1.0 - fog)))
+                    let g = min(255, Int(baseG * fog + 196.0 * (1.0 - fog)))
+                    let b = min(255, Int(baseB * fog + 212.0 * (1.0 - fog)))
                     let col = RetroPixelBuffer.tint(r, g, b, palette: pal)
                     let yStart = max(0, screenY)
                     for py in yStart..<maxY { buf.pixels[py * bw + x] = col }
@@ -153,7 +164,7 @@ enum RetroDemoscene {
     private static func drawCopperMaster(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
+        buf.clear(RetroPixelBuffer.black)
         for y in 0..<bh {
             let wave = sin(Double(y) * 0.055 + t * 12.0) + cos(Double(y) * 0.028 - t * 8.0)
             let col = RetroPixelBuffer.hsv(wave * 0.25 + t * 0.15, 0.90, 0.35 + abs(wave) * 0.32, palette: pal)

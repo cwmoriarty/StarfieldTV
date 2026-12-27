@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 8/16-Bit Vintage Computer Screensavers (C64, Amiga, Atari ST, ZX Spectrum, BBC, Acorn, X68000, PC-98, MSX, Apple II — 28 modes)
+/// 8/16-Bit Vintage Computer Screensavers (28 distinct hardware-accurate modes — zero duplicate aliases)
 enum RetroComputers {
     static func draw(
         mode: ScreensaverMode,
@@ -29,13 +29,13 @@ enum RetroComputers {
         case .zxAttrClash: drawZXAttrClash(&context, size, elapsed, palette)
         case .zxElite: drawZXElite(&context, size, elapsed, palette)
         case .bbcTeletext: drawBBCTeletext(&context, size, elapsed, palette)
-        case .acornSolid: drawAcornSolid(&context, size, elapsed, palette)
-        case .acornMandel: drawAcornPlasma(&context, size, elapsed, palette)
+        case .acornSolid: drawAcornLander(&context, size, elapsed, palette)
+        case .acornMandel: drawAcornBurningShip(&context, size, elapsed, palette)
         case .x68kCybergrid: drawX68kGrid(&context, size, elapsed, palette)
         case .x68kStarlanes: drawX68kStarlanes(&context, size, elapsed, density, palette)
         case .pc98Sunset: drawPC98Sunset(&context, size, elapsed, palette)
-        case .pc98Kanji: drawPC98Terminal(&context, size, elapsed, density, palette)
-        case .msxSprites: drawMSXWaves(&context, size, elapsed, palette)
+        case .pc98Kanji: drawPC98Terminal(&context, size, elapsed, palette)
+        case .msxSprites: drawMSXVDPFormation(&context, size, elapsed, density, palette)
         case .msxCity: drawMSXCity(&context, size, elapsed, palette)
         case .a2Hgr: drawApple2HGR(&context, size, elapsed, palette)
         case .a2Lores: drawApple2Lores(&context, size, elapsed, palette)
@@ -69,7 +69,7 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 2. C64: READY Cursor (Commodore 64 BASIC V2 boot screen)
+    // 2. C64: READY Cursor
     private static func drawC64Basic(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
@@ -89,11 +89,11 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 3. C64: VIC-II Rasters (classic 16-color horizontal copper bars)
+    // 3. C64: VIC-II Rasters
     private static func drawC64Rasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
+        buf.clear(RetroPixelBuffer.black)
         let colors: [(Int, Int, Int)] = [(200, 60, 60), (60, 210, 90), (80, 140, 240), (240, 220, 70), (220, 90, 220), (80, 230, 230)]
         for i in 0..<6 {
             let cy = Int((0.5 + 0.36 * sin(t * 9.0 + Double(i) * 0.72)) * Double(bh))
@@ -106,7 +106,7 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 4. C64: DYCP Scroller (Different Y Character Position sine scroller)
+    // 4. C64: DYCP Scroller
     private static func drawC64Dycp(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
@@ -124,7 +124,7 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 5. C64: Sprite Multiplexer (swirling Lissajous ring of 8-bit hardware sprites)
+    // 5. C64: Sprite Multiplexer
     private static func drawC64Sprites(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
@@ -139,11 +139,11 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 6. Amiga: Guru Meditation (blinking red alert banner over Workbench)
+    // 6. Amiga: Guru Meditation
     private static func drawAmigaGuru(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
+        buf.clear(RetroPixelBuffer.black)
         let red = RetroPixelBuffer.tint(235, 32, 32, palette: pal)
         let blink = Int(t * 14.0) % 2 == 0
         if blink {
@@ -157,11 +157,11 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 7. Amiga: Vector Balls (depth-sorted shaded 3D chrome spheres forming a rotating cube)
+    // 7. Amiga: Vector Balls
     private static func drawAmigaVectorBalls(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(RetroPixelBuffer.tint(8, 12, 28, palette: pal))
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (6, 10, 26), bottom: (14, 24, 52), dither: false, palette: pal)
         var pts: [(x: Int, y: Int, z: Double, idx: Int)] = []
         let rx = t * 5.2, ry = t * 6.8
         for ix in -1...1 {
@@ -169,21 +169,21 @@ enum RetroComputers {
                 for iz in -1...1 {
                     let v = Vec3(x: Double(ix), y: Double(iy), z: Double(iz)).rotated(rx: rx, ry: ry, rz: 0.4)
                     let z = v.z + 4.4
-                    let sx = Int(Double(bw) * 0.5 + v.x / z * 120.0)
-                    let sy = Int(Double(bh) * 0.5 + v.y / z * 120.0)
+                    let sx = Int(Double(bw) * 0.5 + v.x / z * 130.0)
+                    let sy = Int(Double(bh) * 0.5 + v.y / z * 130.0)
                     pts.append((sx, sy, z, (ix + 1) + (iy + 1) * 3))
                 }
             }
         }
         pts.sort { $0.z > $1.z }
         for p in pts {
-            let r = max(4, Int(26.0 / p.z))
+            let r = max(4, Int(28.0 / p.z))
             buf.fillShadedSphere(p.x, p.y, r, r: 90 + (p.idx * 24) % 160, g: 185, b: 250, palette: pal)
         }
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 8. Amiga: Glenz Vectors (translucent faceted crystal octahedron)
+    // 8. Amiga: Glenz Vectors
     private static func drawAmigaGlenz(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
@@ -203,18 +203,18 @@ enum RetroComputers {
                 if k == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
             }
             p.closeSubpath()
-            ctx.fill(p, with: .color(pal.shaded(index: i % 2 == 0 ? 0 : 4, intensity: 0.95).opacity(0.45)))
-            ctx.stroke(p, with: .color(pal.starNear.opacity(0.8)), lineWidth: 1.8)
+            ctx.fill(p, with: .color(pal.shaded(index: i % 2 == 0 ? 0 : 4, intensity: 0.95).opacity(0.48)))
+            ctx.stroke(p, with: .color(pal.starNear.opacity(0.85)), lineWidth: 1.8)
         }
     }
 
-    // 9. Amiga: Twister Bar (rotating ribbed 3D twisted vertical column)
+    // 9. Amiga: Twister Bar
     private static func drawAmigaTwister(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         buf.clear(RetroPixelBuffer.tint(10, 8, 22, palette: pal))
         let cx = Double(bw) * 0.5
-        let rad = 46.0
+        let rad = 48.0
         for y in 0..<bh {
             let a = t * 14.0 + Double(y) * 0.025 + sin(t * 5.0 + Double(y) * 0.015) * 1.6
             let x0 = cx + sin(a) * rad
@@ -234,11 +234,11 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 10. Amiga: Unlimited Bobs (overlapping trail of blitted metallic orbs)
+    // 10. Amiga: Unlimited Bobs
     private static func drawAmigaBobs(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
+        buf.clear(RetroPixelBuffer.black)
         let count = density == .low ? 32 : 54
         for i in 0..<count {
             let st = t * 10.0 - Double(i) * 0.06
@@ -250,7 +250,7 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 11–14. Atari ST (Star Tunnel, Palette Cycle, Wire Cubes, Blitter Wave)
+    // 11–14. Atari ST
     private static func drawSTTunnel(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
@@ -317,7 +317,7 @@ enum RetroComputers {
         }
     }
 
-    // 15–17. ZX Spectrum (Tape Loader, Attribute Clash, Wireframe Elite Ship)
+    // 15–17. ZX Spectrum
     private static func drawZXTapeLoader(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 256, bh = 192
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
@@ -332,7 +332,7 @@ enum RetroComputers {
             buf.fillRect(0, y, bw, 1, c)
         }
         buf.fillRect(28, 24, bw - 56, bh - 48, RetroPixelBuffer.tint(210, 210, 210, palette: pal))
-        buf.drawText5x7("BYTES: STARFIELD", x: 40, y: 36, color: 0x000000FF)
+        buf.drawText5x7("BYTES: STARFIELD", x: 40, y: 36, color: RetroPixelBuffer.black)
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
@@ -351,7 +351,6 @@ enum RetroComputers {
     }
 
     private static func drawZXElite(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        // Classic Cobra Mk III wireframe spacecraft rotating in deep space
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
         let focal = min(w, h) * 0.72
@@ -369,11 +368,11 @@ enum RetroComputers {
         ctx.stroke(p, with: .color(pal.primaryText), lineWidth: 2.2)
     }
 
-    // 18–20. BBC Micro Mode 7 Teletext, Acorn Archimedes Solid 3D, RISC Plasma
+    // 18. BBC Micro Mode 7 Teletext
     private static func drawBBCTeletext(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
+        buf.clear(RetroPixelBuffer.black)
         let yel = RetroPixelBuffer.tint(255, 255, 0, palette: pal)
         let cyn = RetroPixelBuffer.tint(0, 255, 255, palette: pal)
         let wht = RetroPixelBuffer.tint(255, 255, 255, palette: pal)
@@ -392,22 +391,82 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    private static func drawAcornSolid(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        drawAmigaGlenz(&ctx, size, t * 1.35, pal)
+    // 19. Acorn Archimedes (1987, Lander / Zarch — checkered green rolling hills + flat-shaded 3D hovercraft & thruster particles)
+    private static func drawAcornLander(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: 68, top: (12, 18, 48), bottom: (46, 84, 152), dither: false, palette: pal)
+        // Perspective checkered green Acorn landscape
+        let hor = 68
+        for y in hor..<bh {
+            let z = 110.0 / Double(max(1, y - hor + 3))
+            let row = y * bw
+            for x in 0..<bw {
+                let wx = (Double(x) - 160.0) * z * 0.03 + sin(t * 2.5) * 4.0
+                let wz = z * 0.35 + t * 14.0
+                let check = ((Int(floor(wx)) + Int(floor(wz))) & 1) == 0
+                let fog = min(1.0, Double(y - hor) / Double(bh - hor) * 1.4)
+                buf.pixels[row + x] = check
+                    ? RetroPixelBuffer.tint(Int(42 * fog), Int(174 * fog), Int(54 * fog), palette: pal)
+                    : RetroPixelBuffer.tint(Int(28 * fog), Int(126 * fog), Int(36 * fog), palette: pal)
+            }
+        }
+        buf.clearZ()
+        // Solid 3D Lander pyramid craft hovering above landscape with drop shadow
+        let lx = 160.0 + sin(t * 4.2) * 38.0
+        let ly = 72.0 + cos(t * 5.8) * 10.0
+        buf.fillEllipse(Int(lx), 132, 22, 6, RetroPixelBuffer.tint(12, 34, 14, palette: pal))
+        // Orange thruster exhaust particles
+        for k in 0..<8 {
+            let p = (t * 16.0 + Double(k) * 0.125).truncatingRemainder(dividingBy: 1.0)
+            buf.fillCircle(Int(lx + sin(Double(k) * 2.1) * p * 8.0), Int(ly + 14.0 + p * 34.0), max(1, 3 - Int(p * 3)), RetroPixelBuffer.tint(255, Int(230 - p * 180), 40, palette: pal))
+        }
+        let shipVerts = [
+            Vec3(x: 0, y: -0.7, z: 0), Vec3(x: -1.2, y: 0.4, z: 0.8),
+            Vec3(x: 1.2, y: 0.4, z: 0.8), Vec3(x: 0, y: 0.4, z: -1.1)
+        ].map { $0.rotated(rx: 0.2, ry: t * 5.0, rz: sin(t * 4.2) * 0.28) }
+        func sp(_ v: Vec3) -> (Double, Double, Double) { (lx + v.x * 22.0, ly + v.y * 22.0, v.z + 5.0) }
+        let faces = [(0,1,2,(230,235,245)), (0,2,3,(175,186,204)), (0,3,1,(125,142,168)), (1,3,2,(92,102,120))]
+        for (a, b, c, rgb) in faces {
+            buf.fillTriangleZ(sp(shipVerts[a]), sp(shipVerts[b]), sp(shipVerts[c]), color: RetroPixelBuffer.tint(rgb.0, rgb.1, rgb.2, palette: pal))
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    private static func drawAcornPlasma(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        drawSTPalette(&ctx, size, t * 1.4, pal)
+    // 20. Acorn RISC OS: Burning Ship Fractal in 256-color VIDC palette
+    private static func drawAcornBurningShip(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
+        let bw = 240, bh = 135
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let zoom = pow(1.75, (t * 2.0).truncatingRemainder(dividingBy: 4.5))
+        let scale = 2.4 / zoom
+        let cx = -1.755, cy = -0.028
+        let maxIt = 32
+        for y in 0..<bh {
+            let ci = cy + (Double(y) / Double(bh) - 0.5) * scale * 0.85
+            let row = y * bw
+            for x in 0..<bw {
+                let cr = cx + (Double(x) / Double(bw) - 0.5) * scale * 1.5
+                var zx = 0.0, zy = 0.0, it = 0
+                while zx * zx + zy * zy < 4.0 && it < maxIt {
+                    let nx = zx * zx - zy * zy + cr
+                    zy = abs(2.0 * zx * zy) + ci
+                    zx = abs(nx)
+                    it += 1
+                }
+                buf.pixels[row + x] = it == maxIt
+                    ? RetroPixelBuffer.black
+                    : RetroPixelBuffer.hsv(Double(it) / Double(maxIt) * 0.85 + 0.05, 0.92, 0.96, palette: pal)
+            }
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 21–28. Sharp X68000, NEC PC-98, MSX, Apple II
+    // 21–22. Sharp X68000
     private static func drawX68kGrid(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let horizon = h * 0.44
-        // Retrowave sun
         let sr = min(w, h) * 0.16
         ctx.fill(Path(ellipseIn: CGRect(x: w * 0.5 - sr, y: horizon - sr * 0.85, width: sr * 2, height: sr * 2)), with: .color(pal.shaded(index: 4, intensity: 0.95)))
-        // Perspective neon floor grid
         var grid = Path()
         for i in -10...10 {
             grid.move(to: CGPoint(x: w * 0.5 + CGFloat(i) * w * 0.04, y: horizon))
@@ -435,6 +494,7 @@ enum RetroComputers {
         }
     }
 
+    // 23–24. NEC PC-9801
     private static func drawPC98Sunset(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 240, bh = 135
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
@@ -460,14 +520,79 @@ enum RetroComputers {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    private static func drawPC98Terminal(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        RetroWorkstation.draw(mode: .x11GLMatrix, context: &ctx, size: size, elapsed: t * 1.15, density: density, palette: pal)
+    // 24. NEC PC-9801: Amber/Cyan Terminal Console with N88-BASIC Hex Monitor & Function-Key Bar
+    private static func drawPC98Terminal(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.clear(RetroPixelBuffer.tint(4, 8, 16, palette: pal))
+        let cyan = RetroPixelBuffer.tint(86, 232, 248, palette: pal)
+        let amber = RetroPixelBuffer.tint(255, 206, 84, palette: pal)
+        let wht = RetroPixelBuffer.tint(224, 232, 240, palette: pal)
+
+        buf.drawText5x7("NEC PC-9801VM  N88-BASIC(86) VER 6.2", x: 10, y: 8, color: cyan)
+        buf.fillRect(8, 18, bw - 16, 1, cyan)
+        let scroll = Int(t * 26.0)
+        for row in 0..<12 {
+            let addr = ((row + scroll) * 16) & 0xFFFF
+            let b0 = (addr ^ 0x5A) & 0xFF, b1 = ((addr &* 7) >> 3) & 0xFF, b2 = ((addr &* 13) >> 2) & 0xFF, b3 = (addr ^ 0xA3) & 0xFF
+            let line = String(format: "%04X: %02X %02X %02X %02X  %02X %02X %02X %02X", addr, b0, b1, b2, b3, b3 ^ 0x3C, b2 ^ 0x1F, b1 ^ 0x77, b0 ^ 0xC1)
+            buf.drawText5x7(line, x: 10, y: 26 + row * 11, color: row == 11 ? amber : wht)
+        }
+        // Classic PC-98 function key footer bar
+        let keys = ["F1 LOAD", "F2 SAVE", "F3 RUN ", "F4 LIST", "F5 CONT"]
+        for (i, label) in keys.enumerated() {
+            let kx = 8 + i * 62
+            buf.fillRect(kx, bh - 16, 58, 11, cyan)
+            buf.drawText5x7(label, x: kx + 4, y: bh - 14, color: RetroPixelBuffer.black)
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    private static func drawMSXWaves(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        drawSTWave(&ctx, size, t * 1.2, pal)
+    // 25. MSX2 V9938: Hardware Sprite Fighter Squadron over Scrolling Star Horizon
+    private static func drawMSXVDPFormation(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (10, 8, 38), bottom: (28, 14, 62), dither: false, palette: pal)
+
+        // Parallax scrolling VDP starfield
+        var srng = RetroRNG(seed: 0x3542_9938)
+        for i in 0..<50 {
+            let spd = 24.0 + Double(i % 3) * 28.0
+            let sx = bw - Int((t * spd + srng.nextUnit() * Double(bw)).truncatingRemainder(dividingBy: Double(bw)))
+            let sy = srng.nextInt(bh)
+            buf.setPixel(sx, sy, RetroPixelBuffer.tint(180 + (i % 3) * 35, 200, 255, palette: pal))
+        }
+
+        // Authentic 12x9 MSX2 Vic-Viper style pixel sprite
+        let ship: [String] = [
+            "....BB......",
+            "...BBBB.....",
+            "..BBWWBBB...",
+            "OOWWWWWWWWRR",
+            ".OWWWCCWWWWR",
+            "OOWWWWWWWWRR",
+            "..BBWWBBB...",
+            "...BBBB.....",
+            "....BB......"
+        ]
+        let sCol: [Character: UInt32] = [
+            "W": RetroPixelBuffer.tint(240, 244, 255, palette: pal),
+            "B": RetroPixelBuffer.tint(64, 142, 248, palette: pal),
+            "C": RetroPixelBuffer.tint(86, 245, 255, palette: pal),
+            "R": RetroPixelBuffer.tint(248, 62, 62, palette: pal),
+            "O": RetroPixelBuffer.tint(255, 194, 48, palette: pal)
+        ]
+        let ships = density == .low ? 5 : 8
+        for i in 0..<ships {
+            let phase = t * 5.0 + Double(i) * 0.55
+            let sx = Int(((t * 1.4 + Double(i) * 0.14).truncatingRemainder(dividingBy: 1.25) - 0.12) * Double(bw))
+            let sy = 24 + (i % 4) * 34 + Int(sin(phase * 1.6) * 18.0)
+            buf.drawSprite(ship, colors: sCol, x: sx, y: sy, scale: 2)
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
+    // 26–28. MSX City, Apple II HGR & Lo-Res
     private static func drawMSXCity(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let scroll = CGFloat((t * 140.0).truncatingRemainder(dividingBy: Double(w)))

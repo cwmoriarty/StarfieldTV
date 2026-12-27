@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// After Dark & Classic Mac / Sierra Screensavers (11 modes)
+/// After Dark & Classic Mac / Sierra Screensavers (11 modes — pixel-art sprites & layered scenes)
 enum RetroAfterDark {
     static func draw(
         mode: ScreensaverMode,
@@ -26,244 +26,522 @@ enum RetroAfterDark {
         }
     }
 
-    // 1. Flying Toasters (After Dark, 1989 — chrome toasters with flapping wings & golden toast)
-    private static func drawFlyingToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let count = density == .low ? 7 : (density == .normal ? 12 : 18)
-        var rng = RetroRNG(seed: 0xAF7E_AD89)
-        let scale = min(w, h) / 720.0
+    // Authentic multi-frame pixel-art sprites for Berkeley Systems Flying Toasters
+    private static let toasterFrames: [[String]] = [
+        // Frame 0: wings up
+        [
+            "..............WWWW......",
+            ".............WWWWWW.....",
+            "............WWWWGGW.....",
+            "...........WWWWGGWW.....",
+            "....KKKKKKKWWGGGWW......",
+            "...KWWWWWWWKGGWWW.......",
+            "..KWKKWKKWWWKWW.........",
+            "..KWSWSWWSWWWKK.........",
+            "..KWWWWWWWWWWGK.........",
+            ".KWWWWCCWWWWGGK.........",
+            ".KWWWWWCCWWWGGK..WWWW...",
+            ".KWWWWWWCCWWGGK.WWWWWW..",
+            ".KGGGGGGGGGGGGKWWWWGGW..",
+            ".KGGGGGGGGGGGGKWWGGGWW..",
+            "..KKKKKKKKKKKKK.GGWWW...",
+            "....KK....KK............"
+        ],
+        // Frame 1: wings mid
+        [
+            "........................",
+            "........................",
+            "........................",
+            "....KKKKKKK.............",
+            "...KWWWWWWWK............",
+            "..KWKKWKKWWWK.WWWWWW....",
+            "..KWSWSWWSWWWKKWWWWWWW..",
+            "..KWWWWWWWWWWGKWWGGGGW..",
+            ".KWWWWCCWWWWGGKWWWWWW...",
+            ".KWWWWWCCWWWGGK..WWWW...",
+            ".KWWWWWWCCWWGGK.........",
+            ".KGGGGGGGGGGGGK.........",
+            ".KGGGGGGGGGGGGK.........",
+            "..KKKKKKKKKKKKK.........",
+            "....KK....KK............",
+            "........................"
+        ],
+        // Frame 2: wings down
+        [
+            "........................",
+            "........................",
+            "........................",
+            "....KKKKKKK.............",
+            "...KWWWWWWWK............",
+            "..KWKKWKKWWWK...........",
+            "..KWSWSWWSWWWKK.........",
+            "..KWWWWWWWWWWGK.........",
+            ".KWWWWCCWWWWGGKWW.......",
+            ".KWWWWWCCWWWGGKWWWW.....",
+            ".KWWWWWWCCWWGGKWWGGW....",
+            ".KGGGGGGGGGGGGKWWWWWW...",
+            ".KGGGGGGGGGGGGK.WWWWGG..",
+            "..KKKKKKKKKKKKK..WWWWW..",
+            "....KK....KK......WWW...",
+            "........................"
+        ]
+    ]
 
+    private static let toastSprite: [String] = [
+        "..BBBBBBBB..",
+        ".BTTTTTTTTB.",
+        "BTTYYYYTTTTB",
+        "BTTYYYYTTTTB",
+        "BTTTTTTTTTTB",
+        ".BTTTTTTTTB.",
+        ".BTTttttTTB.",
+        ".BTTTTTTTTB.",
+        ".BTTttttTTB.",
+        ".BTTTTTTTTB.",
+        "..BBBBBBBB.."
+    ]
+
+    // 1. Flying Toasters (After Dark, 1989 — shaded chrome pixel-art toasters + flapping wings + buttered toast)
+    private static func drawFlyingToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.clear(RetroPixelBuffer.black)
+
+        // Subtle distant twinkling stars behind the toasters
+        var srng = RetroRNG(seed: 0xAF7E_57A8)
+        for i in 0..<45 {
+            let sx = srng.nextInt(bw), sy = srng.nextInt(bh)
+            let tw = 80 + Int(80.0 * (0.5 + 0.5 * sin(t * 9.0 + Double(i))))
+            buf.setPixel(sx, sy, RetroPixelBuffer.tint(tw, tw, min(255, tw + 35), palette: pal))
+        }
+
+        let toasterColors: [Character: UInt32] = [
+            "K": RetroPixelBuffer.tint(46, 52, 68, palette: pal),
+            "W": RetroPixelBuffer.tint(240, 245, 255, palette: pal),
+            "G": RetroPixelBuffer.tint(150, 162, 182, palette: pal),
+            "C": RetroPixelBuffer.tint(115, 200, 245, palette: pal),
+            "S": RetroPixelBuffer.tint(255, 130, 30, palette: pal)
+        ]
+        let toastColors: [Character: UInt32] = [
+            "B": RetroPixelBuffer.tint(138, 76, 26, palette: pal),
+            "T": RetroPixelBuffer.tint(224, 168, 86, palette: pal),
+            "t": RetroPixelBuffer.tint(198, 136, 58, palette: pal),
+            "Y": RetroPixelBuffer.tint(255, 238, 120, palette: pal)
+        ]
+
+        let count = density == .low ? 8 : (density == .normal ? 13 : 19)
+        var rng = RetroRNG(seed: 0xAF7E_AD89)
         for i in 0..<count {
             let isToast = (i % 3 == 2)
-            let startX = rng.nextUnit()
-            let startY = rng.nextUnit()
-            let spd = 0.65 + rng.nextUnit() * 0.45
-            let prog = (t * spd * 1.45 + startX).truncatingRemainder(dividingBy: 1.0)
-            let px = (1.12 - prog * 1.24) * Double(w)
-            let py = ((startY + prog * 0.72).truncatingRemainder(dividingBy: 1.15) - 0.08) * Double(h)
-            let sz = CGFloat(44.0 + rng.nextUnit() * 14.0) * scale
-
+            let x0 = rng.nextUnit()
+            let y0 = rng.nextUnit()
+            let spd = 0.55 + rng.nextUnit() * 0.48
+            let prog = (t * spd * 1.4 + x0).truncatingRemainder(dividingBy: 1.0)
+            let px = Int((1.12 - prog * 1.28) * Double(bw))
+            let py = Int(((y0 + prog * 0.72).truncatingRemainder(dividingBy: 1.22) - 0.10) * Double(bh))
+            let scale = (i % 4 == 0) ? 2 : 1
             if isToast {
-                let rect = CGRect(x: px - Double(sz * 0.42), y: py - Double(sz * 0.44), width: Double(sz * 0.84), height: Double(sz * 0.88))
-                ctx.fill(Path(roundedRect: rect, cornerRadius: sz * 0.16), with: .color(pal.shaded(index: 3, intensity: 0.78)))
-                ctx.stroke(Path(roundedRect: rect, cornerRadius: sz * 0.16), with: .color(pal.shaded(index: 1, intensity: 0.55)), lineWidth: max(2, sz * 0.07))
+                buf.drawSprite(toastSprite, colors: toastColors, x: px, y: py, scale: scale)
             } else {
-                let flap = sin(t * 28.0 + Double(i) * 1.9)
-                // Back wing
-                var bw = Path()
-                bw.move(to: CGPoint(x: px + Double(sz * 0.05), y: py - Double(sz * 0.25)))
-                bw.addLine(to: CGPoint(x: px + Double(sz * 0.68), y: py - Double(sz * (0.28 + 0.44 * flap))))
-                bw.addLine(to: CGPoint(x: px + Double(sz * 0.42), y: py - Double(sz * 0.04)))
-                bw.closeSubpath()
-                ctx.fill(bw, with: .color(pal.starMid))
-
-                // Chrome toaster body
-                let body = CGRect(x: px - Double(sz * 0.46), y: py - Double(sz * 0.34), width: Double(sz * 0.92), height: Double(sz * 0.68))
-                ctx.fill(Path(roundedRect: body, cornerRadius: sz * 0.14), with: .color(pal.starNear))
-                ctx.stroke(Path(roundedRect: body, cornerRadius: sz * 0.14), with: .color(pal.starFar), lineWidth: 2)
-                // Chrome reflection stripe
-                ctx.fill(Path(CGRect(x: body.minX + sz * 0.12, y: body.minY + sz * 0.12, width: sz * 0.16, height: body.height * 0.72)),
-                         with: .color(pal.shaded(index: 0, intensity: 0.7).opacity(0.45)))
-                // Two top toast slots
-                ctx.fill(Path(CGRect(x: body.minX + sz * 0.18, y: body.minY + sz * 0.08, width: sz * 0.56, height: sz * 0.07)), with: .color(.black))
-                ctx.fill(Path(CGRect(x: body.minX + sz * 0.18, y: body.minY + sz * 0.20, width: sz * 0.56, height: sz * 0.07)), with: .color(.black))
-
-                // Front wing
-                var fw = Path()
-                fw.move(to: CGPoint(x: px - Double(sz * 0.10), y: py - Double(sz * 0.10)))
-                fw.addLine(to: CGPoint(x: px + Double(sz * 0.48), y: py - Double(sz * (0.14 + 0.52 * flap))))
-                fw.addLine(to: CGPoint(x: px + Double(sz * 0.24), y: py + Double(sz * 0.12)))
-                fw.closeSubpath()
-                ctx.fill(fw, with: .color(pal.starNear))
-                ctx.stroke(fw, with: .color(pal.starFar), lineWidth: 1.5)
+                let fIdx = Int((t * 28.0 + Double(i) * 1.3)) % 4
+                let frame = toasterFrames[fIdx == 3 ? 1 : fIdx]
+                buf.drawSprite(frame, colors: toasterColors, x: px, y: py, scale: scale)
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 2. Johnny Castaway (Sierra, 1992 — desert island, palm tree, waves, clouds & castaway)
+    // 2. Johnny Castaway (Sierra, 1992 — pixel-art desert island, palm, hut, campfire, shark fin & animated Johnny)
     private static func drawJohnnyCastaway(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let horizon = h * 0.58
-        // Tropical sky
-        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: horizon)), with: .color(pal == .ega ? Color(red: 0.22, green: 0.58, blue: 0.90) : pal.shaded(index: 5, intensity: 0.26)))
-        // Drifting clouds
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let horizon = 104
+
+        // Dithered tropical sky transitioning gently from bright azure to golden dusk
+        let dusk = 0.5 - 0.5 * cos(t * 1.1)
+        let skyTop = (Int(32 + dusk * 44), Int(112 - dusk * 44), Int(214 - dusk * 80))
+        let skyBot = (Int(132 + dusk * 110), Int(196 - dusk * 60), Int(242 - dusk * 130))
+        buf.fillVerticalGradient(y0: 0, y1: horizon, top: skyTop, bottom: skyBot, dither: true, palette: pal)
+
+        // Tropical sun with warm glow
+        let sunX = 258, sunY = 34 + Int(dusk * 48)
+        buf.drawGlowDisk(sunX, sunY, radius: 26, r: 255, g: Int(210 - dusk * 70), b: 80, palette: pal)
+        buf.fillCircle(sunX, sunY, 10, RetroPixelBuffer.tint(255, 244, 175, palette: pal))
+
+        // Pixel-art shaded cumulus clouds
         for c in 0..<4 {
-            let cx = CGFloat((t * 0.6 + Double(c) * 0.27).truncatingRemainder(dividingBy: 1.2) - 0.1) * w
-            let cy = h * (0.12 + CGFloat(c % 2) * 0.10)
-            ctx.fill(Path(ellipseIn: CGRect(x: cx - 42, y: cy - 14, width: 84, height: 28)), with: .color(pal.starNear.opacity(0.88)))
+            let cx = Int((t * 1.4 + Double(c) * 0.27).truncatingRemainder(dividingBy: 1.25) * Double(bw)) - 32
+            let cy = 22 + (c % 2) * 18
+            let cloudW = RetroPixelBuffer.tint(248, 248, 252, palette: pal)
+            let cloudS = RetroPixelBuffer.tint(188, 206, 228, palette: pal)
+            buf.fillEllipse(cx, cy + 3, 22, 7, cloudS)
+            buf.fillEllipse(cx - 8, cy, 14, 7, cloudW)
+            buf.fillEllipse(cx + 6, cy - 1, 16, 8, cloudW)
+            buf.fillEllipse(cx + 16, cy + 2, 10, 5, cloudW)
         }
-        // Ocean + animated whitecap waves
-        ctx.fill(Path(CGRect(x: 0, y: horizon, width: w, height: h - horizon)), with: .color(pal == .ega ? Color(red: 0.04, green: 0.26, blue: 0.62) : pal.shaded(index: 5, intensity: 0.18)))
-        for r in 0..<8 {
-            let wy = horizon + (h - horizon) * CGFloat(r + 1) / 9.0
-            let wx = CGFloat(sin(t * 5.0 + Double(r) * 1.4)) * 24 + w * CGFloat((r % 3)) * 0.30
-            ctx.fill(Path(CGRect(x: wx, y: wy, width: w * 0.14, height: 3)), with: .color(pal.shaded(index: 0, intensity: 0.9).opacity(0.5)))
-        }
-        // Sandy island mound
-        let iw = w * 0.38, ih = h * 0.18
-        let ix = w * 0.5 - iw * 0.5, iy = horizon + h * 0.08
-        ctx.fill(Path(ellipseIn: CGRect(x: ix, y: iy, width: iw, height: ih)), with: .color(pal.shaded(index: 3, intensity: 0.88)))
-        // Curved palm tree trunk + swaying fronds
-        let sway = CGFloat(sin(t * 4.5)) * 12
-        let trunkTop = CGPoint(x: w * 0.44 + sway, y: iy - h * 0.22)
-        var trunk = Path()
-        trunk.move(to: CGPoint(x: w * 0.48, y: iy + ih * 0.30))
-        trunk.addQuadCurve(to: trunkTop, control: CGPoint(x: w * 0.42, y: iy - h * 0.04))
-        ctx.stroke(trunk, with: .color(pal == .ega ? Color(red: 0.48, green: 0.30, blue: 0.14) : pal.shaded(index: 3, intensity: 0.48)), lineWidth: max(6, min(w, h) * 0.014))
-        for f in 0..<5 {
-            let ang = -Double.pi * 0.9 + Double(f) * 0.52
-            var frond = Path()
-            frond.move(to: trunkTop)
-            frond.addQuadCurve(
-                to: CGPoint(x: trunkTop.x + CGFloat(cos(ang)) * min(w, h) * 0.13, y: trunkTop.y + CGFloat(sin(ang)) * min(w, h) * 0.08 + 18),
-                control: CGPoint(x: trunkTop.x + CGFloat(cos(ang)) * min(w, h) * 0.07, y: trunkTop.y - 22)
-            )
-            ctx.stroke(frond, with: .color(pal.shaded(index: 2, intensity: 0.85)), lineWidth: 5)
-        }
-        // Johnny pacing along the beach & waving
-        let jx = w * 0.52 + CGFloat(sin(t * 2.8)) * (iw * 0.22)
-        let jy = iy + ih * 0.24
-        ctx.fill(Path(ellipseIn: CGRect(x: jx - 6, y: jy - 28, width: 12, height: 12)), with: .color(pal.shaded(index: 3, intensity: 0.95)))
-        ctx.fill(Path(CGRect(x: jx - 5, y: jy - 16, width: 10, height: 14)), with: .color(pal.shaded(index: 1, intensity: 0.85)))
-        var legs = Path()
-        let strideOff = CGFloat(sin(t * 18.0)) * 5
-        legs.move(to: CGPoint(x: jx - 2, y: jy - 2)); legs.addLine(to: CGPoint(x: jx - 4 + strideOff, y: jy + 10))
-        legs.move(to: CGPoint(x: jx + 2, y: jy - 2)); legs.addLine(to: CGPoint(x: jx + 4 - strideOff, y: jy + 10))
-        ctx.stroke(legs, with: .color(pal.starNear), lineWidth: 2.5)
-    }
 
-    // 3. Daredevil Dan (motorcycle stunt jumper over flaming buses)
-    private static func drawDaredevilDan(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let groundY = h * 0.78
-        ctx.fill(Path(CGRect(x: 0, y: groundY, width: w, height: h - groundY)), with: .color(pal.borderInner.opacity(0.5)))
-        // Ramps
-        var r1 = Path()
-        r1.move(to: CGPoint(x: w * 0.14, y: groundY)); r1.addLine(to: CGPoint(x: w * 0.28, y: groundY - h * 0.14)); r1.addLine(to: CGPoint(x: w * 0.28, y: groundY)); r1.closeSubpath()
-        ctx.fill(r1, with: .color(pal.shaded(index: 1, intensity: 0.8)))
-        var r2 = Path()
-        r2.move(to: CGPoint(x: w * 0.72, y: groundY)); r2.addLine(to: CGPoint(x: w * 0.72, y: groundY - h * 0.14)); r2.addLine(to: CGPoint(x: w * 0.86, y: groundY)); r2.closeSubpath()
-        ctx.fill(r2, with: .color(pal.shaded(index: 1, intensity: 0.8)))
-        // Parked buses between ramps
-        for b in 0..<4 {
-            let bx = w * (0.31 + CGFloat(b) * 0.098)
-            ctx.fill(Path(CGRect(x: bx, y: groundY - h * 0.10, width: w * 0.082, height: h * 0.10)), with: .color(pal.shaded(index: 3, intensity: 0.85)))
+        // Gliding distant seagulls
+        let gullCol = RetroPixelBuffer.tint(44, 52, 68, palette: pal)
+        for g in 0..<3 {
+            let gx = Int((t * 3.0 + Double(g) * 0.31).truncatingRemainder(dividingBy: 1.1) * Double(bw)) - 10
+            let gy = 38 + g * 11 + Int(sin(t * 10.0 + Double(g)) * 4.0)
+            let wing = Int(sin(t * 28.0 + Double(g) * 1.7) * 3.0)
+            buf.drawLine(gx - 5, gy - wing, gx, gy, gullCol)
+            buf.drawLine(gx, gy, gx + 5, gy - wing, gullCol)
         }
-        // Parabolic motorcycle jump
-        let prog = (t * 2.2).truncatingRemainder(dividingBy: 1.0)
-        let bx = w * (0.05 + CGFloat(prog) * 0.90)
-        let jumpArc: CGFloat = (prog > 0.24 && prog < 0.76)
-            ? CGFloat(sin((prog - 0.24) / 0.52 * .pi)) * h * 0.36
-            : 0
-        let by = groundY - h * 0.06 - jumpArc
-        ctx.fill(Path(ellipseIn: CGRect(x: bx - 16, y: by - 4, width: 14, height: 14)), with: .color(pal.starNear))
-        ctx.fill(Path(ellipseIn: CGRect(x: bx + 6, y: by - 4, width: 14, height: 14)), with: .color(pal.starNear))
-        ctx.fill(Path(CGRect(x: bx - 10, y: by - 14, width: 22, height: 10)), with: .color(pal.shaded(index: 0, intensity: 1.0)))
-    }
 
-    // 4. Hard Rain (After Dark — heavy storm sheets & vivid splash crowns)
-    private static func drawHardRain(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let drops = density == .low ? 75 : (density == .normal ? 130 : 190)
-        var rng = RetroRNG(seed: 0x4A8D_2A11)
-        var rain = Path()
-        for i in 0..<drops {
-            let x0 = rng.nextUnit() * Double(w)
-            let spd = 3.0 + rng.nextUnit() * 2.2
-            let p = (t * spd * 3.5 + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0)
-            let x = CGFloat(x0) - CGFloat(p) * 64
-            let y = CGFloat(p) * (h + 50) - 25
-            rain.move(to: CGPoint(x: x, y: y))
-            rain.addLine(to: CGPoint(x: x - 6, y: y + 26))
-            if i % 7 == 0 && p > 0.85 {
-                let r = CGFloat((p - 0.85) / 0.15) * 24
-                ctx.stroke(Path(ellipseIn: CGRect(x: x - r, y: h * 0.92 - r * 0.25, width: r * 2, height: r * 0.5)),
-                           with: .color(pal.shaded(index: 0, intensity: 0.9).opacity(1.0 - Double(r / 24.0))), lineWidth: 1.5)
+        // Deep ocean gradient + shimmering animated whitecap wavelets
+        buf.fillVerticalGradient(
+            y0: horizon, y1: bh,
+            top: (12, 72, 164), bottom: (6, 36, 98),
+            dither: true, palette: pal
+        )
+        for r in 0..<12 {
+            let wy = horizon + 4 + r * 6
+            let phase = sin(t * 8.0 + Double(r) * 1.3)
+            let wx = ((r * 73 + Int(t * 22.0)) % (bw + 40)) - 20
+            let len = 14 + (r % 4) * 6
+            buf.fillRect(wx + Int(phase * 6), wy, len, 1, RetroPixelBuffer.tint(160, 224, 255, palette: pal))
+        }
+
+        // Circling shark fin on the left ocean
+        let finX = 54 + Int(cos(t * 3.2) * 30.0)
+        let finY = 128 + Int(sin(t * 3.2) * 8.0)
+        let finCol = RetroPixelBuffer.tint(68, 84, 104, palette: pal)
+        for dy in 0..<7 {
+            buf.fillRect(finX - dy / 2, finY - 7 + dy, dy + 1, 1, finCol)
+        }
+        buf.fillRect(finX - 6, finY, 13, 1, RetroPixelBuffer.tint(195, 236, 255, palette: pal))
+
+        // Sandy tropical island with wet shore rim & warm shaded dune
+        let islandCX = 164, islandCY = 134
+        buf.fillEllipse(islandCX, islandCY + 3, 66, 17, RetroPixelBuffer.tint(182, 146, 82, palette: pal))
+        buf.fillEllipse(islandCX, islandCY, 62, 15, RetroPixelBuffer.tint(238, 206, 128, palette: pal))
+        buf.fillEllipse(islandCX - 8, islandCY - 3, 44, 9, RetroPixelBuffer.tint(248, 224, 154, palette: pal))
+
+        // Small wooden lean-to shelter on the right side of the island
+        let hutCol = RetroPixelBuffer.tint(124, 78, 38, palette: pal)
+        let thatch = RetroPixelBuffer.tint(194, 156, 76, palette: pal)
+        buf.fillRect(190, 114, 2, 16, hutCol)
+        buf.fillRect(212, 118, 2, 12, hutCol)
+        for i in 0..<14 {
+            buf.drawLine(186 + i * 2, 112 + i / 3, 216, 118 + i / 5, i % 2 == 0 ? thatch : hutCol)
+        }
+
+        // Flickering campfire + rising smoke puffs
+        let fireFlick = Int(t * 42.0) % 3
+        buf.fillRect(175, 128, 7, 2, RetroPixelBuffer.tint(92, 54, 26, palette: pal))
+        buf.fillRect(177, 124 - fireFlick, 3, 4 + fireFlick, RetroPixelBuffer.tint(255, 132, 24, palette: pal))
+        buf.fillRect(178, 125, 1, 3, RetroPixelBuffer.tint(255, 242, 110, palette: pal))
+        for s in 0..<4 {
+            let prog = (t * 3.0 + Double(s) * 0.25).truncatingRemainder(dividingBy: 1.0)
+            let sx = 178 + Int(sin(t * 7.0 + Double(s)) * 5.0 + prog * 8.0)
+            let sy = 122 - Int(prog * 28.0)
+            buf.blendAlpha(sx, sy, RetroPixelBuffer.tint(220, 224, 232, palette: pal), alpha: Int((1.0 - prog) * 150))
+            buf.blendAlpha(sx + 1, sy, RetroPixelBuffer.tint(220, 224, 232, palette: pal), alpha: Int((1.0 - prog) * 120))
+        }
+
+        // Curved segmented coconut palm tree
+        let sway = sin(t * 4.5) * 4.0
+        var px = 142.0, py = 126.0
+        for seg in 0..<12 {
+            let f = Double(seg) / 11.0
+            let nx = 142.0 - sin(f * 1.4) * 14.0 + sway * f
+            let ny = 126.0 - f * 48.0
+            let col = (seg % 2 == 0)
+                ? RetroPixelBuffer.tint(138, 86, 44, palette: pal)
+                : RetroPixelBuffer.tint(112, 68, 34, palette: pal)
+            buf.fillRect(Int(nx) - 2, Int(ny) - 2, 5, 5, col)
+            px = nx; py = ny
+        }
+        // Coconuts
+        let coco = RetroPixelBuffer.tint(86, 52, 22, palette: pal)
+        buf.fillCircle(Int(px) - 2, Int(py) + 3, 2, coco)
+        buf.fillCircle(Int(px) + 3, Int(py) + 3, 2, coco)
+        // Lush arched pixel palm fronds
+        let frondAngles = [-2.6, -2.0, -1.2, -0.5, 0.2, 0.7]
+        for (fi, ang) in frondAngles.enumerated() {
+            let fCol = (fi % 2 == 0)
+                ? RetroPixelBuffer.tint(46, 152, 54, palette: pal)
+                : RetroPixelBuffer.tint(72, 186, 68, palette: pal)
+            for step in 1...18 {
+                let d = Double(step) * 1.35
+                let fx = Int(px + cos(ang) * d + sway * 0.25)
+                let fy = Int(py + sin(ang) * d * 0.7 + d * d * 0.025)
+                buf.fillRect(fx, fy, 2, 2, fCol)
+                if step % 3 == 0 { buf.setPixel(fx, fy + 2, fCol) }
             }
         }
-        ctx.stroke(rain, with: .color(pal.shaded(index: 0, intensity: 0.85).opacity(0.75)), lineWidth: 1.6)
+
+        // Articulated pixel-art Johnny Castaway pacing & waving
+        let jx = 156 + Int(sin(t * 2.4) * 16.0)
+        let jy = 114
+        let waveUp = sin(t * 14.0) > 0
+        let johnny: [String] = [
+            "..HHH...",
+            "..SSS...",
+            "..BBB...",
+            waveUp ? "S.RRR.S." : "..RRR...",
+            ".SRRRRS.",
+            "..WWWW..",
+            "..W..W..",
+            "..S..S.."
+        ]
+        let jColors: [Character: UInt32] = [
+            "H": RetroPixelBuffer.tint(224, 178, 62, palette: pal),
+            "S": RetroPixelBuffer.tint(244, 186, 140, palette: pal),
+            "B": RetroPixelBuffer.tint(164, 108, 46, palette: pal),
+            "R": RetroPixelBuffer.tint(212, 62, 54, palette: pal),
+            "W": RetroPixelBuffer.tint(238, 238, 242, palette: pal)
+        ]
+        buf.drawSprite(johnny, colors: jColors, x: jx, y: jy, scale: 2)
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 5. Starry Night (After Dark — twinkling skyline with toggling office lights & shooting stars)
-    private static func drawStarryNight(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        var rng = RetroRNG(seed: 0x57A8_1991)
-        let stars = density == .low ? 60 : 120
-        for i in 0..<stars {
-            let sx = CGFloat(rng.nextUnit()) * w
-            let sy = CGFloat(rng.nextUnit()) * h * 0.65
-            let tw = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 16.0 + Double(i) * 2.3))
-            ctx.fill(Path(CGRect(x: sx, y: sy, width: 2, height: 2)), with: .color(pal.starNear.opacity(tw)))
+    // 3. Daredevil Dan (night stadium stunt jumper over painted buses & ring of fire)
+    private static func drawDaredevilDan(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: 142, top: (6, 8, 26), bottom: (22, 16, 48), dither: true, palette: pal)
+        buf.fillRect(0, 142, bw, 38, RetroPixelBuffer.tint(46, 46, 54, palette: pal))
+        buf.fillRect(0, 142, bw, 2, RetroPixelBuffer.tint(180, 180, 190, palette: pal))
+
+        // Stadium floodlight beams
+        for sx in [52, 268] {
+            for dy in 0..<110 {
+                let half = 4 + dy / 3
+                let a = max(0, 28 - dy / 4)
+                for dx in -half...half {
+                    buf.blendAdd(sx + dx, 14 + dy, r: a, g: a, b: a + 6, palette: pal)
+                }
+            }
+            buf.fillCircle(sx, 14, 5, RetroPixelBuffer.tint(255, 250, 220, palette: pal))
         }
-        // Buildings with toggling golden windows
+
+        // Launch & landing ramps
+        for dx in 0..<42 {
+            let h = dx * 24 / 42
+            buf.fillRect(46 + dx, 142 - h, 1, h, RetroPixelBuffer.tint(210, 48, 42, palette: pal))
+            buf.fillRect(274 - dx, 142 - h, 1, h, RetroPixelBuffer.tint(210, 48, 42, palette: pal))
+        }
+
+        // 4 detailed yellow stunt school buses
+        for b in 0..<4 {
+            let bx = 98 + b * 32
+            buf.fillRect(bx, 120, 28, 18, RetroPixelBuffer.tint(238, 186, 36, palette: pal))
+            buf.fillRect(bx, 130, 28, 2, RetroPixelBuffer.tint(30, 30, 35, palette: pal))
+            for win in 0..<4 {
+                buf.fillRect(bx + 2 + win * 6, 123, 4, 5, RetroPixelBuffer.tint(140, 210, 245, palette: pal))
+            }
+            buf.fillCircle(bx + 6, 139, 3, RetroPixelBuffer.tint(24, 24, 28, palette: pal))
+            buf.fillCircle(bx + 22, 139, 3, RetroPixelBuffer.tint(24, 24, 28, palette: pal))
+        }
+
+        // Ring of fire above the center bus
+        for k in 0..<24 {
+            let a = Double(k) / 24.0 * .pi * 2.0 + t * 14.0
+            let fx = 160 + Int(cos(a) * 14.0), fy = 84 + Int(sin(a) * 20.0)
+            buf.drawGlowDisk(fx, fy, radius: 4, r: 255, g: 130, b: 20, palette: pal)
+        }
+
+        // Parabolic motorcycle + helmeted rider
+        let prog = (t * 2.1).truncatingRemainder(dividingBy: 1.0)
+        let mx = Int(16.0 + prog * 288.0)
+        let arc = (prog > 0.24 && prog < 0.76) ? sin((prog - 0.24) / 0.52 * .pi) * 66.0 : 0.0
+        let my = 132 - Int(arc)
+        let bike: [String] = [
+            "....WWW...",
+            "....RBB...",
+            "..RRRRRR..",
+            ".K..RR..K.",
+            "KKK....KKK",
+            ".K......K."
+        ]
+        let bCol: [Character: UInt32] = [
+            "W": RetroPixelBuffer.tint(250, 250, 255, palette: pal),
+            "R": RetroPixelBuffer.tint(240, 48, 48, palette: pal),
+            "B": RetroPixelBuffer.tint(48, 128, 245, palette: pal),
+            "K": RetroPixelBuffer.tint(200, 206, 218, palette: pal)
+        ]
+        buf.drawSprite(bike, colors: bCol, x: mx - 10, y: my - 10, scale: 2)
+        buf.blit(into: &ctx, size: size, smooth: false)
+    }
+
+    // 4. Hard Rain (After Dark — stormy blue-slate sky, diagonal rain sheets, ripples & flashes)
+    private static func drawHardRain(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let flash = sin(t * 29.0) > 0.96 ? 48 : 0
+        buf.fillVerticalGradient(
+            y0: 0, y1: bh,
+            top: (6 + flash, 14 + flash, 32 + flash),
+            bottom: (14 + flash / 2, 26 + flash / 2, 48 + flash / 2),
+            dither: false, palette: pal
+        )
+        let drops = density == .low ? 90 : (density == .normal ? 150 : 220)
+        var rng = RetroRNG(seed: 0x4A8D_2A11)
+        let dropCol = RetroPixelBuffer.tint(142, 212, 255, palette: pal)
+        let splashCol = RetroPixelBuffer.tint(205, 242, 255, palette: pal)
+        for i in 0..<drops {
+            let x0 = rng.nextUnit() * Double(bw + 40)
+            let spd = 2.6 + rng.nextUnit() * 2.2
+            let p = (t * spd * 3.4 + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0)
+            let x = Int(x0 - p * 36.0)
+            let y = Int(p * Double(bh + 20)) - 10
+            buf.drawLine(x, y, x - 3, y + 10, dropCol)
+            if i % 6 == 0 && p > 0.84 {
+                let rad = Int((p - 0.84) / 0.16 * 12.0)
+                buf.fillEllipse(x, bh - 12, max(1, rad), max(1, rad / 3), splashCol)
+                buf.fillEllipse(x, bh - 12, max(0, rad - 1), max(0, rad / 3 - 1), RetroPixelBuffer.tint(12, 24, 44, palette: pal))
+            }
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
+    }
+
+    // 5. Starry Night (After Dark — pixel-art skyline with toggling golden windows, crescent moon & meteors)
+    private static func drawStarryNight(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (4, 6, 22), bottom: (18, 22, 54), dither: true, palette: pal)
+        var rng = RetroRNG(seed: 0x57A8_1991)
+        let stars = density == .low ? 70 : 130
+        for i in 0..<stars {
+            let sx = rng.nextInt(bw), sy = rng.nextInt(120)
+            let b = 120 + Int(135.0 * (0.5 + 0.5 * sin(t * 14.0 + Double(i) * 1.9)))
+            buf.setPixel(sx, sy, RetroPixelBuffer.tint(b, b, min(255, b + 20), palette: pal))
+        }
+        // Crescent moon
+        buf.fillCircle(266, 30, 12, RetroPixelBuffer.tint(252, 244, 198, palette: pal))
+        buf.fillCircle(272, 27, 11, RetroPixelBuffer.tint(8, 10, 30, palette: pal))
+
+        // Shooting star
+        let mp = (t * 2.2).truncatingRemainder(dividingBy: 1.0)
+        if mp < 0.25 {
+            let mf = mp / 0.25
+            let mx = Int(40 + mf * 160), my = Int(16 + mf * 44)
+            buf.drawLine(mx - 14, my - 4, mx, my, RetroPixelBuffer.tint(255, 255, 230, palette: pal))
+        }
+
+        // Layered city towers with crisp lit/unlit windows
         let count = 16
-        let bw = w / CGFloat(count)
+        let colW = bw / count
         for i in 0..<count {
-            let bh = h * CGFloat(0.22 + rng.nextUnit() * 0.36)
-            let bx = CGFloat(i) * bw
-            let by = h - bh
-            ctx.fill(Path(CGRect(x: bx + 1, y: by, width: bw - 2, height: bh)), with: .color(Color(white: 0.06)))
-            let rows = Int(bh / 18)
-            for r in 1..<rows {
-                for c in 0..<3 {
-                    let on = ((i * 11 + r * 7 + c * 5 + Int(t * 2.0)) % 5) < 3
+            let h = 42 + rng.nextInt(72)
+            let bx = i * colW
+            let by = bh - h
+            buf.fillRect(bx + 1, by, colW - 2, h, RetroPixelBuffer.tint(12, 16, 28, palette: pal))
+            buf.fillRect(bx + 1, by, colW - 2, 1, RetroPixelBuffer.tint(46, 58, 86, palette: pal))
+            for wy in stride(from: by + 5, to: bh - 6, by: 6) {
+                for wx in stride(from: bx + 4, to: bx + colW - 4, by: 5) {
+                    let on = ((i * 13 + wy * 7 + wx * 3 + Int(t * 1.8)) % 7) < 4
                     if on {
-                        ctx.fill(Path(CGRect(x: bx + 6 + CGFloat(c) * (bw - 14) / 3.0, y: by + CGFloat(r) * 18, width: max(3, bw * 0.16), height: 8)),
-                                 with: .color(pal.shaded(index: 3, intensity: 0.92)))
+                        buf.fillRect(wx, wy, 3, 3, RetroPixelBuffer.tint(255, 224, 104, palette: pal))
                     }
                 }
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 6. Mowing Man (After Dark — pixel-art lawnmower carving fresh green stripes)
+    // 6. Mowing Man (After Dark — dual-tone lawn stripes, daisies, pixel mower & flying clippings)
     private static func drawMowingMan(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let rows = 10
-        let rh = h / CGFloat(rows)
-        let total = (t * 2.2).truncatingRemainder(dividingBy: Double(rows))
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let rows = 9
+        let rh = bh / rows
+        let tall = RetroPixelBuffer.tint(24, 104, 34, palette: pal)
+        let cutA = RetroPixelBuffer.tint(54, 166, 62, palette: pal)
+        let cutB = RetroPixelBuffer.tint(44, 146, 52, palette: pal)
+        buf.clear(tall)
+
+        // Uncut grass blades & daisies
+        var drng = RetroRNG(seed: 0x0A15_1992)
+        for _ in 0..<55 {
+            let dx = drng.nextInt(bw), dy = drng.nextInt(bh)
+            buf.setPixel(dx, dy, RetroPixelBuffer.tint(255, 255, 240, palette: pal))
+            buf.setPixel(dx + 1, dy, RetroPixelBuffer.tint(255, 220, 48, palette: pal))
+        }
+
+        let total = (t * 2.1).truncatingRemainder(dividingBy: Double(rows))
         let curRow = Int(total)
         let frac = total - Double(curRow)
-        let tallGreen = pal == .ega ? Color(red: 0.06, green: 0.36, blue: 0.10) : pal.shaded(index: 2, intensity: 0.35)
-        let cutGreen = pal == .ega ? Color(red: 0.16, green: 0.62, blue: 0.20) : pal.shaded(index: 2, intensity: 0.68)
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(tallGreen))
         for r in 0..<curRow {
-            ctx.fill(Path(CGRect(x: 0, y: CGFloat(r) * rh, width: w, height: rh - 1)), with: .color(cutGreen))
+            buf.fillRect(0, r * rh, bw, rh, (r % 2 == 0) ? cutA : cutB)
         }
         let goingRight = (curRow % 2 == 0)
-        let mx = goingRight ? w * CGFloat(frac) : w * CGFloat(1.0 - frac)
-        let my = CGFloat(curRow) * rh
+        let mx = goingRight ? Int(Double(bw) * frac) : Int(Double(bw) * (1.0 - frac))
+        let my = curRow * rh
         if goingRight {
-            ctx.fill(Path(CGRect(x: 0, y: my, width: mx, height: rh - 1)), with: .color(cutGreen))
+            buf.fillRect(0, my, mx, rh, cutA)
         } else {
-            ctx.fill(Path(CGRect(x: mx, y: my, width: w - mx, height: rh - 1)), with: .color(cutGreen))
+            buf.fillRect(mx, my, bw - mx, rh, cutB)
         }
-        // Red mower + operator
-        ctx.fill(Path(CGRect(x: mx - 18, y: my + rh * 0.28, width: 36, height: rh * 0.44)), with: .color(pal.shaded(index: 1, intensity: 0.95)))
-        ctx.fill(Path(ellipseIn: CGRect(x: mx + (goingRight ? -34 : 18), y: my + rh * 0.24, width: 16, height: 16)), with: .color(pal.shaded(index: 3, intensity: 0.95)))
+
+        // Flying grass clippings behind mower
+        let dir = goingRight ? -1 : 1
+        for k in 0..<8 {
+            let cx = mx + dir * (10 + (k * 3 + Int(t * 90.0)) % 14)
+            let cy = my + 8 + ((k * 7) % 10) - 4
+            buf.setPixel(cx, cy, RetroPixelBuffer.tint(124, 232, 92, palette: pal))
+        }
+
+        // Pixel-art red lawnmower & straw-hatted operator
+        let mower: [String] = [
+            ".YYY........",
+            ".YPY........",
+            "..BBR.......",
+            "..BB.RRRRR..",
+            "..KK.RRRRR..",
+            ".....KK.KK.."
+        ]
+        let mCol: [Character: UInt32] = [
+            "Y": RetroPixelBuffer.tint(246, 214, 96, palette: pal),
+            "P": RetroPixelBuffer.tint(242, 184, 146, palette: pal),
+            "B": RetroPixelBuffer.tint(56, 118, 228, palette: pal),
+            "R": RetroPixelBuffer.tint(228, 42, 42, palette: pal),
+            "K": RetroPixelBuffer.tint(34, 38, 44, palette: pal)
+        ]
+        buf.drawSprite(mower, colors: mCol, x: mx - 12, y: my + 3, scale: 2, flipX: !goingRight)
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 7. Spotlight (After Dark — sweeping searchlights revealing a colorful geometric mosaic)
+    // 7. Spotlight (After Dark — roving circular spotlights illuminating a vibrant geometric tapestry)
     private static func drawSpotlight(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
+        let bw = 240, bh = 135
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let spots = density == .low ? 2 : 3
-        let r = min(w, h) * 0.19
-        for s in 0..<spots {
-            let sx = StarSimulation.triangleBounce(t * (1.2 + Double(s) * 0.35) + Double(s) * 0.7) * (w - r * 2) + r
-            let sy = StarSimulation.triangleBounce(t * (0.95 + Double(s) * 0.28) + Double(s) * 1.3) * (h - r * 2) + r
-            ctx.fill(Path(ellipseIn: CGRect(x: sx - r, y: sy - r, width: r * 2, height: r * 2)),
-                     with: .color(pal.shaded(index: s * 2, intensity: 0.55).opacity(0.55)))
-            ctx.stroke(Path(ellipseIn: CGRect(x: sx - r, y: sy - r, width: r * 2, height: r * 2)),
-                       with: .color(pal.starNear.opacity(0.65)), lineWidth: 2)
+        let centers: [(Double, Double)] = (0..<spots).map { s in
+            (
+                Double(StarSimulation.triangleBounce(t * (1.2 + Double(s) * 0.35) + Double(s) * 0.7)) * Double(bw),
+                Double(StarSimulation.triangleBounce(t * (0.95 + Double(s) * 0.28) + Double(s) * 1.3)) * Double(bh)
+            )
         }
+        let rad2 = 34.0 * 34.0
+        for y in 0..<bh {
+            let row = y * bw
+            for x in 0..<bw {
+                var lit = 0.0
+                for (cx, cy) in centers {
+                    let d2 = (Double(x) - cx) * (Double(x) - cx) + (Double(y) - cy) * (Double(y) - cy)
+                    if d2 < rad2 { lit = max(lit, 1.0 - d2 / rad2 * 0.35) }
+                }
+                if lit <= 0.01 {
+                    buf.pixels[row + x] = RetroPixelBuffer.black
+                } else {
+                    let pattern = ((x >> 4) ^ (y >> 4)) & 7
+                    buf.pixels[row + x] = RetroPixelBuffer.hsv(Double(pattern) / 8.0, 0.85, lit, palette: pal)
+                }
+            }
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 8. String Art (After Dark — classic pin-board rainbow Bezier chord envelopes)
+    // 8. String Art (After Dark — luminous rainbow pin-board chord envelopes)
     private static func drawStringArt(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
         let rad = min(w, h) * 0.44
-        let pins = density == .low ? 36 : 56
+        let pins = density == .low ? 48 : 72
         let mult = 2.0 + sin(t * 2.0) * 1.5 + 1.5
         for i in 0..<pins {
             let a1 = Double(i) / Double(pins) * .pi * 2.0 + t * 1.2
@@ -271,37 +549,37 @@ enum RetroAfterDark {
             var p = Path()
             p.move(to: CGPoint(x: cx + CGFloat(cos(a1)) * rad, y: cy + CGFloat(sin(a1)) * rad))
             p.addLine(to: CGPoint(x: cx + CGFloat(cos(a2)) * rad, y: cy + CGFloat(sin(a2)) * rad))
-            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.9).opacity(0.72)), lineWidth: 1.4)
+            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.95).opacity(0.68)), lineWidth: 1.5)
         }
     }
 
-    // 9. Lunatic Fringe (After Dark — vector arcade space shooter arena with asteroids & lasers)
+    // 9. Lunatic Fringe (After Dark — glowing vector arcade space arena)
     private static func drawLunaticFringe(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
         let shipA = t * 5.0
         let sx = cx + CGFloat(cos(shipA * 0.6)) * w * 0.18
         let sy = cy + CGFloat(sin(shipA * 0.8)) * h * 0.18
-        // Vector ship
         var ship = Path()
-        ship.move(to: CGPoint(x: sx + CGFloat(cos(shipA)) * 18, y: sy + CGFloat(sin(shipA)) * 18))
-        ship.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA + 2.4)) * 14, y: sy + CGFloat(sin(shipA + 2.4)) * 14))
-        ship.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA - 2.4)) * 14, y: sy + CGFloat(sin(shipA - 2.4)) * 14))
+        ship.move(to: CGPoint(x: sx + CGFloat(cos(shipA)) * 20, y: sy + CGFloat(sin(shipA)) * 20))
+        ship.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA + 2.4)) * 15, y: sy + CGFloat(sin(shipA + 2.4)) * 15))
+        ship.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA - 2.4)) * 15, y: sy + CGFloat(sin(shipA - 2.4)) * 15))
         ship.closeSubpath()
-        ctx.stroke(ship, with: .color(pal.shaded(index: 0, intensity: 1.0)), lineWidth: 2.2)
-        // Laser bolt
+        ctx.stroke(ship, with: .color(pal.shaded(index: 0, intensity: 0.45)), lineWidth: 5.5)
+        ctx.stroke(ship, with: .color(pal.shaded(index: 0, intensity: 1.1)), lineWidth: 2.2)
+
         let bolt = CGFloat((t * 14.0).truncatingRemainder(dividingBy: 1.0)) * min(w, h) * 0.45
         var las = Path()
-        las.move(to: CGPoint(x: sx + CGFloat(cos(shipA)) * (20 + bolt), y: sy + CGFloat(sin(shipA)) * (20 + bolt)))
-        las.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA)) * (38 + bolt), y: sy + CGFloat(sin(shipA)) * (38 + bolt)))
-        ctx.stroke(las, with: .color(pal.shaded(index: 3, intensity: 1.0)), lineWidth: 2.6)
-        // Tumbling asteroids
+        las.move(to: CGPoint(x: sx + CGFloat(cos(shipA)) * (22 + bolt), y: sy + CGFloat(sin(shipA)) * (22 + bolt)))
+        las.addLine(to: CGPoint(x: sx + CGFloat(cos(shipA)) * (44 + bolt), y: sy + CGFloat(sin(shipA)) * (44 + bolt)))
+        ctx.stroke(las, with: .color(pal.shaded(index: 3, intensity: 1.1)), lineWidth: 3.0)
+
         let rocks = density == .low ? 8 : 14
         var rng = RetroRNG(seed: 0x104A_71C5)
         for i in 0..<rocks {
             let rx = StarSimulation.triangleBounce(t * (0.7 + rng.nextUnit()) + rng.nextUnit() * 2) * w
             let ry = StarSimulation.triangleBounce(t * (0.6 + rng.nextUnit()) + rng.nextUnit() * 2) * h
-            let rr = CGFloat(14 + rng.nextUnit() * 18)
+            let rr = CGFloat(14 + rng.nextUnit() * 20)
             var poly = Path()
             for k in 0...7 {
                 let a = Double(k) / 7.0 * .pi * 2.0 + t * 4.0 + Double(i)
@@ -309,56 +587,158 @@ enum RetroAfterDark {
                 let pt = CGPoint(x: rx + CGFloat(cos(a)) * rr * CGFloat(jitter), y: ry + CGFloat(sin(a)) * rr * CGFloat(jitter))
                 if k == 0 { poly.move(to: pt) } else { poly.addLine(to: pt) }
             }
-            ctx.stroke(poly, with: .color(pal.shaded(index: (i % 5) + 1, intensity: 0.9)), lineWidth: 1.8)
+            ctx.stroke(poly, with: .color(pal.shaded(index: (i % 5) + 1, intensity: 0.95)), lineWidth: 2.0)
         }
     }
 
-    // 10. Bad Dog (After Dark — mischievous terrier digging holes & chasing bones across screen)
+    // 10. Bad Dog (After Dark — pixel-art spotted terrier digging holes & chasing bones on fenced lawn)
     private static func drawBadDog(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(pal == .ega ? Color(red: 0.08, green: 0.24, blue: 0.10) : pal.shaded(index: 2, intensity: 0.14)))
-        // Dug dirt holes
-        var rng = RetroRNG(seed: 0xBAD0_6993)
-        for _ in 0..<6 {
-            let hx = CGFloat(0.12 + rng.nextUnit() * 0.76) * w
-            let hy = CGFloat(0.20 + rng.nextUnit() * 0.65) * h
-            ctx.fill(Path(ellipseIn: CGRect(x: hx - 22, y: hy - 10, width: 44, height: 20)), with: .color(Color(red: 0.24, green: 0.15, blue: 0.07)))
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: 42, top: (72, 148, 224), bottom: (146, 206, 246), dither: true, palette: pal)
+        // Wooden picket fence
+        for fx in stride(from: 0, to: bw, by: 10) {
+            buf.fillRect(fx + 1, 22, 8, 24, RetroPixelBuffer.tint(234, 228, 212, palette: pal))
+            buf.fillRect(fx + 2, 19, 6, 3, RetroPixelBuffer.tint(246, 242, 232, palette: pal))
         }
-        // Running dog sprite
-        let dx = StarSimulation.triangleBounce(t * 2.4) * (w * 0.80) + w * 0.10
-        let dy = StarSimulation.triangleBounce(t * 1.5 + 0.4) * (h * 0.64) + h * 0.18
-        let bounce = CGFloat(abs(sin(t * 26.0))) * 10
-        ctx.fill(Path(roundedRect: CGRect(x: dx - 22, y: dy - 12 - bounce, width: 44, height: 22), cornerRadius: 8), with: .color(pal.shaded(index: 3, intensity: 0.85)))
-        ctx.fill(Path(ellipseIn: CGRect(x: dx + 14, y: dy - 22 - bounce, width: 20, height: 18)), with: .color(pal.shaded(index: 3, intensity: 0.95)))
-        ctx.fill(Path(ellipseIn: CGRect(x: dx + 24, y: dy - 16 - bounce, width: 4, height: 4)), with: .color(.black))
+        buf.fillRect(0, 30, bw, 3, RetroPixelBuffer.tint(202, 194, 174, palette: pal))
+        buf.fillVerticalGradient(y0: 44, y1: bh, top: (48, 136, 46), bottom: (32, 102, 34), dither: true, palette: pal)
+
+        // Dug dirt mounds + buried bone
+        var rng = RetroRNG(seed: 0xBAD0_6993)
+        for _ in 0..<5 {
+            let hx = 36 + rng.nextInt(248), hy = 66 + rng.nextInt(96)
+            buf.fillEllipse(hx, hy, 14, 6, RetroPixelBuffer.tint(104, 66, 32, palette: pal))
+            buf.fillEllipse(hx, hy + 1, 10, 4, RetroPixelBuffer.tint(58, 34, 16, palette: pal))
+        }
+        // Pixel-art spotted terrier
+        let prog = StarSimulation.triangleBounce(t * 2.2)
+        let dx = Int(28.0 + Double(prog) * 244.0)
+        let dy = Int(74.0 + Double(StarSimulation.triangleBounce(t * 1.4 + 0.3)) * 78.0) - Int(abs(sin(t * 26.0)) * 6.0)
+        let facingLeft = sin(t * 2.2 * .pi) < 0
+        let dog: [String] = [
+            ".........KK..",
+            "........KWWK.",
+            ".W......WWKW.",
+            "..WWKKKKWWWWK",
+            "..WWWWWWWWW..",
+            "..WWKKWWWWW..",
+            "..WW....WW...",
+            "..K.....K...."
+        ]
+        let dCol: [Character: UInt32] = [
+            "W": RetroPixelBuffer.tint(244, 236, 218, palette: pal),
+            "K": RetroPixelBuffer.tint(112, 68, 36, palette: pal)
+        ]
+        buf.drawSprite(dog, colors: dCol, x: dx, y: dy, scale: 2, flipX: facingLeft)
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 11. Tropical Reef (After Dark — rich multi-species coral aquarium with rising bubbles)
+    // 11. Tropical Reef (After Dark — coral reef, sunbeams & multi-species pixel-art tropical fish)
     private static func drawTropicalReef(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(pal == .ega ? Color(red: 0.01, green: 0.15, blue: 0.26) : pal.shaded(index: 5, intensity: 0.12)))
-        ctx.fill(Path(CGRect(x: 0, y: h * 0.86, width: w, height: h * 0.14)), with: .color(pal.shaded(index: 3, intensity: 0.35)))
-        let fishCount = density == .low ? 8 : (density == .normal ? 14 : 20)
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: 152, top: (8, 72, 138), bottom: (4, 28, 66), dither: true, palette: pal)
+
+        // Subtle sunlit caustic shafts
+        for s in 0..<5 {
+            let x0 = 30 + s * 64 + Int(sin(t * 3.0 + Double(s)) * 12.0)
+            for y in 0..<148 {
+                let w = 10 + y / 7
+                let cx = x0 + y / 5
+                let glow = max(0, 18 - y / 9)
+                for dx in -w / 2 ... w / 2 {
+                    buf.blendAdd(cx + dx, y, r: glow / 2, g: glow, b: glow + 4, palette: pal)
+                }
+            }
+        }
+
+        // Sandy seafloor & coral heads
+        buf.fillVerticalGradient(y0: 152, y1: bh, top: (208, 178, 114), bottom: (156, 126, 74), dither: true, palette: pal)
+        let coralCols = [
+            RetroPixelBuffer.tint(234, 92, 124, palette: pal),
+            RetroPixelBuffer.tint(244, 146, 56, palette: pal),
+            RetroPixelBuffer.tint(176, 86, 224, palette: pal)
+        ]
+        for c in 0..<6 {
+            let cx = 24 + c * 54
+            let col = coralCols[c % coralCols.count]
+            buf.fillEllipse(cx, 152, 14, 10, col)
+            buf.fillEllipse(cx - 8, 145, 7, 8, col)
+            buf.fillEllipse(cx + 8, 146, 6, 7, col)
+        }
+
+        // Swaying kelp fronds
+        let kelpCol = RetroPixelBuffer.tint(34, 154, 72, palette: pal)
+        for k in 0..<8 {
+            let kx = 14 + k * 42
+            for seg in 0..<38 {
+                let sw = Int(sin(t * 7.0 + Double(k) + Double(seg) * 0.16) * 4.0)
+                buf.fillRect(kx + sw, 154 - seg, 2, 2, kelpCol)
+            }
+        }
+
+        // Pixel-art clownfish & angelfish sprites
+        let clownFish: [String] = [
+            "....OOOOO...",
+            "..OOWOOWOO..",
+            ".OOWWOOWWOK.",
+            "OOOWWOOWWOOO",
+            ".OOWWOOWWOO.",
+            "..OOWOOWOO..",
+            "....OOOO...."
+        ]
+        let angelFish: [String] = [
+            ".....YY.....",
+            "...YYYYYY...",
+            "..YYKYYKYY..",
+            ".YYYKYYKYYK.",
+            "YYYYKYYKYYYY",
+            ".YYYKYYKYYY.",
+            "..YYKYYKYY..",
+            "...YYYYYY...",
+            ".....YY....."
+        ]
+        let clownColors: [Character: UInt32] = [
+            "O": RetroPixelBuffer.tint(255, 118, 28, palette: pal),
+            "W": RetroPixelBuffer.tint(248, 250, 255, palette: pal),
+            "K": RetroPixelBuffer.tint(16, 18, 24, palette: pal)
+        ]
+        let angelColors: [Character: UInt32] = [
+            "Y": RetroPixelBuffer.tint(252, 222, 62, palette: pal),
+            "K": RetroPixelBuffer.tint(28, 36, 56, palette: pal)
+        ]
+        let blueTangColors: [Character: UInt32] = [
+            "O": RetroPixelBuffer.tint(38, 128, 246, palette: pal),
+            "W": RetroPixelBuffer.tint(252, 226, 52, palette: pal),
+            "K": RetroPixelBuffer.tint(12, 18, 32, palette: pal)
+        ]
+
+        let fishCount = density == .low ? 7 : (density == .normal ? 12 : 17)
         var rng = RetroRNG(seed: 0xA00A_9104)
         for i in 0..<fishCount {
-            let dir: CGFloat = (i % 2 == 0) ? 1 : -1
-            let spd = 0.55 + rng.nextUnit() * 0.9
-            let prog = (t * spd * 1.5 + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0)
-            let fx = dir > 0 ? CGFloat(prog) * (w + 100) - 50 : w - CGFloat(prog) * (w + 100) + 50
-            let fy = h * CGFloat(0.14 + rng.nextUnit() * 0.64) + CGFloat(sin(t * 7.0 + Double(i))) * 14
-            let fl = CGFloat(24 + rng.nextUnit() * 20) * (min(w, h) / 720.0)
-            let fh = fl * 0.56
-            let col = pal.shaded(index: i % 6, intensity: 0.95)
-            ctx.fill(Path(ellipseIn: CGRect(x: fx - fl * 0.5, y: fy - fh * 0.5, width: fl, height: fh)), with: .color(col))
-            // Stripe + tail
-            ctx.fill(Path(CGRect(x: fx - fl * 0.12, y: fy - fh * 0.45, width: fl * 0.18, height: fh * 0.90)), with: .color(pal.starNear.opacity(0.85)))
-            var tail = Path()
-            tail.move(to: CGPoint(x: fx - dir * fl * 0.44, y: fy))
-            tail.addLine(to: CGPoint(x: fx - dir * fl * 0.84, y: fy - fh * 0.45))
-            tail.addLine(to: CGPoint(x: fx - dir * fl * 0.84, y: fy + fh * 0.45))
-            tail.closeSubpath()
-            ctx.fill(tail, with: .color(col))
-            ctx.fill(Path(ellipseIn: CGRect(x: fx + dir * fl * 0.24 - 2.5, y: fy - fh * 0.16, width: 5, height: 5)), with: .color(.black))
+            let goingRight = (i % 2 == 0)
+            let spd = 0.48 + rng.nextUnit() * 0.72
+            let prog = (t * spd * 1.4 + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0)
+            let fx = goingRight ? Int(prog * Double(bw + 44)) - 22 : bw - Int(prog * Double(bw + 44)) + 22
+            let fy = 22 + rng.nextInt(108) + Int(sin(t * 7.0 + Double(i)) * 5.0)
+            if i % 3 == 0 {
+                buf.drawSprite(angelFish, colors: angelColors, x: fx, y: fy, scale: 2, flipX: !goingRight)
+            } else if i % 3 == 1 {
+                buf.drawSprite(clownFish, colors: clownColors, x: fx, y: fy, scale: 2, flipX: !goingRight)
+            } else {
+                buf.drawSprite(clownFish, colors: blueTangColors, x: fx, y: fy, scale: 2, flipX: !goingRight)
+            }
         }
+
+        // Rising oxygen bubbles
+        let bubCol = RetroPixelBuffer.tint(196, 238, 255, palette: pal)
+        for b in 0..<18 {
+            let bx = 20 + (b * 19) % 280 + Int(sin(t * 8.0 + Double(b)) * 3.0)
+            let by = 152 - Int((t * 32.0 + Double(b) * 19.0).truncatingRemainder(dividingBy: 148.0))
+            buf.setPixel(bx, by, bubCol)
+            buf.setPixel(bx + 1, by, bubCol)
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 }

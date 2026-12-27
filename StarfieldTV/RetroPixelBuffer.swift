@@ -1,39 +1,49 @@
 import CoreGraphics
 import SwiftUI
 
-/// Fast software RGBA framebuffer for pixel-accurate retro effects (plasma, fire,
-/// textured DDA raycaster, fractals, demoscene, and 8/16-bit hardware modes).
-/// Renders at authentic widescreen retro resolution (~320×180) and blits nearest-neighbor
-/// or smooth into SwiftUI `GraphicsContext` at 60+ FPS with zero per-pixel SwiftUI Path overhead.
+/// High-speed software RGBA8888 framebuffer + Z-buffer for authentic pixel-art,
+/// textured raycasting, 3D Phong meshes, additive particle glow, and demoscene effects.
+/// Memory layout is always byte-order `[R, G, B, A]` matching `premultipliedLast | byteOrder32Big`.
 final class RetroPixelBuffer {
     let width: Int
     let height: Int
     var pixels: [UInt32]
+    var zbuf: [Float]
 
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()
     private static let bitmapInfo = CGBitmapInfo(
         rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
     )
 
+    static let black: UInt32 = rgba(0, 0, 0, 255)
+
     init(width: Int, height: Int) {
         self.width = max(1, width)
         self.height = max(1, height)
-        self.pixels = [UInt32](repeating: 0x000000FF, count: self.width * self.height)
+        let count = self.width * self.height
+        self.pixels = [UInt32](repeating: Self.black, count: count)
+        self.zbuf = [Float](repeating: Float.greatestFiniteMagnitude, count: count)
     }
 
-    /// Pack 8-bit RGBA into big-endian 32-bit word (`0xRRGGBBAA`).
+    /// Pack 8-bit RGBA into host-endian word whose in-memory bytes are `[R, G, B, A]`.
     @inline(__always)
     static func rgba(_ r: Int, _ g: Int, _ b: Int, _ a: Int = 255) -> UInt32 {
         let rr = UInt32(max(0, min(255, r)))
         let gg = UInt32(max(0, min(255, g)))
         let bb = UInt32(max(0, min(255, b)))
         let aa = UInt32(max(0, min(255, a)))
-        return (rr << 24) | (gg << 16) | (bb << 8) | aa
+        return UInt32(littleEndian: rr | (gg << 8) | (bb << 16) | (aa << 24))
     }
 
     @inline(__always)
     static func rgbF(_ r: Double, _ g: Double, _ b: Double) -> UInt32 {
         rgba(Int(r * 255.0), Int(g * 255.0), Int(b * 255.0))
+    }
+
+    @inline(__always)
+    static func unpackRGB(_ word: UInt32) -> (Int, Int, Int) {
+        let le = word.littleEndian
+        return (Int(le & 0xFF), Int((le >> 8) & 0xFF), Int((le >> 16) & 0xFF))
     }
 
     /// Apply CRT display palette tinting (EGA keeps true RGB; Amber/Green/Mono remap luminance).
@@ -43,13 +53,13 @@ final class RetroPixelBuffer {
         case .ega:
             return rgba(r, g, b)
         case .amber:
-            let lum = (r * 77 + g * 150 + b * 29) >> 8
-            return rgba(min(255, (lum * 255) >> 8), (lum * 176) >> 8, (lum * 42) >> 8)
+            let lum = (max(0, min(255, r)) * 77 + max(0, min(255, g)) * 150 + max(0, min(255, b)) * 29) >> 8
+            return rgba(min(255, (lum * 255) >> 8), (lum * 176) >> 8, (lum * 40) >> 8)
         case .phosphor:
-            let lum = (r * 77 + g * 150 + b * 29) >> 8
-            return rgba((lum * 64) >> 8, min(255, (lum * 255) >> 8), (lum * 84) >> 8)
+            let lum = (max(0, min(255, r)) * 77 + max(0, min(255, g)) * 150 + max(0, min(255, b)) * 29) >> 8
+            return rgba((lum * 56) >> 8, min(255, (lum * 255) >> 8), (lum * 76) >> 8)
         case .mono:
-            let lum = (r * 77 + g * 150 + b * 29) >> 8
+            let lum = (max(0, min(255, r)) * 77 + max(0, min(255, g)) * 150 + max(0, min(255, b)) * 29) >> 8
             return rgba(lum, lum, lum)
         }
     }
@@ -74,9 +84,16 @@ final class RetroPixelBuffer {
     }
 
     @inline(__always)
-    func clear(_ color: UInt32 = 0x000000FF) {
+    func clear(_ color: UInt32 = RetroPixelBuffer.black) {
         pixels.withUnsafeMutableBufferPointer { buf in
             buf.initialize(repeating: color)
+        }
+    }
+
+    @inline(__always)
+    func clearZ() {
+        zbuf.withUnsafeMutableBufferPointer { buf in
+            buf.initialize(repeating: Float.greatestFiniteMagnitude)
         }
     }
 
@@ -90,12 +107,10 @@ final class RetroPixelBuffer {
     func blendAdd(_ x: Int, _ y: Int, r: Int, g: Int, b: Int, palette: DisplayPalette) {
         guard x >= 0, x < width, y >= 0, y < height else { return }
         let add = Self.tint(r, g, b, palette: palette)
+        let (ar, ag, ab) = Self.unpackRGB(add)
         let idx = y * width + x
-        let dst = pixels[idx]
-        let nr = min(255, Int((dst >> 24) & 0xFF) + Int((add >> 24) & 0xFF))
-        let ng = min(255, Int((dst >> 16) & 0xFF) + Int((add >> 16) & 0xFF))
-        let nb = min(255, Int((dst >> 8) & 0xFF) + Int((add >> 8) & 0xFF))
-        pixels[idx] = Self.rgba(nr, ng, nb)
+        let (dr, dg, db) = Self.unpackRGB(pixels[idx])
+        pixels[idx] = Self.rgba(min(255, dr + ar), min(255, dg + ag), min(255, db + ab))
     }
 
     @inline(__always)
@@ -106,12 +121,14 @@ final class RetroPixelBuffer {
             pixels[idx] = color
             return
         }
-        let dst = pixels[idx]
+        let (sr, sg, sb) = Self.unpackRGB(color)
+        let (dr, dg, db) = Self.unpackRGB(pixels[idx])
         let inv = 255 - alpha
-        let nr = (Int((color >> 24) & 0xFF) * alpha + Int((dst >> 24) & 0xFF) * inv) >> 8
-        let ng = (Int((color >> 16) & 0xFF) * alpha + Int((dst >> 16) & 0xFF) * inv) >> 8
-        let nb = (Int((color >> 8) & 0xFF) * alpha + Int((dst >> 8) & 0xFF) * inv) >> 8
-        pixels[idx] = Self.rgba(nr, ng, nb)
+        pixels[idx] = Self.rgba(
+            (sr * alpha + dr * inv) >> 8,
+            (sg * alpha + dg * inv) >> 8,
+            (sb * alpha + db * inv) >> 8
+        )
     }
 
     func fillRect(_ x0: Int, _ y0: Int, _ w: Int, _ h: Int, _ color: UInt32) {
@@ -124,6 +141,40 @@ final class RetroPixelBuffer {
             let row = y * width
             for x in sx..<ex {
                 pixels[row + x] = color
+            }
+        }
+    }
+
+    func fillVerticalGradient(
+        y0: Int, y1: Int,
+        top: (Int, Int, Int), bottom: (Int, Int, Int),
+        dither: Bool = false, palette: DisplayPalette
+    ) {
+        let sy = max(0, y0)
+        let ey = min(height, y1)
+        let span = max(1, y1 - y0)
+        guard sy < ey else { return }
+        for y in sy..<ey {
+            let f = Double(y - y0) / Double(span)
+            let row = y * width
+            if !dither {
+                let c = Self.tint(
+                    Int(Double(top.0) + Double(bottom.0 - top.0) * f),
+                    Int(Double(top.1) + Double(bottom.1 - top.1) * f),
+                    Int(Double(top.2) + Double(bottom.2 - top.2) * f),
+                    palette: palette
+                )
+                for x in 0..<width { pixels[row + x] = c }
+            } else {
+                for x in 0..<width {
+                    let df = min(1.0, max(0.0, f + (Self.bayer4(x, y) - 0.5) * 0.09))
+                    pixels[row + x] = Self.tint(
+                        Int(Double(top.0) + Double(bottom.0 - top.0) * df),
+                        Int(Double(top.1) + Double(bottom.1 - top.1) * df),
+                        Int(Double(top.2) + Double(bottom.2 - top.2) * df),
+                        palette: palette
+                    )
+                }
             }
         }
     }
@@ -162,6 +213,47 @@ final class RetroPixelBuffer {
         }
     }
 
+    func fillEllipse(_ cx: Int, _ cy: Int, _ rx: Int, _ ry: Int, _ color: UInt32) {
+        guard rx > 0, ry > 0 else { return }
+        let sy = max(0, cy - ry), ey = min(height - 1, cy + ry)
+        let sx = max(0, cx - rx), ex = min(width - 1, cx + rx)
+        guard sy <= ey, sx <= ex else { return }
+        let invRx2 = 1.0 / Double(rx * rx)
+        let invRy2 = 1.0 / Double(ry * ry)
+        for y in sy...ey {
+            let dy = Double(y - cy)
+            let dyTerm = dy * dy * invRy2
+            let row = y * width
+            for x in sx...ex {
+                let dx = Double(x - cx)
+                if dx * dx * invRx2 + dyTerm <= 1.0 {
+                    pixels[row + x] = color
+                }
+            }
+        }
+    }
+
+    /// Soft radial additive glow splat (ideal for OS X Flurry, fireworks, stars, lasers).
+    func drawGlowDisk(_ cx: Int, _ cy: Int, radius: Int, r: Int, g: Int, b: Int, palette: DisplayPalette) {
+        guard radius > 0 else { return }
+        let sy = max(0, cy - radius), ey = min(height - 1, cy + radius)
+        let sx = max(0, cx - radius), ex = min(width - 1, cx + radius)
+        guard sy <= ey, sx <= ex else { return }
+        let invR2 = 1.0 / Double(radius * radius)
+        for y in sy...ey {
+            let dy = Double(y - cy)
+            let dy2 = dy * dy
+            for x in sx...ex {
+                let dx = Double(x - cx)
+                let d2 = (dx * dx + dy2) * invR2
+                if d2 < 1.0 {
+                    let w = (1.0 - d2) * (1.0 - d2)
+                    blendAdd(x, y, r: Int(Double(r) * w), g: Int(Double(g) * w), b: Int(Double(b) * w), palette: palette)
+                }
+            }
+        }
+    }
+
     func fillShadedSphere(_ cx: Int, _ cy: Int, _ radius: Int, r: Int, g: Int, b: Int, palette: DisplayPalette) {
         guard radius > 0 else { return }
         let r2 = Double(radius * radius)
@@ -180,12 +272,76 @@ final class RetroPixelBuffer {
                     let nz = sqrt(max(0.0, r2 - d2)) * invR
                     let nx = dx * invR
                     let ny = dy * invR
-                    let diff = max(0.15, -nx * 0.45 - ny * 0.55 + nz * 0.70)
-                    let spec = pow(max(0.0, -nx * 0.32 - ny * 0.40 + nz * 0.86), 14.0)
-                    let pr = min(255, Int(Double(r) * diff + spec * 210))
-                    let pg = min(255, Int(Double(g) * diff + spec * 210))
-                    let pb = min(255, Int(Double(b) * diff + spec * 210))
+                    let diff = max(0.16, -nx * 0.44 - ny * 0.54 + nz * 0.72)
+                    let spec = pow(max(0.0, -nx * 0.30 - ny * 0.38 + nz * 0.87), 16.0)
+                    let rim = pow(1.0 - nz, 3.0) * 0.22
+                    let pr = min(255, Int(Double(r) * (diff + rim) + spec * 225))
+                    let pg = min(255, Int(Double(g) * (diff + rim) + spec * 225))
+                    let pb = min(255, Int(Double(b) * (diff + rim) + spec * 235))
                     pixels[row + x] = Self.tint(pr, pg, pb, palette: palette)
+                }
+            }
+        }
+    }
+
+    /// Z-buffered 3D filled triangle rasterizer with constant face color (flat/Phong lit).
+    func fillTriangleZ(
+        _ p0: (x: Double, y: Double, z: Double),
+        _ p1: (x: Double, y: Double, z: Double),
+        _ p2: (x: Double, y: Double, z: Double),
+        color: UInt32
+    ) {
+        let minX = max(0, Int(floor(min(p0.x, min(p1.x, p2.x)))))
+        let maxX = min(width - 1, Int(ceil(max(p0.x, max(p1.x, p2.x)))))
+        let minY = max(0, Int(floor(min(p0.y, min(p1.y, p2.y)))))
+        let maxY = min(height - 1, Int(ceil(max(p0.y, max(p1.y, p2.y)))))
+        guard minX <= maxX, minY <= maxY else { return }
+
+        let area = (p1.x - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (p1.y - p0.y)
+        guard abs(area) > 1e-4 else { return }
+        let invArea = 1.0 / area
+
+        for y in minY...maxY {
+            let py = Double(y) + 0.5
+            let row = y * width
+            for x in minX...maxX {
+                let px = Double(x) + 0.5
+                let w0 = ((p1.x - px) * (p2.y - py) - (p2.x - px) * (p1.y - py)) * invArea
+                if w0 < 0 { continue }
+                let w1 = ((p2.x - px) * (p0.y - py) - (p0.x - px) * (p2.y - py)) * invArea
+                if w1 < 0 { continue }
+                let w2 = 1.0 - w0 - w1
+                if w2 < 0 { continue }
+                let z = Float(w0 * p0.z + w1 * p1.z + w2 * p2.z)
+                let idx = row + x
+                if z < zbuf[idx] {
+                    zbuf[idx] = z
+                    pixels[idx] = color
+                }
+            }
+        }
+    }
+
+    /// Draw a multi-color ASCII pixel-art sprite at `(x, y)` (top-left) with integer scaling and optional horizontal flip.
+    func drawSprite(
+        _ rows: [String],
+        colors: [Character: UInt32],
+        x: Int,
+        y: Int,
+        scale: Int = 1,
+        flipX: Bool = false
+    ) {
+        let s = max(1, scale)
+        for (ry, line) in rows.enumerated() {
+            let chars = Array(line)
+            let count = chars.count
+            for cx in 0..<count {
+                let ch = flipX ? chars[count - 1 - cx] : chars[cx]
+                guard let col = colors[ch] else { continue }
+                if s == 1 {
+                    setPixel(x + cx, y + ry, col)
+                } else {
+                    fillRect(x + cx * s, y + ry * s, s, s, col)
                 }
             }
         }
@@ -247,8 +403,6 @@ final class RetroPixelBuffer {
         context.withCGContext { cg in
             cg.interpolationQuality = smooth ? .medium : .none
             cg.setShouldAntialias(smooth)
-            // CoreGraphics draws CGImage bottom-up inside SwiftUI's flipped coordinate space;
-            // flip vertically so row 0 is at the top of the screen.
             cg.saveGState()
             cg.translateBy(x: 0, y: size.height)
             cg.scaleBy(x: 1, y: -1)

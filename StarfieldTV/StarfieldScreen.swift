@@ -15,9 +15,10 @@ private struct FlatButtonStyle: ButtonStyle {
 
 private enum UIMetrics {
     #if os(tvOS)
-    static let screenHPad: CGFloat = 80
-    static let screenVPad: CGFloat = 60
-    static let panelWidth: CGFloat = 620
+    static let screenHPad: CGFloat = 72
+    static let screenVPad: CGFloat = 48
+    static let panelWidth: CGFloat = 660
+    static let listHeight: CGFloat = 432
     static let titleBarHeight: CGFloat = 56
     static let titleFont: CGFloat = 24
     static let subtitleFont: CGFloat = 20
@@ -26,8 +27,8 @@ private enum UIMetrics {
     static let rowHeight: CGFloat = 48
     static let rowSpacing: CGFloat = 6
     static let sectionPadH: CGFloat = 24
-    static let sectionPadV: CGFloat = 20
-    static let legendFont: CGFloat = 18
+    static let sectionPadV: CGFloat = 18
+    static let legendFont: CGFloat = 17
     static let buttonFont: CGFloat = 22
     static let buttonMinWidth: CGFloat = 140
     static let buttonHeight: CGFloat = 48
@@ -38,22 +39,23 @@ private enum UIMetrics {
     static let introMaxW: CGFloat = 1080
     static let introMaxH: CGFloat = 340
     #elseif os(iOS)
-    static let screenHPad: CGFloat = 20
-    static let screenVPad: CGFloat = 20
-    static let panelWidth: CGFloat = 348
+    static let screenHPad: CGFloat = 16
+    static let screenVPad: CGFloat = 16
+    static let panelWidth: CGFloat = 356
+    static let listHeight: CGFloat = 260
     static let titleBarHeight: CGFloat = 40
     static let titleFont: CGFloat = 15
     static let subtitleFont: CGFloat = 13
     static let rowFont: CGFloat = 15
     static let arrowFont: CGFloat = 13
-    static let rowHeight: CGFloat = 38
+    static let rowHeight: CGFloat = 36
     static let rowSpacing: CGFloat = 4
     static let sectionPadH: CGFloat = 14
-    static let sectionPadV: CGFloat = 12
+    static let sectionPadV: CGFloat = 10
     static let legendFont: CGFloat = 11
     static let buttonFont: CGFloat = 14
     static let buttonMinWidth: CGFloat = 84
-    static let buttonHeight: CGFloat = 38
+    static let buttonHeight: CGFloat = 36
     static let hudFont: CGFloat = 16
     static let hudBottomPad: CGFloat = 44
     static let introPromptFont: CGFloat = 14
@@ -63,7 +65,8 @@ private enum UIMetrics {
     #else
     static let screenHPad: CGFloat = 32
     static let screenVPad: CGFloat = 32
-    static let panelWidth: CGFloat = 420
+    static let panelWidth: CGFloat = 440
+    static let listHeight: CGFloat = 288
     static let titleBarHeight: CGFloat = 40
     static let titleFont: CGFloat = 16
     static let subtitleFont: CGFloat = 14
@@ -72,7 +75,7 @@ private enum UIMetrics {
     static let rowHeight: CGFloat = 34
     static let rowSpacing: CGFloat = 4
     static let sectionPadH: CGFloat = 16
-    static let sectionPadV: CGFloat = 14
+    static let sectionPadV: CGFloat = 12
     static let legendFont: CGFloat = 12
     static let buttonFont: CGFloat = 14
     static let buttonMinWidth: CGFloat = 92
@@ -508,9 +511,16 @@ struct StarfieldScreen: View {
     }
 }
 
-private enum SetupItem: Hashable, CaseIterable {
+private enum SetupTab: Hashable {
+    case modes
+    case settings
+}
+
+private enum SetupItem: Hashable {
+    case tabModes
+    case tabSettings
     case pack
-    case effect
+    case modeRow(ScreensaverMode)
     case palette
     case speed
     case density
@@ -522,8 +532,8 @@ private enum SetupItem: Hashable, CaseIterable {
     case cancel
     case reset
 
-    static let settingRows: [SetupItem] = [
-        .pack, .effect, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
+    static let settingsRows: [SetupItem] = [
+        .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
     ]
 }
 
@@ -541,19 +551,34 @@ struct SetupPanel: View {
     let onCancel: () -> Void
     let onDone: () -> Void
 
+    @State private var tab: SetupTab = .modes
     @FocusState private var focus: SetupItem?
     @Namespace private var footerScope
 
+    private var activeModes: [ScreensaverMode] {
+        pack.modes
+    }
+
+    private var modePositionLabel: String {
+        let pool = activeModes
+        if let idx = pool.firstIndex(of: mode) {
+            return "\(idx + 1)/\(pool.count)"
+        }
+        return "1/\(pool.count)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
+            // Title Bar with live mode counter
             HStack {
                 Text("STARFIELD.EXE")
                     .font(.system(size: UIMetrics.titleFont, weight: .bold, design: .monospaced))
                     .foregroundStyle(palette.titleBarText)
                 Spacer()
-                Text("Setup")
-                    .font(.system(size: UIMetrics.subtitleFont, weight: .medium, design: .monospaced))
-                    .foregroundStyle(palette.titleBarText.opacity(0.85))
+                Text(modePositionLabel)
+                    .font(.system(size: UIMetrics.subtitleFont, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.titleBarText.opacity(0.90))
             }
             .padding(.horizontal, UIMetrics.sectionPadH)
             .frame(height: UIMetrics.titleBarHeight)
@@ -562,56 +587,110 @@ struct SetupPanel: View {
                 Rectangle().fill(palette.borderOuter).frame(height: 2)
             }
 
-            VStack(spacing: UIMetrics.rowSpacing) {
-                stepperRow("Pack", value: pack.rawValue, item: .pack) { delta in
-                    let next = pack.stepped(by: delta)
-                    pack = next
-                    if next != .all && mode.pack != next {
-                        mode = next.modes[0]
-                    }
-                }
-                stepperRow("Effect", value: mode.rawValue, item: .effect) { delta in
-                    mode = mode.stepped(by: delta, in: pack)
-                }
-                stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
-                    palette = palette.stepped(by: delta)
-                }
-                stepperRow("Speed", value: speed.label, item: .speed) { delta in
-                    speed = speed.stepped(by: delta, wrap: true)
-                }
-                stepperRow("Density", value: density.rawValue, item: .density) { delta in
-                    density = density.stepped(by: delta)
-                }
-                stepperRow("Scanlines", value: scanlines ? "On" : "Off", item: .scanlines) { _ in
-                    scanlines.toggle()
-                }
-                stepperRow("Clock", value: clockFormat.rawValue, item: .clock) { delta in
-                    clockFormat = clockFormat.stepped(by: delta)
-                }
-                stepperRow("Auto-Cycle", value: autoCycle.rawValue, item: .autoCycle) { delta in
-                    autoCycle = autoCycle.stepped(by: delta)
-                }
-                stepperRow("Motion", value: paused ? "Paused" : "Running", item: .motion) { _ in
-                    paused.toggle()
-                }
+            // Tab switcher: Modes | Settings
+            HStack(spacing: 8) {
+                tabButton("Modes", target: .modes, item: .tabModes)
+                tabButton("Settings", target: .settings, item: .tabSettings)
             }
             .padding(.horizontal, UIMetrics.sectionPadH)
-            .padding(.vertical, UIMetrics.sectionPadV)
+            .padding(.top, UIMetrics.sectionPadV)
+            .padding(.bottom, 8)
             #if os(tvOS)
             .focusSection()
             #endif
-            #if os(tvOS) || os(macOS)
-            .onMoveCommand { direction in
-                switch direction {
-                case .left:
-                    stepFocusedItem(by: -1)
-                case .right:
-                    stepFocusedItem(by: 1)
-                default:
-                    break
+
+            Rectangle()
+                .fill(palette.borderInner)
+                .frame(height: 2)
+                .padding(.horizontal, UIMetrics.sectionPadH)
+
+            if tab == .modes {
+                VStack(spacing: 10) {
+                    stepperRow("Pack", value: pack.rawValue, item: .pack) { delta in
+                        stepPack(by: delta)
+                    }
+
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            VStack(spacing: 4) {
+                                ForEach(Array(activeModes.enumerated()), id: \.element.id) { idx, itemMode in
+                                    modeListRow(index: idx + 1, itemMode: itemMode)
+                                        .id(itemMode)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .frame(height: UIMetrics.listHeight)
+                        .onAppear {
+                            proxy.scrollTo(mode, anchor: .center)
+                        }
+                        .onChange(of: mode) { _, newMode in
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                proxy.scrollTo(newMode, anchor: .center)
+                            }
+                        }
+                    }
+                    #if os(tvOS)
+                    .focusSection()
+                    #endif
                 }
+                .padding(.horizontal, UIMetrics.sectionPadH)
+                .padding(.vertical, UIMetrics.sectionPadV)
+                #if os(tvOS) || os(macOS)
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .left:
+                        stepPack(by: -1)
+                    case .right:
+                        stepPack(by: 1)
+                    default:
+                        break
+                    }
+                }
+                #endif
+            } else {
+                VStack(spacing: UIMetrics.rowSpacing) {
+                    stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
+                        palette = palette.stepped(by: delta)
+                    }
+                    stepperRow("Speed", value: speed.label, item: .speed) { delta in
+                        speed = speed.stepped(by: delta, wrap: true)
+                    }
+                    stepperRow("Density", value: density.rawValue, item: .density) { delta in
+                        density = density.stepped(by: delta)
+                    }
+                    stepperRow("Scanlines", value: scanlines ? "On" : "Off", item: .scanlines) { _ in
+                        scanlines.toggle()
+                    }
+                    stepperRow("Clock", value: clockFormat.rawValue, item: .clock) { delta in
+                        clockFormat = clockFormat.stepped(by: delta)
+                    }
+                    stepperRow("Auto-Cycle", value: autoCycle.rawValue, item: .autoCycle) { delta in
+                        autoCycle = autoCycle.stepped(by: delta)
+                    }
+                    stepperRow("Motion", value: paused ? "Paused" : "Running", item: .motion) { _ in
+                        paused.toggle()
+                    }
+                }
+                .frame(minHeight: UIMetrics.listHeight + UIMetrics.rowHeight + 10, alignment: .top)
+                .padding(.horizontal, UIMetrics.sectionPadH)
+                .padding(.vertical, UIMetrics.sectionPadV)
+                #if os(tvOS)
+                .focusSection()
+                #endif
+                #if os(tvOS) || os(macOS)
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .left:
+                        stepFocusedItem(by: -1)
+                    case .right:
+                        stepFocusedItem(by: 1)
+                    default:
+                        break
+                    }
+                }
+                #endif
             }
-            #endif
 
             Rectangle()
                 .fill(palette.borderInner)
@@ -620,17 +699,23 @@ struct SetupPanel: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 #if os(tvOS)
-                let legend = "◀▶ to adjust  ·  Select to view  ·  Menu to revert"
+                let legend = tab == .modes
+                    ? "↑↓ preview  ·  Select view  ·  ◀▶ pack  ·  Menu revert"
+                    : "◀▶ adjust  ·  Select view  ·  Menu revert"
                 #elseif os(iOS)
-                let legend = "◀▶ to adjust  ·  Tap row or outside to view"
+                let legend = tab == .modes
+                    ? "Tap mode to view  ·  ◀▶ switch pack"
+                    : "◀▶ adjust  ·  Tap row or outside to view"
                 #else
-                let legend = "◀▶ to adjust  ·  Click row or Return to view"
+                let legend = tab == .modes
+                    ? "↑↓ preview  ·  Click or Return view  ·  ◀▶ pack"
+                    : "◀▶ adjust  ·  Click row or Return to view"
                 #endif
                 Text(legend)
                     .font(.system(size: UIMetrics.legendFont, weight: .regular, design: .monospaced))
                     .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
 
-                // Done placed first & preferred in footerScope so swiping Down never lands on Reset
                 HStack(spacing: 12) {
                     actionButton("Done", item: .done, isDefault: true, action: onDone)
                         #if os(tvOS)
@@ -667,34 +752,73 @@ struct SetupPanel: View {
             .padding(.bottom, -8)
             .allowsHitTesting(false)
         }
-        .defaultFocus($focus, .effect)
+        .defaultFocus($focus, .modeRow(mode))
+        .onChange(of: focus) { _, newFocus in
+            // Live-preview focused screensaver as user scrolls the mode list on Apple TV / keyboard
+            if case .modeRow(let focusedMode) = newFocus, mode != focusedMode {
+                mode = focusedMode
+            }
+        }
         #if os(macOS)
         .onKeyPress(.leftArrow) {
-            guard let focus, SetupItem.settingRows.contains(focus) else { return .ignored }
+            if tab == .modes {
+                stepPack(by: -1)
+                return .handled
+            }
+            guard let focus, SetupItem.settingsRows.contains(focus) else { return .ignored }
             stepFocusedItem(by: -1)
             return .handled
         }
         .onKeyPress(.rightArrow) {
-            guard let focus, SetupItem.settingRows.contains(focus) else { return .ignored }
+            if tab == .modes {
+                stepPack(by: 1)
+                return .handled
+            }
+            guard let focus, SetupItem.settingsRows.contains(focus) else { return .ignored }
             stepFocusedItem(by: 1)
             return .handled
         }
         .onKeyPress(.downArrow) {
+            if tab == .modes {
+                mode = mode.stepped(by: 1, in: pack)
+                focus = .modeRow(mode)
+                return .handled
+            }
             moveMacFocus(by: 1)
             return .handled
         }
         .onKeyPress(.upArrow) {
+            if tab == .modes {
+                mode = mode.stepped(by: -1, in: pack)
+                focus = .modeRow(mode)
+                return .handled
+            }
             moveMacFocus(by: -1)
+            return .handled
+        }
+        .onKeyPress(.return) {
+            onDone()
             return .handled
         }
         #endif
     }
 
+    private func stepPack(by delta: Int) {
+        let next = pack.stepped(by: delta)
+        pack = next
+        if next != .all && mode.pack != next {
+            mode = next.modes[0]
+        }
+        if case .modeRow = focus {
+            focus = .modeRow(mode)
+        }
+    }
+
     #if os(macOS)
     private func moveMacFocus(by delta: Int) {
-        let order: [SetupItem] = SetupItem.settingRows + [.done, .cancel, .reset]
+        let order: [SetupItem] = SetupItem.settingsRows + [.done, .cancel, .reset]
         guard let current = focus, let idx = order.firstIndex(of: current) else {
-            focus = .effect
+            focus = .palette
             return
         }
         let next = min(max(idx + delta, 0), order.count - 1)
@@ -704,13 +828,7 @@ struct SetupPanel: View {
 
     private func stepFocusedItem(by delta: Int) {
         switch focus {
-        case .pack:
-            let next = pack.stepped(by: delta)
-            pack = next
-            if next != .all && mode.pack != next {
-                mode = next.modes[0]
-            }
-        case .effect: mode = mode.stepped(by: delta, in: pack)
+        case .pack: stepPack(by: delta)
         case .palette: palette = palette.stepped(by: delta)
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)
@@ -720,6 +838,69 @@ struct SetupPanel: View {
         case .motion: paused.toggle()
         default: break
         }
+    }
+
+    private func tabButton(_ title: String, target: SetupTab, item: SetupItem) -> some View {
+        let isActive = tab == target
+        let isFocused = focus == item
+        return Button {
+            tab = target
+            focus = item
+        } label: {
+            Text(title)
+                .font(.system(size: UIMetrics.buttonFont, weight: isActive ? .bold : .medium, design: .monospaced))
+                .foregroundStyle(isFocused ? palette.focusText : (isActive ? palette.accent : palette.secondaryText))
+                .frame(maxWidth: .infinity, minHeight: UIMetrics.rowHeight)
+                .background(isFocused ? palette.focusBackground : (isActive ? palette.borderInner.opacity(0.45) : Color.clear))
+                .overlay(Rectangle().stroke(isFocused || isActive ? palette.borderOuter : palette.borderInner, lineWidth: isFocused ? 2 : 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FlatButtonStyle())
+        .focusEffectDisabled()
+        .focused($focus, equals: item)
+    }
+
+    private func modeListRow(index: Int, itemMode: ScreensaverMode) -> some View {
+        let item = SetupItem.modeRow(itemMode)
+        let isFocused = focus == item
+        let isActive = mode == itemMode
+        return Button {
+            mode = itemMode
+            onDone()
+        } label: {
+            HStack(spacing: 10) {
+                Text(String(format: "%02d", index))
+                    .font(.system(size: UIMetrics.arrowFont, weight: .regular, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(isFocused ? palette.focusText.opacity(0.85) : palette.secondaryText)
+                    .frame(width: UIMetrics.arrowFont * 2.1, alignment: .trailing)
+
+                Text(itemMode.rawValue)
+                    .font(.system(size: UIMetrics.rowFont, weight: (isFocused || isActive) ? .semibold : .regular, design: .monospaced))
+                    .lineLimit(1)
+                    .foregroundStyle(isFocused ? palette.focusText : (isActive ? palette.accent : palette.primaryText))
+
+                Spacer(minLength: 8)
+
+                if isActive {
+                    Text("●")
+                        .font(.system(size: UIMetrics.arrowFont, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : palette.accent)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: UIMetrics.rowHeight)
+            .background(isFocused ? palette.focusBackground : (isActive ? palette.borderInner.opacity(0.28) : Color.clear))
+            .overlay {
+                if isFocused {
+                    Rectangle().stroke(palette.borderOuter, lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FlatButtonStyle())
+        .focusEffectDisabled()
+        .focused($focus, equals: item)
     }
 
     private func stepperRow(

@@ -30,37 +30,36 @@ enum RetroMacOSPPC {
         }
     }
 
-    // 1. OS X: Flurry (10.2 Jaguar — additive luminous multi-stream particle ribbons)
+    // 1. OS X: Flurry (10.2 Jaguar — silky additive glowing multi-stream particle ribbons on deep black)
     private static func drawFlurry(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
-        let streams = density == .low ? 4 : (density == .normal ? 6 : 8)
-        let tailSteps = density == .low ? 36 : 56
+        buf.clear(RetroPixelBuffer.black)
+        let streams = density == .low ? 5 : (density == .normal ? 7 : 9)
+        let tailSteps = density == .low ? 44 : 68
         let cx = Double(bw) * 0.5, cy = Double(bh) * 0.5
-        let time = t * 14.0
+        let time = t * 12.0
+
+        // Bright pulsing core star
+        let coreX = Int(cx + sin(time * 0.52) * 26.0)
+        let coreY = Int(cy + cos(time * 0.43) * 18.0)
+        buf.drawGlowDisk(coreX, coreY, radius: 18, r: 95, g: 135, b: 225, palette: pal)
 
         for s in 0..<streams {
             let ds = Double(s)
-            let hueBase = (ds / Double(streams) + t * 0.45).truncatingRemainder(dividingBy: 1.0)
+            let hueBase = (ds / Double(streams) * 0.85 + t * 0.35).truncatingRemainder(dividingBy: 1.0)
             for k in 0..<tailSteps {
                 let f = 1.0 - Double(k) / Double(tailSteps)
-                let st = time - Double(k) * 0.055
-                let r = (18.0 + 48.0 * (0.5 + 0.5 * sin(st * 0.72 + ds * 1.4))) * (0.35 + 0.65 * f)
-                let ang = st * (1.2 + ds * 0.19) + ds * (.pi * 2.0 / Double(streams))
-                let px = Int(cx + cos(ang) * r * 1.45 + sin(st * 0.55 + ds) * 32.0)
-                let py = Int(cy + sin(ang) * r + cos(st * 0.48 - ds) * 22.0)
-                let col = RetroPixelBuffer.hsv(hueBase + f * 0.14, 0.82, f * 0.9, palette: pal)
-                let cr = Int((col >> 24) & 0xFF)
-                let cg = Int((col >> 16) & 0xFF)
-                let cb = Int((col >> 8) & 0xFF)
-                let rad = k < 10 ? 4 : (k < 26 ? 3 : 2)
-                for dy in -rad...rad {
-                    for dx in -rad...rad where dx * dx + dy * dy <= rad * rad {
-                        let falloff = max(1, (dx * dx + dy * dy) + 1)
-                        buf.blendAdd(px + dx, py + dy, r: cr / falloff, g: cg / falloff, b: cb / falloff, palette: pal)
-                    }
-                }
+                let st = time - Double(k) * 0.048
+                let spread = (1.0 - f) * 72.0 + 14.0 * sin(st * 0.85 + ds * 1.3)
+                let ang = st * (1.15 + ds * 0.14) + ds * (.pi * 2.0 / Double(streams)) + (1.0 - f) * 1.4
+                let px = Int(cx + sin(st * 0.52) * 26.0 + cos(ang) * spread * 1.55)
+                let py = Int(cy + cos(st * 0.43) * 18.0 + sin(ang) * spread * 1.05)
+                let col = RetroPixelBuffer.hsv(hueBase + (1.0 - f) * 0.18, 0.82, f * 0.95, palette: pal)
+                let (cr, cg, cb) = RetroPixelBuffer.unpackRGB(col)
+                let rad = k < 14 ? 7 : (k < 36 ? 5 : 3)
+                let scale = 0.28 + 0.34 * f
+                buf.drawGlowDisk(px, py, radius: rad, r: Int(Double(cr) * scale), g: Int(Double(cg) * scale), b: Int(Double(cb) * scale), palette: pal)
             }
         }
         buf.blit(into: &ctx, size: size, smooth: true)
@@ -88,7 +87,7 @@ enum RetroMacOSPPC {
     private static func drawArabesque(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
-        let ribbons = density == .low ? 16 : (density == .normal ? 26 : 36)
+        let ribbons = density == .low ? 18 : (density == .normal ? 28 : 40)
         let rx = min(w, h) * 0.42
         for i in 0..<ribbons {
             let phase = t * 3.2 - Double(i) * 0.055
@@ -101,7 +100,7 @@ enum RetroMacOSPPC {
                 let y = cy + CGFloat(sin(u * 3.0 - phase * 0.8) * r * 0.78)
                 if s == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
             }
-            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.4 + f * 0.7).opacity(0.18 + f * 0.52)), lineWidth: 1.8)
+            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.4 + f * 0.75).opacity(0.18 + f * 0.55)), lineWidth: 2.0)
         }
     }
 
@@ -109,7 +108,7 @@ enum RetroMacOSPPC {
     private static func drawShell(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
-        let ribs = density == .low ? 22 : 36
+        let ribs = density == .low ? 24 : 38
         for i in 0..<ribs {
             let f = Double(i) / Double(ribs)
             let a = f * .pi * 2.0 + t * 2.2
@@ -118,7 +117,7 @@ enum RetroMacOSPPC {
             let ox = cx + CGFloat(cos(a)) * min(w, h) * 0.14
             let oy = cy + CGFloat(sin(a)) * min(w, h) * 0.10
             ctx.stroke(Path(ellipseIn: CGRect(x: ox - rx, y: oy - ry, width: rx * 2, height: ry * 2)),
-                       with: .color(pal.shaded(index: (i / 3) % 6, intensity: 0.85).opacity(0.52)), lineWidth: 1.6)
+                       with: .color(pal.shaded(index: (i / 3) % 6, intensity: 0.88).opacity(0.54)), lineWidth: 1.8)
         }
     }
 
@@ -137,7 +136,7 @@ enum RetroMacOSPPC {
             let cy = h * (0.18 + CGFloat(i) * 0.21)
             let drift = CGFloat(sin(t * 2.8 + Double(i) * 1.4)) * w * 0.06
             let card = CGRect(x: w * 0.14 + drift, y: cy - h * 0.06, width: w * 0.72, height: h * 0.13)
-            ctx.fill(Path(roundedRect: card, cornerRadius: 12), with: .color(pal.shaded(index: 0, intensity: 0.25).opacity(0.65)))
+            ctx.fill(Path(roundedRect: card, cornerRadius: 12), with: .color(pal.shaded(index: 0, intensity: 0.28).opacity(0.68)))
             ctx.stroke(Path(roundedRect: card, cornerRadius: 12), with: .color(pal.primaryText.opacity(0.55)), lineWidth: 1.5)
             ctx.draw(
                 Text(headlines[i])
@@ -209,10 +208,11 @@ enum RetroMacOSPPC {
                 let tileW = (cw - pad * 2) * CGFloat(scaleX)
                 let rect = CGRect(x: CGFloat(c) * cw + (cw - tileW) * 0.5, y: CGFloat(r) * ch + pad, width: tileW, height: ch - pad * 2)
                 ctx.fill(Path(rect), with: .color(pal.shaded(index: colorIdx, intensity: 0.72)))
-                // Minimal album cover motif (vinyl circle / stripe)
                 let ir = min(tileW, ch - pad * 2) * 0.28
                 ctx.fill(Path(ellipseIn: CGRect(x: rect.midX - ir, y: rect.midY - ir, width: ir * 2, height: ir * 2)),
                          with: .color(pal.shaded(index: (colorIdx + 2) % 6, intensity: 1.0).opacity(0.85)))
+                ctx.fill(Path(ellipseIn: CGRect(x: rect.midX - ir * 0.28, y: rect.midY - ir * 0.28, width: ir * 0.56, height: ir * 0.56)),
+                         with: .color(.black.opacity(0.7)))
             }
         }
     }
@@ -230,18 +230,18 @@ enum RetroMacOSPPC {
                 let nx = (Double(x) / Double(bw) - 0.5) / zoom + pan * 0.3
                 let r: Int, g: Int, b: Int
                 switch theme {
-                case 0: // Abstract (swirling liquid glass)
+                case 0:
                     let v = sin(nx * 9.0 + sin(ny * 7.0 + t * 2.5)) + cos(ny * 8.0 - nx * 5.0 + t * 1.8)
                     buf.pixels[row + x] = RetroPixelBuffer.hsv(0.55 + v * 0.18, 0.78, 0.85, palette: palette)
                     continue
-                case 1: // Cosmos (Hubble nebula + stars)
+                case 1:
                     let neb = sin(nx * 6.0 + ny * 4.0) * cos(ny * 7.0 - nx * 3.0)
                     let starHash = ((x &* 73856093) ^ (y &* 19349663)) & 255
                     let star = starHash == 0 ? 220 : 0
                     r = min(255, Int(max(0, neb) * 165) + star + 14)
                     g = min(255, Int(max(0, -neb) * 110 + max(0, neb) * 55) + star + 10)
                     b = min(255, Int(abs(neb) * 210) + star + 34)
-                case 2: // Beach (turquoise tide + golden sand)
+                case 2:
                     if ny < -0.05 {
                         r = Int(90 + (0.5 + ny) * 90); g = Int(165 + (0.5 + ny) * 60); b = 235
                     } else if ny < 0.22 {
@@ -250,10 +250,10 @@ enum RetroMacOSPPC {
                     } else {
                         r = 216; g = 186; b = 132
                     }
-                case 3: // Forest (sunlit emerald canopy shafts)
+                case 3:
                     let shaft = max(0.0, sin(nx * 14.0 + ny * 4.0))
                     r = Int(22 + shaft * 68); g = Int(64 + shaft * 128); b = Int(26 + shaft * 42)
-                default: // Nature Patterns (macro leaf veins / ripples)
+                default:
                     let vein = abs(sin(nx * 26.0 + abs(ny) * 18.0))
                     r = Int(30 + vein * 95); g = Int(100 + vein * 135); b = Int(45 + vein * 55)
                 }
@@ -279,19 +279,50 @@ enum RetroMacOSPPC {
         }
     }
 
-    // 15. OS X: Aqua Apple (10.1 Puma — glossy floating Aqua blue Apple orb)
+    // 15. OS X: Aqua Apple (10.1 Puma — glossy floating gel-shaded Aqua Apple silhouette)
     private static func drawAquaApple(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let cx = StarSimulation.triangleBounce(t * 1.0 + 0.25) * (w * 0.64) + w * 0.18
-        let cy = StarSimulation.triangleBounce(t * 0.78 + 0.55) * (h * 0.58) + h * 0.21
-        let r = min(w, h) * 0.14
-        let body = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-        ctx.fill(Path(ellipseIn: body), with: .color(pal.shaded(index: 5, intensity: 0.92)))
-        // Glossy Aqua gel highlight
-        let hi = CGRect(x: cx - r * 0.58, y: cy - r * 0.78, width: r * 1.16, height: r * 0.68)
-        ctx.fill(Path(ellipseIn: hi), with: .color(.white.opacity(0.45)))
-        // Stem leaf
-        let leaf = CGRect(x: cx, y: cy - r * 1.32, width: r * 0.38, height: r * 0.34)
-        ctx.fill(Path(ellipseIn: leaf), with: .color(pal.shaded(index: 0, intensity: 0.95)))
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (6, 12, 26), bottom: (14, 28, 56), dither: false, palette: pal)
+        let cx = Int(Double(StarSimulation.triangleBounce(t * 1.0 + 0.25)) * 180.0) + 70
+        let cy = Int(Double(StarSimulation.triangleBounce(t * 0.78 + 0.55)) * 84.0) + 48
+        buf.drawGlowDisk(cx, cy, radius: 46, r: 32, g: 120, b: 235, palette: pal)
+        let mask = [
+            "..........###...",
+            ".........####...",
+            ".........###....",
+            "........##......",
+            "...####...####..",
+            "..############..",
+            ".##############.",
+            ".############...",
+            "############....",
+            "############....",
+            "############....",
+            "############....",
+            ".############...",
+            ".##############.",
+            "..#############.",
+            "..############..",
+            "...###########..",
+            "....####..###..."
+        ]
+        let scale = 3
+        let ox = cx - (16 * scale) / 2
+        let oy = cy - (mask.count * scale) / 2
+        for (ry, line) in mask.enumerated() {
+            let fy = Double(ry) / Double(mask.count)
+            for (rx, ch) in line.enumerated() where ch == "#" {
+                let fx = Double(rx) / 16.0
+                // Glossy Aqua gel shading: bright ice-blue upper pill, deep cobalt mid, luminous aqua bottom bounce
+                let topGloss = (ry >= 5 && ry <= 8 && rx >= 3 && rx <= 11) ? 0.55 : 0.0
+                let bottomGlow = max(0.0, (fy - 0.65) * 1.4) * (1.0 - abs(fx - 0.45) * 1.2)
+                let r = min(255, Int(28 + topGloss * 195 + bottomGlow * 95))
+                let g = min(255, Int(126 + topGloss * 125 + bottomGlow * 125))
+                let b = min(255, Int(238 + topGloss * 17 + bottomGlow * 17))
+                buf.fillRect(ox + rx * scale, oy + ry * scale, scale, scale, RetroPixelBuffer.tint(r, g, b, palette: pal))
+            }
+        }
+        buf.blit(into: &ctx, size: size, smooth: true)
     }
 }

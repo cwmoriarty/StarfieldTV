@@ -89,6 +89,15 @@ enum RetroFont5x7 {
         ":": [0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00],
         ".": [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
         "-": [0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00],
+        "&": [0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D],
+        "#": [0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A],
+        "(": [0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02],
+        ")": [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08],
+        "/": [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
+        ",": [0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08],
+        "\"": [0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00],
+        "*": [0x00, 0x0A, 0x04, 0x1F, 0x04, 0x0A, 0x00],
+        "+": [0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00],
         " ": [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
     ]
 }
@@ -285,13 +294,16 @@ enum Retro3DEngine {
         context.opacity = fadeOut
         for item in items {
             let shade = max(0.28, min(1.0, 1.45 - item.depth * 0.085))
-            let midColor = palette.shaded(index: item.colorIndex, intensity: shade * 0.88)
-            let specColor = palette.shaded(index: item.colorIndex, intensity: min(1.15, shade * 1.20))
+            let darkRim = palette.shaded(index: item.colorIndex, intensity: shade * 0.44)
+            let midColor = palette.shaded(index: item.colorIndex, intensity: shade * 0.90)
+            let specColor = palette.shaded(index: item.colorIndex, intensity: min(1.22, shade * 1.30))
 
             var pipe = Path()
             pipe.move(to: item.p1)
             pipe.addLine(to: item.p2)
-            context.stroke(pipe, with: .color(midColor), style: StrokeStyle(lineWidth: item.radius * 1.75, lineCap: .round))
+            // Outer cylindrical shadow rim + lit cylinder body for 3D metallic depth
+            context.stroke(pipe, with: .color(darkRim), style: StrokeStyle(lineWidth: item.radius * 2.05, lineCap: .round))
+            context.stroke(pipe, with: .color(midColor), style: StrokeStyle(lineWidth: item.radius * 1.56, lineCap: .round))
 
             // Specular highlight stripe simulating Phong tube lighting
             let dx = item.p2.x - item.p1.x
@@ -503,10 +515,10 @@ enum Retro3DEngine {
         palette: DisplayPalette
     ) {
         let w = size.width, h = size.height
-        let pad = min(w, h) * 0.22
-        let cx = pad + StarSimulation.triangleBounce(elapsed * 1.4) * max(1, w - pad * 2)
-        let cy = pad + StarSimulation.triangleBounce(elapsed * 1.05 + 0.37) * max(1, h - pad * 2)
-        let focal = min(w, h) * 0.72
+        let pad = min(w, h) * 0.24
+        let cx = pad + StarSimulation.triangleBounce(elapsed * 1.1) * max(1, w - pad * 2)
+        let cy = pad + StarSimulation.triangleBounce(elapsed * 0.85 + 0.37) * max(1, h - pad * 2)
+        let focal = min(w, h) * 1.12
         let rx = elapsed * 6.5, ry = elapsed * 8.2, rz = elapsed * 3.1
         let morph = 0.5 + 0.5 * sin(elapsed * 4.4)
         let n = density == .low ? 6 : (density == .normal ? 8 : 10)

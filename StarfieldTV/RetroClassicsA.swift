@@ -338,7 +338,7 @@ enum RetroClassicsA {
                 let dx = Double(x) - cx
                 let dist = sqrt(dx * dx + dy * dy)
                 if dist < 2.5 {
-                    buf.pixels[row + x] = 0x000000FF
+                    buf.pixels[row + x] = RetroPixelBuffer.black
                     continue
                 }
                 let u = Int(ratio * 42.0 / dist + shiftX) & 255

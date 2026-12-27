@@ -32,7 +32,7 @@ enum RetroWorkstation {
     // 1. Flocking Boids (XScreenSaver)
     private static func drawBoids(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
-        let count = density == .low ? 30 : (density == .normal ? 54 : 80)
+        let count = density == .low ? 32 : (density == .normal ? 56 : 84)
         let leaderX = w * (0.5 + 0.34 * CGFloat(sin(t * 2.4)))
         let leaderY = h * (0.5 + 0.32 * CGFloat(cos(t * 3.1)))
         for i in 0..<count {
@@ -42,33 +42,33 @@ enum RetroWorkstation {
             let by = h * (0.5 + 0.32 * CGFloat(cos((t - lag * 0.25) * 3.1 + cos(di) * 0.3))) + CGFloat(sin(t * 6.0 + di * 2.3)) * 34
             let ang = atan2(Double(leaderY - by), Double(leaderX - bx))
             var tri = Path()
-            tri.move(to: CGPoint(x: bx + CGFloat(cos(ang)) * 10, y: by + CGFloat(sin(ang)) * 10))
-            tri.addLine(to: CGPoint(x: bx + CGFloat(cos(ang + 2.5)) * 7, y: by + CGFloat(sin(ang + 2.5)) * 7))
-            tri.addLine(to: CGPoint(x: bx + CGFloat(cos(ang - 2.5)) * 7, y: by + CGFloat(sin(ang - 2.5)) * 7))
+            tri.move(to: CGPoint(x: bx + CGFloat(cos(ang)) * 11, y: by + CGFloat(sin(ang)) * 11))
+            tri.addLine(to: CGPoint(x: bx + CGFloat(cos(ang + 2.5)) * 8, y: by + CGFloat(sin(ang + 2.5)) * 8))
+            tri.addLine(to: CGPoint(x: bx + CGFloat(cos(ang - 2.5)) * 8, y: by + CGFloat(sin(ang - 2.5)) * 8))
             tri.closeSubpath()
-            ctx.fill(tri, with: .color(pal.shaded(index: i % 6, intensity: 0.92)))
+            ctx.fill(tri, with: .color(pal.shaded(index: i % 6, intensity: 0.94)))
         }
     }
 
-    // 2. Substrate (Jared Tarbell / XScreenSaver — growing crystalline urban crack lines)
+    // 2. Substrate (Jared Tarbell / XScreenSaver)
     private static func drawSubstrate(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
-        let lines = density == .low ? 28 : (density == .normal ? 48 : 72)
+        let lines = density == .low ? 32 : (density == .normal ? 56 : 82)
         let prog = (t * 2.2).truncatingRemainder(dividingBy: 1.0)
         var rng = RetroRNG(seed: 0x50B5_78A7)
         for i in 0..<lines {
             let x0 = CGFloat(rng.nextUnit()) * w
             let y0 = CGFloat(rng.nextUnit()) * h
             let ang = Double(rng.nextInt(8)) * (.pi / 4.0) + (rng.nextUnit() - 0.5) * 0.14
-            let maxLen = CGFloat(120 + rng.nextUnit() * 340) * CGFloat(min(1.0, prog * 1.5))
+            let maxLen = CGFloat(120 + rng.nextUnit() * 360) * CGFloat(min(1.0, prog * 1.5))
             var p = Path()
             p.move(to: CGPoint(x: x0, y: y0))
             p.addLine(to: CGPoint(x: x0 + CGFloat(cos(ang)) * maxLen, y: y0 + CGFloat(sin(ang)) * maxLen))
-            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.85).opacity(0.72)), lineWidth: 1.4)
+            ctx.stroke(p, with: .color(pal.shaded(index: i % 6, intensity: 0.88).opacity(0.75)), lineWidth: 1.5)
         }
     }
 
-    // 3. Truchet Tiles (XScreenSaver — animated interlocking quarter-circle mosaic)
+    // 3. Truchet Tiles (XScreenSaver)
     private static func drawTruchet(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let cell: CGFloat = density == .low ? 64 : (density == .normal ? 48 : 36)
         let cols = Int(ceil(size.width / cell))
@@ -93,11 +93,11 @@ enum RetroWorkstation {
                 if target == 0 { p1.addPath(arc) } else { p2.addPath(arc) }
             }
         }
-        ctx.stroke(p1, with: .color(pal.shaded(index: 0, intensity: 0.95)), lineWidth: 3.0)
-        ctx.stroke(p2, with: .color(pal.shaded(index: 4, intensity: 0.90)), lineWidth: 3.0)
+        ctx.stroke(p1, with: .color(pal.shaded(index: 0, intensity: 0.95)), lineWidth: 3.2)
+        ctx.stroke(p2, with: .color(pal.shaded(index: 4, intensity: 0.90)), lineWidth: 3.2)
     }
 
-    // 4. Penrose Aperiodic (XScreenSaver — 5-fold quasicrystal interference pattern)
+    // 4. Penrose Aperiodic (5-fold quasicrystal interference pattern)
     private static func drawPenrose(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = density == .low ? 180 : 240
         let bh = bw * 9 / 16
@@ -120,7 +120,7 @@ enum RetroWorkstation {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 5. Pyro (XScreenSaver — cascading multi-stage chrysanthemum fireworks)
+    // 5. Pyro (cascading chrysanthemum fireworks)
     private static func drawPyro(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let shells = density == .low ? 4 : 7
@@ -132,21 +132,21 @@ enum RetroWorkstation {
             let cy = (0.15 + rng.nextUnit() * 0.45) * Double(h)
             let fade = max(0.0, 1.0 - cycleT / 2.2)
             let col = pal.shaded(index: rng.nextInt(6), intensity: 0.4 + fade * 0.75)
-            for k in 0..<28 {
-                let a = Double(k) / 28.0 * .pi * 2.0
+            for k in 0..<32 {
+                let a = Double(k) / 32.0 * .pi * 2.0
                 let spd = (70.0 + Double(k % 3) * 45.0) * Double(min(w, h) / 720.0)
                 let px = cx + cos(a) * spd * cycleT
                 let py = cy + sin(a) * spd * cycleT + 52.0 * cycleT * cycleT
-                ctx.fill(Path(ellipseIn: CGRect(x: px - 2.5, y: py - 2.5, width: 5, height: 5)), with: .color(col.opacity(fade)))
+                ctx.fill(Path(ellipseIn: CGRect(x: px - 3, y: py - 3, width: 6, height: 6)), with: .color(col.opacity(fade)))
             }
         }
     }
 
-    // 6. Rorschach (XScreenSaver — evolving symmetric inkblot)
+    // 6. Rorschach (evolving symmetric inkblot)
     private static func drawRorschach(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
-        let dots = density == .low ? 140 : 260
+        let dots = density == .low ? 160 : 280
         let seed = UInt64(Int(t * 1.2) + 1995)
         var rng = RetroRNG(seed: seed &* 1103515245)
         var x = 0.0, y = 0.0
@@ -156,18 +156,18 @@ enum RetroWorkstation {
             x += (rng.nextUnit() - 0.5) * Double(step) * 2.2
             y += (rng.nextUnit() - 0.5) * Double(step) * 2.2
             x *= 0.96; y *= 0.96
-            let r = CGFloat(4.0 + (Double(i % 5)))
+            let r = CGFloat(4.0 + Double(i % 5))
             path.addEllipse(in: CGRect(x: cx + CGFloat(x) - r, y: cy + CGFloat(y) - r, width: r * 2, height: r * 2))
             path.addEllipse(in: CGRect(x: cx - CGFloat(x) - r, y: cy + CGFloat(y) - r, width: r * 2, height: r * 2))
         }
-        ctx.fill(path, with: .color(pal.primaryText.opacity(0.85)))
+        ctx.fill(path, with: .color(pal.primaryText.opacity(0.88)))
     }
 
-    // 7. Coral Growth (XScreenSaver — branching radial reef tendrils)
+    // 7. Coral Growth
     private static func drawCoral(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
-        let arms = density == .low ? 8 : 12
+        let arms = density == .low ? 8 : 14
         let prog = (t * 2.4).truncatingRemainder(dividingBy: 1.0)
         for a in 0..<arms {
             let baseAngle = Double(a) / Double(arms) * .pi * 2.0 + t * 0.4
@@ -186,37 +186,45 @@ enum RetroWorkstation {
         }
     }
 
-    // 8. GLMatrix (XScreenSaver — iconic falling phosphor digital rain columns)
+    // 8. GLMatrix (XScreenSaver — layered 3D-depth green phosphor digital rain with glowing white lead glyphs)
     private static func drawGLMatrix(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(0x000000FF)
-        let cols = density == .low ? 28 : 40
-        let colW = bw / cols
+        buf.clear(RetroPixelBuffer.black)
         let glyphs = Array("0123456789ABCDEFXYZ+-:*")
-        for c in 0..<cols {
-            var rng = RetroRNG(seed: UInt64(c &* 7919 &+ 42))
-            let spd = 14.0 + rng.nextUnit() * 24.0
-            let headRow = Int((t * spd * 4.5 + rng.nextUnit() * 40.0).truncatingRemainder(dividingBy: 34.0)) - 6
-            let tailLen = 10 + rng.nextInt(12)
-            for k in 0..<tailLen {
-                let row = headRow - k
-                let py = row * 8
-                guard py >= 0 && py + 7 < bh else { continue }
-                let ch = glyphs[(c * 13 + row * 7 + Int(t * 24.0)) % glyphs.count]
-                let f = 1.0 - Double(k) / Double(tailLen)
-                let col: UInt32 = k == 0
-                    ? RetroPixelBuffer.tint(220, 255, 225, palette: pal)
-                    : RetroPixelBuffer.tint(Int(20 * f), Int(245 * f), Int(70 * f), palette: pal)
-                buf.drawText5x7(String(ch), x: c * colW + 1, y: py, scale: 1, color: col)
+
+        // Two depth passes: dim distant columns first, bright foreground columns second
+        for layer in 0..<2 {
+            let cols = (density == .low ? 26 : 40) + (layer == 0 ? 12 : 0)
+            let colW = bw / cols
+            let brightness = layer == 0 ? 0.38 : 1.0
+            for c in 0..<cols {
+                var rng = RetroRNG(seed: UInt64(c &* 7919 &+ layer &* 104729 &+ 42))
+                let spd = (layer == 0 ? 8.0 : 16.0) + rng.nextUnit() * 18.0
+                let headRow = Int((t * spd * 4.2 + rng.nextUnit() * 44.0).truncatingRemainder(dividingBy: 36.0)) - 6
+                let tailLen = 9 + rng.nextInt(13)
+                for k in 0..<tailLen {
+                    let row = headRow - k
+                    let py = row * 8
+                    guard py >= 0 && py + 7 < bh else { continue }
+                    let ch = glyphs[(c * 13 + row * 7 + Int(t * 22.0) + layer * 5) % glyphs.count]
+                    let f = (1.0 - Double(k) / Double(tailLen)) * brightness
+                    if k == 0 && layer == 1 {
+                        buf.drawGlowDisk(c * colW + 3, py + 3, radius: 5, r: 60, g: 190, b: 85, palette: pal)
+                        buf.drawText5x7(String(ch), x: c * colW + 1, y: py, scale: 1, color: RetroPixelBuffer.tint(225, 255, 232, palette: pal))
+                    } else {
+                        let col = RetroPixelBuffer.tint(Int(16 * f), Int(240 * f), Int(64 * f), palette: pal)
+                        buf.drawText5x7(String(ch), x: c * colW + 1, y: py, scale: 1, color: col)
+                    }
+                }
             }
         }
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 9. Voronoi Cells (XScreenSaver — animated colored cellular tessellation)
+    // 9. Voronoi Cells (cellular tessellation with smooth interior shading & bright nuclei)
     private static func drawVoronoi(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 160 : 220
+        let bw = density == .low ? 180 : 240
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let seeds: [(x: Double, y: Double, hue: Double)] = (0..<12).map { i in
@@ -237,61 +245,140 @@ enum RetroWorkstation {
                     if d < bestD { secondD = bestD; bestD = d; bestIdx = i }
                     else if d < secondD { secondD = d }
                 }
-                let edge = (sqrt(secondD) - sqrt(bestD)) < 1.6
-                buf.pixels[row + x] = edge
-                    ? 0x000000FF
-                    : RetroPixelBuffer.hsv(seeds[bestIdx].hue + t * 0.08, 0.78, 0.88, palette: pal)
+                let d1 = sqrt(bestD)
+                let edge = (sqrt(secondD) - d1) < 1.5
+                if edge {
+                    buf.pixels[row + x] = RetroPixelBuffer.black
+                } else {
+                    let shade = max(0.35, min(1.0, 1.0 - d1 / 52.0))
+                    buf.pixels[row + x] = RetroPixelBuffer.hsv(seeds[bestIdx].hue + t * 0.08, 0.78, shade, palette: pal)
+                }
+            }
+        }
+        for s in seeds {
+            buf.fillCircle(Int(s.x), Int(s.y), 2, RetroPixelBuffer.tint(255, 255, 255, palette: pal))
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
+    }
+
+    // 10. Gears (SGI glxgears — true Z-buffered 3D extruded meshed red/green/blue gears with Phong lighting)
+    private static func drawGears(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.clear(RetroPixelBuffer.black)
+        buf.clearZ()
+
+        let camRx = 0.42 + sin(t * 1.8) * 0.22
+        let camRy = -0.36 + cos(t * 1.4) * 0.34
+        let cx = Double(bw) * 0.5, cy = Double(bh) * 0.52
+        let focal = 210.0
+        let camZ = 10.5
+        let light = Vec3(x: -0.45, y: -0.58, z: -0.68).normalized
+
+        func project3D(_ v: Vec3) -> (x: Double, y: Double, z: Double) {
+            let r = v.rotated(rx: camRx, ry: camRy, rz: 0)
+            let z = max(0.5, r.z + camZ)
+            return (cx + r.x / z * focal, cy + r.y / z * focal, z)
+        }
+
+        func drawLitQuad(_ a: Vec3, _ b: Vec3, _ c: Vec3, _ d: Vec3, baseRGB: (Int, Int, Int)) {
+            let ra = a.rotated(rx: camRx, ry: camRy, rz: 0)
+            let rb = b.rotated(rx: camRx, ry: camRy, rz: 0)
+            let rc = c.rotated(rx: camRx, ry: camRy, rz: 0)
+            let n = (rb - ra).cross(rc - ra).normalized
+            let ndl = abs(n.dot(light))
+            let diff = 0.22 + 0.78 * ndl
+            let spec = pow(ndl, 14.0) * 0.42
+            let col = RetroPixelBuffer.tint(
+                min(255, Int(Double(baseRGB.0) * diff + spec * 240)),
+                min(255, Int(Double(baseRGB.1) * diff + spec * 240)),
+                min(255, Int(Double(baseRGB.2) * diff + spec * 240)),
+                palette: pal
+            )
+            let pa = project3D(a), pb = project3D(b), pc = project3D(c), pd = project3D(d)
+            buf.fillTriangleZ(pa, pb, pc, color: col)
+            buf.fillTriangleZ(pa, pc, pd, color: col)
+        }
+
+        func renderGear(ox: Double, oy: Double, innerR: Double, outerR: Double, toothH: Double, teeth: Int, depth: Double, rot: Double, rgb: (Int, Int, Int)) {
+            let hz = depth * 0.5
+            let da = (.pi * 2.0) / Double(teeth)
+            for i in 0..<teeth {
+                let a0 = rot + Double(i) * da
+                let a1 = a0 + da * 0.25
+                let a2 = a0 + da * 0.50
+                let a3 = a0 + da * 0.75
+                let a4 = a0 + da
+                let rIn = innerR, rOut = outerR, rTip = outerR + toothH
+
+                func pt(_ r: Double, _ a: Double, _ z: Double) -> Vec3 {
+                    Vec3(x: ox + cos(a) * r, y: oy + sin(a) * r, z: z)
+                }
+
+                // Front & back ring sectors
+                drawLitQuad(pt(rIn, a0, hz), pt(rOut, a0, hz), pt(rOut, a4, hz), pt(rIn, a4, hz), baseRGB: rgb)
+                drawLitQuad(pt(rIn, a4, -hz), pt(rOut, a4, -hz), pt(rOut, a0, -hz), pt(rIn, a0, -hz), baseRGB: rgb)
+                // Tooth front & back faces
+                drawLitQuad(pt(rOut, a0, hz), pt(rTip, a1, hz), pt(rTip, a2, hz), pt(rOut, a3, hz), baseRGB: rgb)
+                drawLitQuad(pt(rOut, a3, -hz), pt(rTip, a2, -hz), pt(rTip, a1, -hz), pt(rOut, a0, -hz), baseRGB: rgb)
+                // Extruded 3D side walls around tooth & valley
+                drawLitQuad(pt(rOut, a0, hz), pt(rTip, a1, hz), pt(rTip, a1, -hz), pt(rOut, a0, -hz), baseRGB: rgb)
+                drawLitQuad(pt(rTip, a1, hz), pt(rTip, a2, hz), pt(rTip, a2, -hz), pt(rTip, a1, -hz), baseRGB: rgb)
+                drawLitQuad(pt(rTip, a2, hz), pt(rOut, a3, hz), pt(rOut, a3, -hz), pt(rTip, a2, -hz), baseRGB: rgb)
+                drawLitQuad(pt(rOut, a3, hz), pt(rOut, a4, hz), pt(rOut, a4, -hz), pt(rOut, a3, -hz), baseRGB: rgb)
+                // Inner bore cylinder wall
+                drawLitQuad(pt(rIn, a0, -hz), pt(rIn, a4, -hz), pt(rIn, a4, hz), pt(rIn, a0, hz), baseRGB: rgb)
+            }
+        }
+
+        let ang = t * 14.0
+        renderGear(ox: -1.35, oy: 0.95, innerR: 0.65, outerR: 2.15, toothH: 0.42, teeth: 16, depth: 0.68, rot: ang, rgb: (218, 42, 34))
+        renderGear(ox: 2.25, oy: 0.95, innerR: 0.35, outerR: 1.10, toothH: 0.42, teeth: 8, depth: 0.96, rot: -2.0 * ang - 0.15, rgb: (38, 206, 72))
+        renderGear(ox: -1.35, oy: -2.65, innerR: 0.35, outerR: 1.10, toothH: 0.42, teeth: 8, depth: 0.80, rot: -2.0 * ang - 0.45, rgb: (48, 128, 245))
+        buf.blit(into: &ctx, size: size, smooth: false)
+    }
+
+    // 11. Atlantis (SGI IRIX — sunlit deep ocean with articulated shaded whale & circling sharks)
+    private static func drawAtlantis(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (10, 62, 126), bottom: (2, 16, 46), dither: true, palette: pal)
+        // Underwater sun shafts
+        for i in 0..<4 {
+            let x0 = 40 + i * 76 + Int(sin(t * 2.5 + Double(i)) * 16.0)
+            for y in 0..<bh {
+                let a = max(0, 18 - y / 10)
+                let half = 8 + y / 7
+                for dx in -half...half { buf.blendAdd(x0 + dx + y / 4, y, r: a / 3, g: a, b: a + 4, palette: pal) }
+            }
+        }
+        let sharks = density == .low ? 5 : 8
+        for i in 0..<sharks {
+            let phase = t * (2.4 + Double(i % 3) * 0.5) + Double(i) * 1.15
+            let sx = 160.0 + cos(phase) * 124.0
+            let sy = 36.0 + Double(i) * 18.0 + sin(phase * 1.5) * 10.0
+            let dir = sin(phase) > 0 ? -1.0 : 1.0
+            let shade = 95 + (i % 3) * 28
+            let col = RetroPixelBuffer.tint(shade - 20, shade + 10, shade + 45, palette: pal)
+            let belly = RetroPixelBuffer.tint(shade + 45, shade + 65, shade + 82, palette: pal)
+            // Articulated sinusoidal body + dorsal fin + swishing tail
+            for seg in 0..<16 {
+                let f = Double(seg) / 15.0
+                let sway = sin(t * 18.0 + Double(i) - f * 3.0) * f * 5.0
+                let rx = Int(sx - dir * f * 30.0)
+                let ry = Int(sy + sway)
+                let rad = max(1, Int((1.0 - abs(f - 0.3) * 1.35) * 6.0))
+                buf.fillCircle(rx, ry, rad, col)
+                if f > 0.1 && f < 0.65 { buf.fillRect(rx - 1, ry + rad / 2, 3, max(1, rad / 2), belly) }
+                if seg == 5 { // Dorsal fin
+                    for fy in 0..<7 { buf.fillRect(rx - Int(dir) * fy / 2, ry - rad - fy, 3, 1, col) }
+                }
             }
         }
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 10. Gears (SGI glxgears — interlocking red, green & blue meshed toothed gears)
-    private static func drawGears(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let scale = min(w, h) / 720.0
-        let ang = t * 14.0
-        func drawGear(cx: CGFloat, cy: CGFloat, r: CGFloat, teeth: Int, rot: Double, colorIdx: Int) {
-            var p = Path()
-            let outer = r * 1.16, inner = r * 0.92
-            for i in 0..<(teeth * 4) {
-                let a = rot + Double(i) / Double(teeth * 4) * .pi * 2.0
-                let rad = (i % 4 == 1 || i % 4 == 2) ? outer : inner
-                let pt = CGPoint(x: cx + CGFloat(cos(a)) * rad, y: cy + CGFloat(sin(a)) * rad)
-                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-            }
-            p.closeSubpath()
-            ctx.fill(p, with: .color(pal.shaded(index: colorIdx, intensity: 0.92)))
-            ctx.stroke(p, with: .color(pal.shaded(index: colorIdx, intensity: 1.15)), lineWidth: 2)
-            let hole = r * 0.32
-            ctx.fill(Path(ellipseIn: CGRect(x: cx - hole, y: cy - hole, width: hole * 2, height: hole * 2)), with: .color(.black))
-        }
-        let cx = w * 0.44, cy = h * 0.56
-        drawGear(cx: cx, cy: cy, r: 120 * scale, teeth: 20, rot: ang, colorIdx: 1) // Red
-        drawGear(cx: cx + 195 * scale, cy: cy, r: 62 * scale, teeth: 10, rot: -2.0 * ang - 0.18, colorIdx: 2) // Green
-        drawGear(cx: cx, cy: cy - 195 * scale, r: 62 * scale, teeth: 10, rot: -2.0 * ang - 0.42, colorIdx: 5) // Blue
-    }
-
-    // 11. Atlantis (SGI IRIX — deep ocean pod of gliding sharks & whale silhouettes)
-    private static func drawAtlantis(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(pal == .ega ? Color(red: 0.02, green: 0.14, blue: 0.34) : pal.shaded(index: 5, intensity: 0.14)))
-        let sharks = density == .low ? 5 : 9
-        for i in 0..<sharks {
-            let phase = t * (2.6 + Double(i % 3) * 0.6) + Double(i) * 1.1
-            let sx = w * (0.5 + 0.38 * CGFloat(cos(phase)))
-            let sy = h * (0.20 + CGFloat(i) / CGFloat(sharks) * 0.62) + CGFloat(sin(phase * 1.5)) * 18
-            let dir: CGFloat = sin(phase) > 0 ? -1 : 1
-            let len: CGFloat = CGFloat(54 + (i % 3) * 20) * (min(w, h) / 720.0)
-            var body = Path()
-            body.move(to: CGPoint(x: sx + dir * len * 0.6, y: sy))
-            body.addQuadCurve(to: CGPoint(x: sx - dir * len * 0.6, y: sy), control: CGPoint(x: sx, y: sy - len * 0.28))
-            body.addQuadCurve(to: CGPoint(x: sx + dir * len * 0.6, y: sy), control: CGPoint(x: sx, y: sy + len * 0.18))
-            ctx.fill(body, with: .color(pal.shaded(index: 0, intensity: 0.55 + Double(i % 3) * 0.16)))
-        }
-    }
-
-    // 12. 4D Hypercube / Tesseract (SGI — rotating 16-vertex 4D wireframe projected to 2D)
+    // 12. 4D Hypercube / Tesseract (SGI — rotating 16-vertex 4D wireframe with phosphor glow)
     private static func drawHypercube(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
@@ -304,7 +391,6 @@ enum RetroWorkstation {
             var y = (i & 2) == 0 ? -1.0 : 1.0
             var z = (i & 4) == 0 ? -1.0 : 1.0
             var u = (i & 8) == 0 ? -1.0 : 1.0
-            // XW and YZ 4D rotations
             let x1 = x * cos(a) - u * sin(a); let u1 = x * sin(a) + u * cos(a); x = x1; u = u1
             let y1 = y * cos(b) - z * sin(b); let z1 = y * sin(b) + z * cos(b); y = y1; z = z1
             let p4 = 1.0 / (3.0 - u)
@@ -321,15 +407,16 @@ enum RetroWorkstation {
                 }
             }
         }
-        ctx.stroke(outer, with: .color(pal.shaded(index: 0, intensity: 1.0)), lineWidth: 2.2)
-        ctx.stroke(inner, with: .color(pal.shaded(index: 4, intensity: 0.92)), lineWidth: 1.8)
+        ctx.stroke(outer, with: .color(pal.shaded(index: 0, intensity: 0.45)), lineWidth: 5.5)
+        ctx.stroke(outer, with: .color(pal.shaded(index: 0, intensity: 1.05)), lineWidth: 2.2)
+        ctx.stroke(inner, with: .color(pal.shaded(index: 4, intensity: 0.95)), lineWidth: 1.8)
     }
 
-    // 13. NeXTSTEP BackSpace Cube (floating tumbling black NeXT cube with 4-color logo face)
+    // 13. NeXTSTEP BackSpace Cube
     private static func drawNextCube(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let cx = w * 0.5, cy = h * 0.5
-        let focal = min(w, h) * 0.78
+        let focal = min(w, h) * 0.82
         let rx = t * 4.2, ry = t * 5.6
         let verts: [Vec3] = [
             Vec3(x: -1, y: -1, z: -1), Vec3(x: 1, y: -1, z: -1), Vec3(x: 1, y: 1, z: -1), Vec3(x: -1, y: 1, z: -1),
@@ -349,44 +436,102 @@ enum RetroWorkstation {
                 if k == 0 { poly.move(to: pt) } else { poly.addLine(to: pt) }
             }
             poly.closeSubpath()
-            ctx.fill(poly, with: .color(Color(white: 0.10 + max(0, -norm.z) * 0.14)))
-            ctx.stroke(poly, with: .color(pal.shaded(index: colors[fi], intensity: 0.95)), lineWidth: 2.8)
+            ctx.fill(poly, with: .color(Color(white: 0.08 + max(0, -norm.z) * 0.16)))
+            ctx.stroke(poly, with: .color(pal.shaded(index: colors[fi], intensity: 0.98)), lineWidth: 3.0)
         }
     }
 
-    // 14. BeOS Utah Teapot 3D (spinning faceted metallic teapot)
+    // 14. BeOS Utah Teapot 3D (true Z-buffered Phong-shaded 3D revolution teapot with curved spout, handle & lid knob)
     private static func drawBeOSTeapot(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let cx = w * 0.5, cy = h * 0.52
-        let r = min(w, h) * 0.24
-        let spin = t * 6.5
-        // Layered lathe rings forming the classic teapot silhouette
-        let rings: [(y: Double, rad: Double)] = [
-            (-0.75, 0.20), (-0.60, 0.52), (-0.30, 0.88), (0.05, 1.00), (0.40, 0.90), (0.72, 0.62), (0.85, 0.45)
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        buf.fillVerticalGradient(y0: 0, y1: bh, top: (8, 12, 24), bottom: (18, 22, 38), dither: false, palette: pal)
+        buf.clearZ()
+
+        let cx = 160.0, cy = 96.0, focal = 210.0, camZ = 5.4
+        let rx = 0.28 + sin(t * 2.2) * 0.18
+        let ry = t * 6.0
+        let light = Vec3(x: -0.42, y: -0.62, z: -0.66).normalized
+
+        func xf(_ v: Vec3) -> Vec3 { v.rotated(rx: rx, ry: ry, rz: 0) }
+        func proj(_ v: Vec3) -> (x: Double, y: Double, z: Double) {
+            let z = max(0.5, v.z + camZ)
+            return (cx + v.x / z * focal, cy + v.y / z * focal, z)
+        }
+        func quad(_ a: Vec3, _ b: Vec3, _ c: Vec3, _ d: Vec3, rgb: (Int, Int, Int)) {
+            let ra = xf(a), rb = xf(b), rc = xf(c), rd = xf(d)
+            let n = (rb - ra).cross(rc - ra).normalized
+            let ndl = max(0.0, abs(n.dot(light)))
+            let diff = 0.20 + 0.78 * ndl
+            let spec = pow(ndl, 18.0) * 0.65
+            let col = RetroPixelBuffer.tint(
+                min(255, Int(Double(rgb.0) * diff + spec * 240)),
+                min(255, Int(Double(rgb.1) * diff + spec * 240)),
+                min(255, Int(Double(rgb.2) * diff + spec * 255)),
+                palette: pal
+            )
+            let pa = proj(ra), pb = proj(rb), pc = proj(rc), pd = proj(rd)
+            buf.fillTriangleZ(pa, pb, pc, color: col)
+            buf.fillTriangleZ(pa, pc, pd, color: col)
+        }
+
+        // Classic Utah Teapot profile rings (from lid finial down to base)
+        let profile: [(y: Double, r: Double)] = [
+            (-1.26, 0.04), (-1.16, 0.22), (-1.04, 0.14), (-0.96, 0.62),
+            (-0.78, 0.88), (-0.42, 1.16), (0.05, 1.24), (0.50, 1.10),
+            (0.84, 0.82), (0.98, 0.72)
         ]
-        let segs = 18
-        for ri in 0..<(rings.count - 1) {
-            let r0 = rings[ri], r1 = rings[ri + 1]
+        let segs = 20
+        let teal = (72, 178, 224)
+        for ri in 0..<(profile.count - 1) {
+            let p0 = profile[ri], p1 = profile[ri + 1]
             for s in 0..<segs {
-                let a0 = spin + Double(s) / Double(segs) * .pi * 2.0
-                let a1 = spin + Double(s + 1) / Double(segs) * .pi * 2.0
-                let zMid = (sin(a0) + sin(a1)) * 0.5
-                guard zMid > -0.15 else { continue }
-                let shade = max(0.22, min(1.0, 0.35 + zMid * 0.65))
-                var quad = Path()
-                quad.move(to: CGPoint(x: cx + CGFloat(cos(a0) * r0.rad) * r, y: cy + CGFloat(r0.y) * r))
-                quad.addLine(to: CGPoint(x: cx + CGFloat(cos(a1) * r0.rad) * r, y: cy + CGFloat(r0.y) * r))
-                quad.addLine(to: CGPoint(x: cx + CGFloat(cos(a1) * r1.rad) * r, y: cy + CGFloat(r1.y) * r))
-                quad.addLine(to: CGPoint(x: cx + CGFloat(cos(a0) * r1.rad) * r, y: cy + CGFloat(r1.y) * r))
-                quad.closeSubpath()
-                ctx.fill(quad, with: .color(pal.shaded(index: 5, intensity: shade)))
+                let a0 = Double(s) / Double(segs) * .pi * 2.0
+                let a1 = Double(s + 1) / Double(segs) * .pi * 2.0
+                quad(
+                    Vec3(x: cos(a0) * p0.r, y: p0.y, z: sin(a0) * p0.r),
+                    Vec3(x: cos(a1) * p0.r, y: p0.y, z: sin(a1) * p0.r),
+                    Vec3(x: cos(a1) * p1.r, y: p1.y, z: sin(a1) * p1.r),
+                    Vec3(x: cos(a0) * p1.r, y: p1.y, z: sin(a0) * p1.r),
+                    rgb: teal
+                )
             }
         }
-        // Rotating spout & handle
-        let spX = CGFloat(cos(spin)) * r
-        var spout = Path()
-        spout.move(to: CGPoint(x: cx + spX * 0.85, y: cy + r * 0.1))
-        spout.addLine(to: CGPoint(x: cx + spX * 1.52, y: cy - r * 0.42))
-        ctx.stroke(spout, with: .color(pal.shaded(index: 3, intensity: 0.95)), style: StrokeStyle(lineWidth: max(6, r * 0.14), lineCap: .round))
+        // Curved 3D spout (right side, +X)
+        let spoutPts: [(x: Double, y: Double, r: Double)] = [
+            (1.05, 0.35, 0.24), (1.42, 0.12, 0.19), (1.72, -0.35, 0.14), (1.92, -0.72, 0.11)
+        ]
+        for i in 0..<(spoutPts.count - 1) {
+            let s0 = spoutPts[i], s1 = spoutPts[i + 1]
+            for k in 0..<8 {
+                let a0 = Double(k) / 8.0 * .pi * 2.0, a1 = Double(k + 1) / 8.0 * .pi * 2.0
+                quad(
+                    Vec3(x: s0.x, y: s0.y + cos(a0) * s0.r, z: sin(a0) * s0.r),
+                    Vec3(x: s0.x, y: s0.y + cos(a1) * s0.r, z: sin(a1) * s0.r),
+                    Vec3(x: s1.x, y: s1.y + cos(a1) * s1.r, z: sin(a1) * s1.r),
+                    Vec3(x: s1.x, y: s1.y + cos(a0) * s1.r, z: sin(a0) * s1.r),
+                    rgb: (92, 196, 238)
+                )
+            }
+        }
+        // Curved 3D handle (left side, -X)
+        let handlePts: [(x: Double, y: Double)] = [
+            (-1.05, -0.58), (-1.58, -0.62), (-1.82, -0.18), (-1.68, 0.32), (-1.08, 0.56)
+        ]
+        for i in 0..<(handlePts.count - 1) {
+            let h0 = handlePts[i], h1 = handlePts[i + 1]
+            let hr = 0.11
+            for k in 0..<6 {
+                let a0 = Double(k) / 6.0 * .pi * 2.0, a1 = Double(k + 1) / 6.0 * .pi * 2.0
+                quad(
+                    Vec3(x: h0.x + cos(a0) * hr, y: h0.y, z: sin(a0) * hr),
+                    Vec3(x: h0.x + cos(a1) * hr, y: h0.y, z: sin(a1) * hr),
+                    Vec3(x: h1.x + cos(a1) * hr, y: h1.y, z: sin(a1) * hr),
+                    Vec3(x: h1.x + cos(a0) * hr, y: h1.y, z: sin(a0) * hr),
+                    rgb: (92, 196, 238)
+                )
+            }
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 }
