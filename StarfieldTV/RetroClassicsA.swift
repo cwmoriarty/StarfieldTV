@@ -254,24 +254,29 @@ enum RetroClassicsA {
         ctx.fill(livePath, with: .color(pal.primaryText))
     }
 
-    // 7. Plasma (1992–1995 demoscene)
+    // 7. Plasma (1992–1995 demoscene — per-pixel 320×180 VGA plasma)
     private static func drawPlasma(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cols = density == .low ? 32 : (density == .normal ? 44 : 58)
-        let rows = density == .low ? 18 : (density == .normal ? 26 : 34)
-        let cw = size.width / CGFloat(cols) + 0.6
-        let ch = size.height / CGFloat(rows) + 0.6
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let time = t * 14.0
-        for y in 0..<rows {
-            let ny = Double(y) / Double(rows) * 6.0
-            for x in 0..<cols {
-                let nx = Double(x) / Double(cols) * 8.0
-                let v = sin(nx + time * 0.6) + sin(ny * 1.1 - time * 0.5)
-                    + sin((nx + ny) * 0.65 + time * 0.45)
-                    + sin(hypot(nx - 4.0, ny - 3.0) * 1.4 - time * 0.7)
-                let norm = (v + 4.0) * 0.125
-                ctx.fill(Path(CGRect(x: CGFloat(x) * size.width / CGFloat(cols), y: CGFloat(y) * size.height / CGFloat(rows), width: cw, height: ch)), with: .color(pal.ramp(norm)))
+        let invW = 8.0 / Double(bw)
+        let invH = 6.0 / Double(bh)
+        for y in 0..<bh {
+            let ny = Double(y) * invH
+            let sy = sin(ny * 1.15 - time * 0.52)
+            let dy = ny - 3.0
+            let row = y * bw
+            for x in 0..<bw {
+                let nx = Double(x) * invW
+                let v = sin(nx * 1.05 + time * 0.64) + sy
+                    + sin((nx + ny) * 0.72 + time * 0.48)
+                    + sin(hypot(nx - 4.0 + sin(time * 0.3) * 1.2, dy + cos(time * 0.25) * 0.9) * 1.65 - time * 0.85)
+                let h = (v * 0.14 + time * 0.06)
+                buf.pixels[row + x] = RetroPixelBuffer.hsv(h, 0.92, 0.95, palette: pal)
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 8. Fireworks (After Dark / Win95)
@@ -315,41 +320,38 @@ enum RetroClassicsA {
         }
     }
 
-    // 9. 3D Tunnel (1994–1997 demos)
+    // 9. 3D Tunnel (1994–1997 demos — per-pixel textured atan2 / 1/r wormhole)
     private static func drawTunnel3D(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let w = size.width, h = size.height
-        let rings = density == .low ? 14 : (density == .normal ? 20 : 26)
-        let segs = 16
-        let cx0 = w * 0.5, cy0 = h * 0.5
-        let maxR = hypot(w, h) * 0.62
-        let travel = (t * 8.0).truncatingRemainder(dividingBy: 1.0)
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let cx = Double(bw) * 0.5 + sin(t * 5.2) * Double(bw) * 0.12
+        let cy = Double(bh) * 0.5 + cos(t * 4.1) * Double(bh) * 0.12
+        let shiftX = t * 92.0
+        let shiftY = t * 28.0
+        let ratio = 28.0 * Double(bh) / 180.0
 
-        for i in stride(from: rings, through: 1, by: -1) {
-            let z = Double(i) - travel
-            guard z > 0.25 else { continue }
-            let r = maxR / CGFloat(z * 0.52)
-            let nextZ = z + 1.0
-            let rNext = maxR / CGFloat(nextZ * 0.52)
-            let ox = cx0 + CGFloat(sin(t * 4.5 + z * 0.28)) * (w * 0.08)
-            let oy = cy0 + CGFloat(cos(t * 3.7 + z * 0.24)) * (h * 0.08)
-            let ox2 = cx0 + CGFloat(sin(t * 4.5 + nextZ * 0.28)) * (w * 0.08)
-            let oy2 = cy0 + CGFloat(cos(t * 3.7 + nextZ * 0.24)) * (h * 0.08)
-            let shade = max(0.16, min(1.0, 1.0 - z / Double(rings)))
-
-            for s in 0..<segs {
-                let a0 = Double(s) / Double(segs) * .pi * 2.0 + t * 2.0
-                let a1 = Double(s + 1) / Double(segs) * .pi * 2.0 + t * 2.0
-                var quad = Path()
-                quad.move(to: CGPoint(x: ox + CGFloat(cos(a0)) * r, y: oy + CGFloat(sin(a0)) * r))
-                quad.addLine(to: CGPoint(x: ox + CGFloat(cos(a1)) * r, y: oy + CGFloat(sin(a1)) * r))
-                quad.addLine(to: CGPoint(x: ox2 + CGFloat(cos(a1)) * rNext, y: oy2 + CGFloat(sin(a1)) * rNext))
-                quad.addLine(to: CGPoint(x: ox2 + CGFloat(cos(a0)) * rNext, y: oy2 + CGFloat(sin(a0)) * rNext))
-                quad.closeSubpath()
-                let isBright = ((s + i + Int(t * 8.0)) & 1) == 0
-                let col = pal.shaded(index: isBright ? 0 : 4, intensity: shade * (isBright ? 0.95 : 0.35))
-                ctx.fill(quad, with: .color(col))
+        for y in 0..<bh {
+            let dy = Double(y) - cy
+            let row = y * bw
+            for x in 0..<bw {
+                let dx = Double(x) - cx
+                let dist = sqrt(dx * dx + dy * dy)
+                if dist < 2.5 {
+                    buf.pixels[row + x] = 0x000000FF
+                    continue
+                }
+                let u = Int(ratio * 42.0 / dist + shiftX) & 255
+                let v = Int((atan2(dy, dx) / .pi + 1.0) * 128.0 + shiftY) & 255
+                let xorTex = u ^ v
+                let shade = min(1.0, dist / (Double(bh) * 0.42))
+                let r = Int(Double((xorTex & 255)) * shade)
+                let g = Int(Double(((u & 63) * 4 + (xorTex >> 1)) & 255) * shade * 0.85)
+                let b = Int(Double((255 - (xorTex & 127)) ) * shade)
+                buf.pixels[row + x] = RetroPixelBuffer.tint(r, g, b, palette: pal)
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 10. Lissajous (CRT oscilloscope)
@@ -374,27 +376,49 @@ enum RetroClassicsA {
         }
     }
 
-    // 11. Fire (1993 demoscene)
+    // 11. Fire (1993 DOOM/VGA demoscene — per-pixel multi-octave flame + embers)
     private static func drawFire(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cols = density == .low ? 36 : (density == .normal ? 52 : 68)
-        let rows = 28
-        let cw = size.width / CGFloat(cols) + 0.6
-        let ch = size.height / CGFloat(rows) + 0.6
-        for y in 0..<rows {
-            let ny = Double(rows - 1 - y) / Double(rows) // 0 bottom, 1 top
-            for x in 0..<cols {
-                let nx = Double(x) / Double(cols)
-                let wave = sin(nx * 18.0 + t * 22.0 + ny * 6.0) * 0.16
-                    + sin(nx * 31.0 - t * 34.0 + ny * 11.0) * 0.10
-                    + cos(nx * 9.0 + t * 14.0 - ny * 4.0) * 0.12
-                let heat = max(0.0, min(1.0, (1.0 - ny * 1.12) + wave * (0.4 + ny)))
-                guard heat > 0.08 else { continue }
-                let col: Color = pal == .ega
-                    ? (heat > 0.8 ? .white : (heat > 0.58 ? Color(red: 1.0, green: 0.90, blue: 0.25) : (heat > 0.34 ? Color(red: 1.0, green: 0.42, blue: 0.05) : Color(red: 0.58, green: 0.06, blue: 0.02))))
-                    : pal.ramp(heat)
-                ctx.fill(Path(CGRect(x: CGFloat(x) * size.width / CGFloat(cols), y: CGFloat(y) * size.height / CGFloat(rows), width: cw, height: ch)), with: .color(col))
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let time = t * 26.0
+        for y in 0..<bh {
+            let ny = Double(bh - 1 - y) / Double(bh) // 0 at bottom, 1 at top
+            let row = y * bw
+            for x in 0..<bw {
+                let nx = Double(x) / Double(bw)
+                let turb = sin(nx * 22.0 + time * 0.9 + ny * 9.0) * 0.14
+                    + sin(nx * 47.0 - time * 1.45 + ny * 17.0) * 0.09
+                    + cos(nx * 11.0 + time * 0.55 - ny * 6.5) * 0.13
+                    + sin((nx * 83.0 + ny * 31.0) - time * 2.2) * 0.05
+                let heat = max(0.0, min(1.0, (1.06 - ny * 1.18) + turb * (0.35 + ny * 0.95)))
+                let r: Int, g: Int, b: Int
+                if heat < 0.08 {
+                    r = 0; g = 0; b = 0
+                } else if heat < 0.35 {
+                    let f = (heat - 0.08) / 0.27
+                    r = Int(f * 200); g = Int(f * 24); b = 0
+                } else if heat < 0.65 {
+                    let f = (heat - 0.35) / 0.30
+                    r = 200 + Int(f * 55); g = 24 + Int(f * 176); b = Int(f * 12)
+                } else if heat < 0.88 {
+                    let f = (heat - 0.65) / 0.23
+                    r = 255; g = 200 + Int(f * 55); b = 12 + Int(f * 165)
+                } else {
+                    let f = (heat - 0.88) / 0.12
+                    r = 255; g = 255; b = 177 + Int(f * 78)
+                }
+                buf.pixels[row + x] = RetroPixelBuffer.tint(r, g, b, palette: pal)
             }
         }
+        // Rising glowing embers
+        var rng = RetroRNG(seed: 0xF18E_1993)
+        for i in 0..<45 {
+            let ex = (rng.nextUnit() + sin(t * 8.0 + Double(i)) * 0.03).truncatingRemainder(dividingBy: 1.0)
+            let ey = 1.0 - (t * (1.8 + rng.nextUnit() * 1.5) + rng.nextUnit()).truncatingRemainder(dividingBy: 1.0)
+            buf.fillRect(Int(abs(ex) * Double(bw)), Int(ey * Double(bh)), 2, 2, RetroPixelBuffer.tint(255, 220, 110, palette: pal))
+        }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 12. Rain (falling drops + expanding puddle ripples)

@@ -331,7 +331,7 @@ enum Retro3DEngine {
         context.opacity = 1.0
     }
 
-    // MARK: - 2. 3D Maze (ssmaze.scr — DDA raycaster)
+    // MARK: - 2. 3D Maze (ssmaze.scr — Textured DDA Raycaster with Brick Walls, Wood Floor & Coffered Ceiling)
     static func drawMaze(
         context: inout GraphicsContext,
         size: CGSize,
@@ -339,14 +339,10 @@ enum Retro3DEngine {
         density: StarDensity,
         palette: DisplayPalette
     ) {
-        let w = size.width, h = size.height
-        let halfH = h * 0.5
-
-        // Ceiling & Floor gradient bands
-        context.fill(Path(CGRect(x: 0, y: 0, width: w, height: halfH)), with: .color(palette.shaded(index: 5, intensity: 0.16)))
-        context.fill(Path(CGRect(x: 0, y: halfH * 0.72, width: w, height: halfH * 0.28)), with: .color(palette.shaded(index: 5, intensity: 0.08)))
-        context.fill(Path(CGRect(x: 0, y: halfH, width: w, height: halfH)), with: .color(palette.shaded(index: 0, intensity: 0.14)))
-        context.fill(Path(CGRect(x: 0, y: halfH, width: w, height: halfH * 0.28)), with: .color(palette.shaded(index: 0, intensity: 0.06)))
+        let bw = density == .low ? 240 : (density == .normal ? 320 : 384)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let halfH = bh / 2
 
         // Smooth camera along the autonomous maze tour
         let stepPos = (elapsed * 14.0).truncatingRemainder(dividingBy: Double(mazeTour.count))
@@ -364,17 +360,55 @@ enum Retro3DEngine {
         while dAngle < -.pi { dAngle += .pi * 2 }
         let angle = a0 + dAngle * frac
 
-        // Subtle gravity roll sway near rotating polyhedra
         let dirX = cos(angle), dirY = sin(angle)
         let planeX = -dirY * 0.66, planeY = dirX * 0.66
 
-        let cols = density == .low ? 96 : (density == .normal ? 144 : 192)
-        let colW = w / CGFloat(cols)
+        // Textured floor (wood planks) & ceiling (coffered stone tiles) casting
+        let rayDirX0 = dirX - planeX, rayDirY0 = dirY - planeY
+        let rayDirX1 = dirX + planeX, rayDirY1 = dirY + planeY
+        let posZ = 0.5 * Double(bh)
 
-        var wallMortarPath = Path()
+        for y in 0..<halfH {
+            let p = max(1, halfH - y)
+            let rowDist = posZ / Double(p)
+            let fog = max(0.08, min(1.0, 1.15 - rowDist * 0.17))
+            let stepX = rowDist * (rayDirX1 - rayDirX0) / Double(bw)
+            let stepY = rowDist * (rayDirY1 - rayDirY0) / Double(bw)
+            var fx = camX + rowDist * rayDirX0
+            var fy = camY + rowDist * rayDirY0
+            let ceilRow = y * bw
+            let floorRow = (bh - 1 - y) * bw
 
-        for col in 0..<cols {
-            let cameraX = 2.0 * Double(col) / Double(cols) - 1.0
+            for x in 0..<bw {
+                let tx = Int(floor(fx * 64.0)) & 63
+                let ty = Int(floor(fy * 64.0)) & 63
+                fx += stepX
+                fy += stepY
+
+                // Ceiling: coffered beige stone panels
+                let border = (tx < 3 || tx > 60 || ty < 3 || ty > 60)
+                let inner = (tx > 10 && tx < 53 && ty > 10 && ty < 53)
+                let cBase = border ? 0.55 : (inner ? 0.88 : 0.74)
+                let cNoise = Double(((tx ^ ty) & 7)) * 0.014
+                let cf = (cBase + cNoise) * fog
+                buf.pixels[ceilRow + x] = RetroPixelBuffer.tint(
+                    Int(168 * cf), Int(162 * cf), Int(148 * cf), palette: palette
+                )
+
+                // Floor: warm wood planks with subtle grain & plank seams
+                let plankSeam = (ty & 15) == 0 || ((tx + ((ty >> 4) * 23)) & 63) == 0
+                let grain = sin(Double(tx) * 0.25 + Double(ty & 15) * 0.9) * 0.06
+                let fBase = plankSeam ? 0.36 : (0.72 + grain)
+                let ff = fBase * fog
+                buf.pixels[floorRow + x] = RetroPixelBuffer.tint(
+                    Int(156 * ff), Int(112 * ff), Int(66 * ff), palette: palette
+                )
+            }
+        }
+
+        // Wall DDA raycasting with running-bond 64x64 procedural red brick texture
+        for col in 0..<bw {
+            let cameraX = 2.0 * Double(col) / Double(bw) - 1.0
             let rayDirX = dirX + planeX * cameraX
             let rayDirY = dirY + planeY * cameraX
 
@@ -397,7 +431,7 @@ enum Retro3DEngine {
             }
 
             var hit = false, side = 0, steps = 0
-            while !hit && steps < 24 {
+            while !hit && steps < 28 {
                 steps += 1
                 if sideDistX < sideDistY {
                     sideDistX += deltaDistX; mapX += stepX; side = 0
@@ -410,41 +444,43 @@ enum Retro3DEngine {
             }
 
             let perpDist = max(0.08, side == 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY)
-            let lineH = min(h * 1.4, h / CGFloat(perpDist))
-            let y0 = halfH - lineH * 0.5
-            let x0 = CGFloat(col) * colW
+            let lineH = Int(Double(bh) / perpDist)
+            let drawStart = max(0, -lineH / 2 + halfH)
+            let drawEnd = min(bh - 1, lineH / 2 + halfH)
 
-            // Brick texture coordinate & distance fog
             let wallX = (side == 0 ? camY + perpDist * rayDirY : camX + perpDist * rayDirX)
-            let texX = wallX - floor(wallX)
-            let isBrickEdge = texX < 0.022 || texX > 0.978
-            let baseShade = max(0.14, min(1.0, 1.15 - perpDist * 0.14)) * (side == 1 ? 0.72 : 1.0)
-            let wallColor = palette == .ega
-                ? Color(red: 0.76 * baseShade, green: 0.28 * baseShade, blue: 0.18 * baseShade)
-                : palette.shaded(index: side == 1 ? 1 : 0, intensity: baseShade)
+            let texX = Int((wallX - floor(wallX)) * 64.0) & 63
+            let shade = max(0.14, min(1.0, 1.18 - perpDist * 0.14)) * (side == 1 ? 0.74 : 1.0)
+            let texStep = 64.0 / Double(max(1, lineH))
+            var texPos = Double(drawStart - halfH + lineH / 2) * texStep
 
-            context.fill(Path(CGRect(x: x0, y: y0, width: colW + 0.8, height: lineH)), with: .color(wallColor))
-
-            // Running-bond brick mortar lines
-            if perpDist < 6.0 {
-                for row in 0...3 {
-                    let ry = y0 + lineH * (CGFloat(row) * 0.25)
-                    if row > 0 {
-                        wallMortarPath.addRect(CGRect(x: x0, y: ry, width: colW + 0.6, height: max(1, lineH * 0.024)))
-                    }
-                    let offset = (row % 2 == 0) ? 0.0 : 0.25
-                    let b = (texX + offset).truncatingRemainder(dividingBy: 0.5)
-                    if b < 0.022 || isBrickEdge {
-                        wallMortarPath.addRect(CGRect(x: x0, y: ry, width: colW + 0.5, height: lineH * 0.25))
-                    }
+            for y in drawStart...drawEnd {
+                let ty = Int(texPos) & 63
+                texPos += texStep
+                let brickRow = ty >> 3
+                let shiftedX = (texX + ((brickRow & 1) == 1 ? 16 : 0)) & 31
+                let isMortar = (ty & 7) == 0 || shiftedX == 0
+                let color: UInt32
+                if isMortar {
+                    let mf = 0.65 * shade
+                    color = RetroPixelBuffer.tint(Int(168 * mf), Int(162 * mf), Int(154 * mf), palette: palette)
+                } else {
+                    let hash = ((brickRow * 37 + (shiftedX >> 4) * 19 + mapX * 7 + mapY * 13) & 15)
+                    let vary = 0.84 + Double(hash) * 0.018
+                    let speck = Double(((texX * 11 ^ ty * 17) & 7)) * 0.015
+                    let bf = min(1.15, (vary + speck) * shade)
+                    color = RetroPixelBuffer.tint(Int(182 * bf), Int(62 * bf), Int(44 * bf), palette: palette)
                 }
+                buf.pixels[y * bw + col] = color
             }
         }
-        context.fill(wallMortarPath, with: .color(.black.opacity(0.45)))
 
-        // Classic floating rotating polyhedron sprite ahead in the corridor
+        buf.blit(into: &context, size: size, smooth: false)
+
+        // Classic floating rotating OpenGL polyhedron ahead in the corridor
+        let w = size.width, h = size.height
         let polySpin = elapsed * 14.0
-        let polyR = min(w, h) * 0.065 * CGFloat(0.7 + 0.3 * sin(elapsed * 5.0))
+        let polyR = min(w, h) * 0.068 * CGFloat(0.75 + 0.25 * sin(elapsed * 5.0))
         let px = w * 0.5 + CGFloat(sin(elapsed * 4.0)) * w * 0.04
         let py = h * 0.46 + CGFloat(cos(elapsed * 9.0)) * h * 0.03
         var diamond = Path()

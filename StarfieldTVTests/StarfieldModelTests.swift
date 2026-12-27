@@ -4,15 +4,21 @@ import SwiftUI
 
 final class StarfieldModelTests: XCTestCase {
     func testModeAndPaletteCyclicStepping() {
-        XCTAssertEqual(ScreensaverMode.allCases.count, 59)
+        XCTAssertEqual(ScreensaverMode.allCases.count, 150)
         XCTAssertEqual(ScreensaverPack.core.modes.count, 4)
         XCTAssertEqual(ScreensaverPack.win95GL.modes.count, 5)
         XCTAssertEqual(ScreensaverPack.classics.modes.count, 50)
+        XCTAssertEqual(ScreensaverPack.plus98.modes.count, 17)
+        XCTAssertEqual(ScreensaverPack.macOSPPC.modes.count, 15)
+        XCTAssertEqual(ScreensaverPack.afterDark.modes.count, 11)
+        XCTAssertEqual(ScreensaverPack.workstation.modes.count, 14)
+        XCTAssertEqual(ScreensaverPack.retro8Bit.modes.count, 28)
+        XCTAssertEqual(ScreensaverPack.demoscene.modes.count, 6)
 
         XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1, in: .core), .mystify)
         XCTAssertEqual(ScreensaverMode.mystify.stepped(by: 1, in: .core), .starfield)
-        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1), .tvStatic)
-        XCTAssertEqual(ScreensaverMode.tvStatic.stepped(by: 1), .starfield)
+        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1), .demoRotozoom)
+        XCTAssertEqual(ScreensaverMode.demoRotozoom.stepped(by: 1), .starfield)
 
         XCTAssertEqual(DisplayPalette.ega.stepped(by: -1), .mono)
         XCTAssertEqual(DisplayPalette.mono.stepped(by: 1), .ega)
@@ -152,7 +158,7 @@ final class StarfieldModelTests: XCTestCase {
     }
 
     @MainActor
-    func testAll59ModesRenderWithoutError() {
+    func testAll150ModesRenderWithoutError() {
         let previewDir = ProcessInfo.processInfo.environment["PREVIEW_DIR"]
         for mode in ScreensaverMode.allCases {
             let view = StarfieldView(
@@ -176,8 +182,9 @@ final class StarfieldModelTests: XCTestCase {
             XCTAssertEqual(img.height, 270, "Bad height for \(mode.rawValue)")
 
             if let previewDir,
-               [.pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D, .plasma, .fire, .fishTank].contains(mode) {
-                let path = "\(previewDir)/\(mode.rawValue.replacingOccurrences(of: " ", with: "_")).png"
+               [.maze3D, .plasma, .fire, .metaballs, .osxFlurry, .adToasters, .sierraCastaway, .demoSecondReality, .sgiGears, .x11GLMatrix].contains(mode) {
+                let safe = mode.rawValue.replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: ":", with: "")
+                let path = "\(previewDir)/\(safe).png"
                 if let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
                     CGImageDestinationAddImage(dest, img, nil)
                     CGImageDestinationFinalize(dest)

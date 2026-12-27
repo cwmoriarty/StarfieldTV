@@ -40,51 +40,62 @@ enum RetroClassicsB {
         }
     }
 
-    // 26. Metaballs
+    // 26. Metaballs (per-pixel liquid chrome isosurface)
     private static func drawMetaballs(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cols = density == .low ? 30 : (density == .normal ? 42 : 54)
-        let rows = density == .low ? 18 : (density == .normal ? 24 : 32)
-        let balls: [(x: Double, y: Double, r: Double)] = (0..<5).map { i in
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let balls: [(x: Double, y: Double, r: Double)] = (0..<6).map { i in
             let di = Double(i)
             return (
-                x: 0.5 + 0.34 * cos(t * (3.0 + di * 0.7) + di * 1.4),
-                y: 0.5 + 0.34 * sin(t * (2.6 + di * 0.6) + di * 2.1),
-                r: 0.018 + Double(i % 2) * 0.009
+                x: 0.5 + 0.35 * cos(t * (3.0 + di * 0.62) + di * 1.35),
+                y: 0.5 + 0.35 * sin(t * (2.5 + di * 0.55) + di * 2.10),
+                r: 0.015 + Double(i % 3) * 0.006
             )
         }
-        let cw = size.width / CGFloat(cols) + 0.6
-        let ch = size.height / CGFloat(rows) + 0.6
-        for y in 0..<rows {
-            let ny = Double(y) / Double(rows)
-            for x in 0..<cols {
-                let nx = Double(x) / Double(cols)
+        let aspect = Double(bw) / Double(bh)
+        let invW = 1.0 / Double(bw), invH = 1.0 / Double(bh)
+        for y in 0..<bh {
+            let ny = Double(y) * invH
+            let row = y * bw
+            for x in 0..<bw {
+                let nx = Double(x) * invW
                 var sum = 0.0
                 for b in balls {
-                    let dx = (nx - b.x) * 1.4
+                    let dx = (nx - b.x) * aspect
                     let dy = ny - b.y
-                    sum += b.r / max(0.004, dx * dx + dy * dy)
+                    sum += b.r / max(0.0025, dx * dx + dy * dy)
                 }
-                if sum > 0.78 {
-                    let shade = min(1.0, (sum - 0.78) * 0.9)
-                    ctx.fill(Path(CGRect(x: CGFloat(x) * size.width / CGFloat(cols), y: CGFloat(y) * size.height / CGFloat(rows), width: cw, height: ch)), with: .color(pal.ramp(0.25 + shade * 0.75)))
+                if sum < 0.75 {
+                    let bg = Int(min(28.0, sum * 34.0))
+                    buf.pixels[row + x] = RetroPixelBuffer.tint(bg >> 1, bg >> 1, bg + 6, palette: pal)
+                } else {
+                    let v = min(1.0, (sum - 0.75) * 0.55)
+                    let spec = v > 0.72 ? (v - 0.72) * 3.2 : 0.0
+                    let r = min(255, Int(45 + v * 175 + spec * 220))
+                    let g = min(255, Int(130 + v * 115 + spec * 220))
+                    let b = min(255, Int(220 + v * 35 + spec * 180))
+                    buf.pixels[row + x] = RetroPixelBuffer.tint(r, g, b, palette: pal)
                 }
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 27. Julia Set
+    // 27. Julia Set (per-pixel smooth escape-time fractal)
     private static func drawJulia(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cols = density == .low ? 36 : (density == .normal ? 50 : 64)
-        let rows = density == .low ? 20 : (density == .normal ? 28 : 36)
-        let cr = 0.7885 * cos(t * 2.5)
-        let ci = 0.7885 * sin(t * 2.5)
-        let cw = size.width / CGFloat(cols) + 0.6
-        let ch = size.height / CGFloat(rows) + 0.6
-        let maxIt = 18
-        for y in 0..<rows {
-            let y0 = (Double(y) / Double(rows) - 0.5) * 2.4
-            for x in 0..<cols {
-                var zx = (Double(x) / Double(cols) - 0.5) * 3.4
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let cr = 0.7885 * cos(t * 2.4)
+        let ci = 0.7885 * sin(t * 2.4)
+        let maxIt = 36
+        let invW = 3.2 / Double(bw), invH = 1.9 / Double(bh)
+        for y in 0..<bh {
+            let y0 = Double(y) * invH - 0.95
+            let row = y * bw
+            for x in 0..<bw {
+                var zx = Double(x) * invW - 1.6
                 var zy = y0
                 var it = 0
                 while zx * zx + zy * zy < 4.0 && it < maxIt {
@@ -93,28 +104,34 @@ enum RetroClassicsB {
                     zx = tmp
                     it += 1
                 }
-                if it < maxIt {
-                    ctx.fill(Path(CGRect(x: CGFloat(x) * size.width / CGFloat(cols), y: CGFloat(y) * size.height / CGFloat(rows), width: cw, height: ch)), with: .color(pal.ramp(Double(it) / Double(maxIt))))
+                if it == maxIt {
+                    buf.pixels[row + x] = 0x000000FF
+                } else {
+                    let hue = Double(it) / Double(maxIt) * 1.4 + t * 0.15
+                    buf.pixels[row + x] = RetroPixelBuffer.hsv(hue, 0.88, 0.96, palette: pal)
                 }
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 28. Mandelbrot zoom
+    // 28. Mandelbrot zoom (per-pixel deep Seahorse Valley zoom)
     private static func drawMandelbrot(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cols = density == .low ? 36 : (density == .normal ? 50 : 64)
-        let rows = density == .low ? 20 : (density == .normal ? 28 : 36)
-        let zoomCycle = (t * 2.8).truncatingRemainder(dividingBy: 5.5)
-        let scale = 2.6 / pow(2.2, zoomCycle)
+        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bh = bw * 9 / 16
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        let zoomCycle = (t * 2.6).truncatingRemainder(dividingBy: 6.5)
+        let scale = 2.6 / pow(2.15, zoomCycle)
         let cx = -0.743643887037151
         let cy = 0.131825904205330
-        let cw = size.width / CGFloat(cols) + 0.6
-        let ch = size.height / CGFloat(rows) + 0.6
-        let maxIt = 22
-        for y in 0..<rows {
-            let ci = cy + (Double(y) / Double(rows) - 0.5) * scale * 0.72
-            for x in 0..<cols {
-                let cr = cx + (Double(x) / Double(cols) - 0.5) * scale * 1.25
+        let maxIt = 44
+        let invW = scale * 1.45 / Double(bw)
+        let invH = scale * 0.82 / Double(bh)
+        for y in 0..<bh {
+            let ci = cy + (Double(y) - Double(bh) * 0.5) * invH
+            let row = y * bw
+            for x in 0..<bw {
+                let cr = cx + (Double(x) - Double(bw) * 0.5) * invW
                 var zx = 0.0, zy = 0.0, it = 0
                 while zx * zx + zy * zy < 4.0 && it < maxIt {
                     let tmp = zx * zx - zy * zy + cr
@@ -122,11 +139,15 @@ enum RetroClassicsB {
                     zx = tmp
                     it += 1
                 }
-                if it < maxIt {
-                    ctx.fill(Path(CGRect(x: CGFloat(x) * size.width / CGFloat(cols), y: CGFloat(y) * size.height / CGFloat(rows), width: cw, height: ch)), with: .color(pal.ramp(Double(it) / Double(maxIt))))
+                if it == maxIt {
+                    buf.pixels[row + x] = 0x000000FF
+                } else {
+                    let hue = Double(it) / Double(maxIt) * 1.6 + t * 0.12
+                    buf.pixels[row + x] = RetroPixelBuffer.hsv(hue, 0.85, 0.96, palette: pal)
                 }
             }
         }
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 29. Sierpinski Triangle
@@ -631,24 +652,24 @@ enum RetroClassicsB {
         ctx.fill(Path(ellipseIn: CGRect(x: cx - 6, y: cy - 6, width: 12, height: 12)), with: .color(pal.accent))
     }
 
-    // 50. TV Static (vintage snow + rolling sync bar)
+    // 50. TV Static (per-pixel VHS/RF snow + rolling sync bar + CH 03 OSD)
     private static func drawTVStatic(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let cell = density == .low ? 16 : (density == .normal ? 12 : 9)
-        let cols = Int(size.width / CGFloat(cell)) + 1
-        let rows = Int(size.height / CGFloat(cell)) + 1
-        var rng = RetroRNG(seed: UInt64(Int(t * 240.0) &* 2654435761))
-        var mid = Path(), hi = Path()
-        for r in 0..<rows {
-            for c in 0..<cols {
-                let v = rng.nextUnit()
-                if v > 0.78 { hi.addRect(CGRect(x: c * cell, y: r * cell, width: cell, height: cell)) }
-                else if v > 0.48 { mid.addRect(CGRect(x: c * cell, y: r * cell, width: cell, height: cell)) }
+        let bw = 320, bh = 180
+        let buf = RetroBufferPool.acquire(width: bw, height: bh)
+        var s = UInt64(Int(t * 600.0) &* 2654435761) ^ 0x5A17_9C3D
+        let barY = Int((t * 3.5).truncatingRemainder(dividingBy: 1.0) * Double(bh))
+        for y in 0..<bh {
+            let inBar = abs(y - barY) < 9
+            let row = y * bw
+            for x in 0..<bw {
+                s = s &* 6364136223846793005 &+ 1442695040888963407
+                let v = Int((s >> 56) & 0xFF)
+                let lum = inBar ? (v >> 2) : v
+                buf.pixels[row + x] = RetroPixelBuffer.tint(lum, lum, lum, palette: pal)
             }
         }
-        ctx.fill(mid, with: .color(pal.starMid.opacity(0.65)))
-        ctx.fill(hi, with: .color(pal.starNear.opacity(0.85)))
-        // Rolling sync bar
-        let barY = CGFloat((t * 3.5).truncatingRemainder(dividingBy: 1.0)) * size.height
-        ctx.fill(Path(CGRect(x: 0, y: barY, width: size.width, height: size.height * 0.08)), with: .color(.black.opacity(0.45)))
+        buf.drawText5x7("CH 03", x: bw - 48, y: 12, scale: 1, color: RetroPixelBuffer.tint(80, 255, 96, palette: pal))
+        buf.drawText5x7("VIDEO", x: 12, y: 12, scale: 1, color: RetroPixelBuffer.tint(80, 255, 96, palette: pal))
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 }

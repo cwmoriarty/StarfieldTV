@@ -55,6 +55,15 @@ struct StarfieldView: View, Equatable {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
 
+        let rainbowStripes: [(UInt8, UInt8, UInt8)] = [
+            (97, 187, 70),   // Green
+            (253, 184, 39),  // Yellow
+            (245, 130, 31),  // Orange
+            (224, 58, 62),   // Red
+            (150, 61, 151),  // Purple
+            (0, 157, 220)    // Blue
+        ]
+
         var dict: [DisplayPalette: CGImage] = [:]
         for pal in DisplayPalette.allCases {
             let quads = pal.appleQuadrantsRGBA
@@ -63,8 +72,18 @@ struct StarfieldView: View, Equatable {
             for (srcRow, line) in mask.enumerated() {
                 let dstRow = (height - 1) - srcRow
                 for (col, ch) in line.enumerated() where ch == "#" {
-                    let qIndex = (srcRow < 9 ? 0 : 2) + (col < 8 ? 0 : 1)
-                    let rgba = quads[qIndex]
+                    let rgba: (UInt8, UInt8, UInt8)
+                    if pal == .ega {
+                        if srcRow < 4 {
+                            rgba = rainbowStripes[0]
+                        } else {
+                            let stripe = min(rainbowStripes.count - 1, (srcRow - 4) * rainbowStripes.count / max(1, height - 4))
+                            rgba = rainbowStripes[stripe]
+                        }
+                    } else {
+                        let qIndex = (srcRow < 9 ? 0 : 2) + (col < 8 ? 0 : 1)
+                        rgba = quads[qIndex]
+                    }
                     let offset = (dstRow * width + col) * 4
                     pixels[offset] = rgba.0
                     pixels[offset + 1] = rgba.1
@@ -173,6 +192,38 @@ struct StarfieldView: View, Equatable {
                      .citySkyline, .raindropsGlass, .bounceBall, .breakout, .pong,
                      .snake, .langtonsAnt, .circuit, .sonar, .tvStatic:
                     RetroClassicsB.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .plus95Golden, .plus95DaVinci, .plus95Science, .plus95Mystery, .plus95Nature,
+                     .plus95InsidePC, .plus95Space, .plus95Underwater, .plus95Danger, .plus95Sixties,
+                     .plus95Jungle, .plus95Travel, .win98Flag, .win98Leaves, .win98Geometry,
+                     .win98Organic, .win98SciFi:
+                    RetroPlus98.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
+                     .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
+                     .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
+                    RetroMacOSPPC.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
+                     .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
+                    RetroAfterDark.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
+                     .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
+                     .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
+                    RetroWorkstation.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
+                     .amigaGuru, .amigaVectorBalls, .amigaGlenz, .amigaTwister, .amigaBobs,
+                     .stTunnel, .stPalette, .stCubes, .stWave, .zxTapeLoader,
+                     .zxAttrClash, .zxElite, .bbcTeletext, .acornSolid, .acornMandel,
+                     .x68kCybergrid, .x68kStarlanes, .pc98Sunset, .pc98Kanji, .msxSprites,
+                     .msxCity, .a2Hgr, .a2Lores:
+                    RetroComputers.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+                case .demoSecondReality, .demoStateOfTheArt, .demoElevated, .demoFr08,
+                     .demoCopperMaster, .demoRotozoom:
+                    RetroDemoscene.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
                 }
             }
         }

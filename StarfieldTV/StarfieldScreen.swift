@@ -620,11 +620,11 @@ struct SetupPanel: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 #if os(tvOS)
-                let legend = "◀▶ or Select to adjust  ·  Menu to revert"
+                let legend = "◀▶ to adjust  ·  Select to view  ·  Menu to revert"
                 #elseif os(iOS)
-                let legend = "Tap rows to adjust  ·  Tap outside to close"
+                let legend = "◀▶ to adjust  ·  Tap row or outside to view"
                 #else
-                let legend = "◀▶ or Click to adjust  ·  Esc to revert"
+                let legend = "◀▶ to adjust  ·  Click row or Return to view"
                 #endif
                 Text(legend)
                     .font(.system(size: UIMetrics.legendFont, weight: .regular, design: .monospaced))
@@ -729,9 +729,10 @@ struct SetupPanel: View {
         onStep: @escaping (Int) -> Void
     ) -> some View {
         let isFocused = focus == item
+        #if os(tvOS)
         return Button {
             focus = item
-            onStep(1)
+            onDone()
         } label: {
             HStack(spacing: 12) {
                 Text(label)
@@ -779,6 +780,82 @@ struct SetupPanel: View {
             @unknown default: break
             }
         }
+        #else
+        return HStack(spacing: 8) {
+            Button {
+                focus = item
+                onDone()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(label)
+                        .font(.system(size: UIMetrics.rowFont, weight: .medium, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : palette.primaryText)
+                    Spacer(minLength: 8)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(FlatButtonStyle())
+            .focusEffectDisabled()
+            .focused($focus, equals: item)
+
+            HStack(spacing: 4) {
+                Button {
+                    focus = item
+                    onStep(-1)
+                } label: {
+                    Text("◀")
+                        .font(.system(size: UIMetrics.arrowFont, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : palette.secondaryText)
+                        .frame(width: 26, height: UIMetrics.rowHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FlatButtonStyle())
+
+                Button {
+                    focus = item
+                    onDone()
+                } label: {
+                    Text(value)
+                        .font(.system(size: UIMetrics.rowFont, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .foregroundStyle(isFocused ? palette.focusText : palette.accent)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FlatButtonStyle())
+
+                Button {
+                    focus = item
+                    onStep(1)
+                } label: {
+                    Text("▶")
+                        .font(.system(size: UIMetrics.arrowFont, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isFocused ? palette.focusText : palette.secondaryText)
+                        .frame(width: 26, height: UIMetrics.rowHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(FlatButtonStyle())
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: UIMetrics.rowHeight)
+        .background(isFocused ? palette.focusBackground : Color.clear)
+        .overlay {
+            if isFocused {
+                Rectangle().stroke(palette.borderOuter, lineWidth: 1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: onStep(1)
+            case .decrement: onStep(-1)
+            @unknown default: break
+            }
+        }
+        #endif
     }
 
     private func actionButton(

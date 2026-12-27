@@ -1,19 +1,23 @@
 import SwiftUI
 
 enum ScreensaverPack: String, CaseIterable, Identifiable {
-    case all = "All (59)"
+    case all = "All (150)"
     case core = "Core (4)"
     case win95GL = "Win95 3D (5)"
     case classics = "90s Pack (50)"
+    case plus98 = "MS Plus! & 98 (17)"
+    case macOSPPC = "Mac OS X (15)"
+    case afterDark = "After Dark (11)"
+    case workstation = "X11 / SGI (14)"
+    case retro8Bit = "8/16-Bit (28)"
+    case demoscene = "Demoscene (6)"
 
     var id: String { rawValue }
 
     var modes: [ScreensaverMode] {
         switch self {
         case .all: ScreensaverMode.allCases
-        case .core: ScreensaverMode.allCases.filter { $0.pack == .core }
-        case .win95GL: ScreensaverMode.allCases.filter { $0.pack == .win95GL }
-        case .classics: ScreensaverMode.allCases.filter { $0.pack == .classics }
+        default: ScreensaverMode.allCases.filter { $0.pack == self }
         }
     }
 
@@ -93,6 +97,109 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case sonar = "Sonar"
     case tvStatic = "TV Static"
 
+    // Microsoft Plus! 95 & Windows 98 (17)
+    case plus95Golden = "Plus! 95: Golden Era"
+    case plus95DaVinci = "Plus! 95: Da Vinci"
+    case plus95Science = "Plus! 95: Science"
+    case plus95Mystery = "Plus! 95: Mystery"
+    case plus95Nature = "Plus! 95: Nature"
+    case plus95InsidePC = "Plus! 95: Inside PC"
+    case plus95Space = "Plus! 95: Space"
+    case plus95Underwater = "Plus! 95: Underwater"
+    case plus95Danger = "Plus! 95: Dangerous"
+    case plus95Sixties = "Plus! 95: 60's USA"
+    case plus95Jungle = "Plus! 95: Jungle"
+    case plus95Travel = "Plus! 95: Travel"
+    case win98Flag = "Win98: Flying Flag"
+    case win98Leaves = "Plus! 98: Leaves"
+    case win98Geometry = "Plus! 98: Geometry"
+    case win98Organic = "Plus! 98: Organic Art"
+    case win98SciFi = "Plus! 98: Sci-Fi"
+
+    // Mac OS X PowerPC G3/G4/G5 (15)
+    case osxFlurry = "OS X: Flurry"
+    case osxSpectrum = "OS X: Spectrum"
+    case osxArabesque = "OS X: Arabesque"
+    case osxShell = "OS X: Shell"
+    case osxRSS = "OS X: RSS Visualizer"
+    case osxComputerName = "OS X: Computer Name"
+    case osxWordOfTheDay = "OS X: Word of the Day"
+    case osxITunes = "OS X: iTunes Artwork"
+    case osxAbstract = "OS X: Abstract"
+    case osxCosmos = "OS X: Cosmos"
+    case osxBeach = "OS X: Beach"
+    case osxForest = "OS X: Forest"
+    case osxNaturePatterns = "OS X: Nature Patterns"
+    case osxPaperShadow = "OS X: Paper Shadow"
+    case osxFloatingApple = "OS X: Aqua Apple"
+
+    // After Dark & Classic Mac (11)
+    case adToasters = "Flying Toasters"
+    case sierraCastaway = "Johnny Castaway"
+    case adDaredevil = "Daredevil Dan"
+    case adHardRain = "Hard Rain"
+    case adStarryNight = "Starry Night"
+    case adMowingMan = "Mowing Man"
+    case adSpotlight = "Spotlight"
+    case adStringArt = "String Art"
+    case adLunatic = "Lunatic Fringe"
+    case adBadDog = "Bad Dog"
+    case adAquarium = "Tropical Reef"
+
+    // X11 / XScreenSaver / SGI / NeXT / BeOS (14)
+    case x11Boids = "Flocking Boids"
+    case x11Substrate = "Substrate"
+    case x11Truchet = "Truchet Tiles"
+    case x11Penrose = "Penrose Aperiodic"
+    case x11Pyro = "Pyro"
+    case x11Rorschach = "Rorschach"
+    case x11Coral = "Coral Growth"
+    case x11GLMatrix = "GLMatrix"
+    case x11Voronoi = "Voronoi Cells"
+    case sgiGears = "Gears (glxgears)"
+    case sgiAtlantis = "Atlantis"
+    case sgiHypercube = "4D Hypercube"
+    case nextSwirl = "BackSpace Cube"
+    case beosTeapot = "Utah Teapot 3D"
+
+    // 8/16-Bit Vintage Computers (28)
+    case c64TenPrint = "C64: 10 PRINT Maze"
+    case c64Basic = "C64: READY Cursor"
+    case c64Rasters = "C64: VIC-II Rasters"
+    case c64Dycp = "C64: DYCP Scroller"
+    case c64Sprites = "C64: Sprite Mux"
+    case amigaGuru = "Amiga: Guru Meditation"
+    case amigaVectorBalls = "Amiga: Vector Balls"
+    case amigaGlenz = "Amiga: Glenz Vectors"
+    case amigaTwister = "Amiga: Twister Bar"
+    case amigaBobs = "Amiga: Unlimited Bobs"
+    case stTunnel = "Atari ST: Star Tunnel"
+    case stPalette = "Atari ST: Palette Cycle"
+    case stCubes = "Atari ST: Wire Cubes"
+    case stWave = "Atari ST: Blitter Wave"
+    case zxTapeLoader = "ZX: Tape Loader"
+    case zxAttrClash = "ZX: Attribute Clash"
+    case zxElite = "ZX: Wireframe Ship"
+    case bbcTeletext = "BBC: Mode 7 Teletext"
+    case acornSolid = "Acorn: Solid 3D"
+    case acornMandel = "Acorn: RISC Plasma"
+    case x68kCybergrid = "X68k: Neon Grid"
+    case x68kStarlanes = "X68k: Star Lanes"
+    case pc98Sunset = "PC-98: Dither Sunset"
+    case pc98Kanji = "PC-98: Terminal Rain"
+    case msxSprites = "MSX: VDP Waves"
+    case msxCity = "MSX: Night Flight"
+    case a2Hgr = "Apple II: HGR Spiro"
+    case a2Lores = "Apple II: Lo-Res Quilt"
+
+    // Demoscene Productions (6)
+    case demoSecondReality = "Second Reality (1993)"
+    case demoStateOfTheArt = "State of the Art (1992)"
+    case demoElevated = "Elevated 4K (2009)"
+    case demoFr08 = ".the .product (2000)"
+    case demoCopperMaster = "Copper Master (Amiga)"
+    case demoRotozoom = "Rotozoom & Scroller"
+
     var id: String { rawValue }
 
     var pack: ScreensaverPack {
@@ -101,6 +208,32 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
             return .core
         case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D:
             return .win95GL
+        case .plus95Golden, .plus95DaVinci, .plus95Science, .plus95Mystery, .plus95Nature,
+             .plus95InsidePC, .plus95Space, .plus95Underwater, .plus95Danger, .plus95Sixties,
+             .plus95Jungle, .plus95Travel, .win98Flag, .win98Leaves, .win98Geometry,
+             .win98Organic, .win98SciFi:
+            return .plus98
+        case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
+             .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
+             .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
+            return .macOSPPC
+        case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
+             .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
+            return .afterDark
+        case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
+             .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
+             .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
+            return .workstation
+        case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
+             .amigaGuru, .amigaVectorBalls, .amigaGlenz, .amigaTwister, .amigaBobs,
+             .stTunnel, .stPalette, .stCubes, .stWave, .zxTapeLoader,
+             .zxAttrClash, .zxElite, .bbcTeletext, .acornSolid, .acornMandel,
+             .x68kCybergrid, .x68kStarlanes, .pc98Sunset, .pc98Kanji, .msxSprites,
+             .msxCity, .a2Hgr, .a2Lores:
+            return .retro8Bit
+        case .demoSecondReality, .demoStateOfTheArt, .demoElevated, .demoFr08,
+             .demoCopperMaster, .demoRotozoom:
+            return .demoscene
         default:
             return .classics
         }
