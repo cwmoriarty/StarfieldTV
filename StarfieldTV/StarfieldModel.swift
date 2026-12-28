@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum ScreensaverPack: String, CaseIterable, Identifiable {
-    case all = "All (150)"
-    case core = "Core (4)"
+    case all = "All (176)"
+    case core = "Core (5)"
     case win95GL = "Win95 3D (5)"
     case classics = "90s Pack (50)"
-    case plus98 = "MS Plus! & 98 (17)"
-    case macOSPPC = "Mac OS X (15)"
-    case afterDark = "After Dark (11)"
-    case workstation = "X11 / SGI (14)"
+    case plus98 = "MS Plus! & 98 (25)"
+    case macOSPPC = "Mac OS X (19)"
+    case afterDark = "After Dark (17)"
+    case workstation = "X11 / SGI (21)"
     case retro8Bit = "8/16-Bit (28)"
     case demoscene = "Demoscene (6)"
 
@@ -30,11 +30,12 @@ enum ScreensaverPack: String, CaseIterable, Identifiable {
 }
 
 enum ScreensaverMode: String, CaseIterable, Identifiable {
-    // Core (4)
+    // Core (5)
     case starfield = "Starfield"
     case warpDrive = "Warp Drive"
     case flyingApples = "Flying Apples"
     case mystify = "Mystify"
+    case win95FlyingWindows = "Flying Windows"
 
     // Windows 95 OpenGL 3D (5)
     case pipes3D = "3D Pipes"
@@ -97,7 +98,7 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case sonar = "Sonar"
     case tvStatic = "TV Static"
 
-    // Microsoft Plus! 95 & Windows 98 (17)
+    // Microsoft Plus! 95 & Windows 98 (25)
     case plus95Golden = "Plus! 95: Golden Era"
     case plus95DaVinci = "Plus! 95: Da Vinci"
     case plus95Science = "Plus! 95: Science"
@@ -110,13 +111,21 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case plus95Sixties = "Plus! 95: 60's USA"
     case plus95Jungle = "Plus! 95: Jungle"
     case plus95Travel = "Plus! 95: Travel"
+    case plus95Sports = "Plus! 95: Sports"
     case win98Flag = "Win98: Flying Flag"
+    case win98Channels = "Win98: Channel Screen Saver"
     case win98Leaves = "Plus! 98: Leaves"
     case win98Geometry = "Plus! 98: Geometry"
     case win98Organic = "Plus! 98: Organic Art"
     case win98SciFi = "Plus! 98: Sci-Fi"
+    case plus98Architecture = "Plus! 98: Architecture"
+    case plus98Baseball = "Plus! 98: Baseball"
+    case plus98Cityscape = "Plus! 98: Cityscape"
+    case plus98Jazz = "Plus! 98: Jazz"
+    case plus98RockNRoll = "Plus! 98: Rock 'n' Roll"
+    case plus98WorldTraveler = "Plus! 98: World Traveler"
 
-    // Mac OS X PowerPC G3/G4/G5 (15)
+    // Mac OS X PowerPC G3/G4/G5 (19)
     case osxFlurry = "OS X: Flurry"
     case osxSpectrum = "OS X: Spectrum"
     case osxArabesque = "OS X: Arabesque"
@@ -132,8 +141,12 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case osxNaturePatterns = "OS X: Nature Patterns"
     case osxPaperShadow = "OS X: Paper Shadow"
     case osxFloatingApple = "OS X: Aqua Apple"
+    case osxMosaic = "OS X: Mosaic (10.4)"
+    case osxShiftingTiles = "OS X: Shifting Tiles (10.5)"
+    case osxMessage = "OS X: Floating Message (10.5)"
+    case osxReflections = "OS X: Reflections (10.5)"
 
-    // After Dark & Classic Mac (11)
+    // After Dark & Classic Mac (17)
     case adToasters = "Flying Toasters"
     case sierraCastaway = "Johnny Castaway"
     case adDaredevil = "Daredevil Dan"
@@ -145,8 +158,14 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case adLunatic = "Lunatic Fringe"
     case adBadDog = "Bad Dog"
     case adAquarium = "Tropical Reef"
+    case adGlobe = "Globe"
+    case adWorms = "Can of Worms"
+    case adSatori = "Satori"
+    case adNocturnes = "Nocturnes"
+    case adHallOfMirrors = "Hall of Mirrors"
+    case adRay = "Ray (Chrome Spheres)"
 
-    // X11 / XScreenSaver / SGI / NeXT / BeOS (14)
+    // X11 / XScreenSaver / SGI / NeXT / BeOS (21)
     case x11Boids = "Flocking Boids"
     case x11Substrate = "Substrate"
     case x11Truchet = "Truchet Tiles"
@@ -159,8 +178,15 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
     case sgiGears = "Gears (glxgears)"
     case sgiAtlantis = "Atlantis"
     case sgiHypercube = "4D Hypercube"
+    case sgiElectroPaint = "ElectroPaint (SGI)"
     case nextSwirl = "BackSpace Cube"
+    case nextPolyhedra = "Polyhedra"
     case beosTeapot = "Utah Teapot 3D"
+    case x11Sproingies = "Sproingies"
+    case x11GLPlanet = "GLPlanet"
+    case x11Rubik = "Rubik's Cube"
+    case x11Moebius = "Moebius"
+    case x11Superquadrics = "Superquadrics"
 
     // 8/16-Bit Vintage Computers (28)
     case c64TenPrint = "C64: 10 PRINT Maze"
@@ -204,25 +230,31 @@ enum ScreensaverMode: String, CaseIterable, Identifiable {
 
     var pack: ScreensaverPack {
         switch self {
-        case .starfield, .warpDrive, .flyingApples, .mystify:
+        case .starfield, .warpDrive, .flyingApples, .mystify, .win95FlyingWindows:
             return .core
         case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D:
             return .win95GL
         case .plus95Golden, .plus95DaVinci, .plus95Science, .plus95Mystery, .plus95Nature,
              .plus95InsidePC, .plus95Space, .plus95Underwater, .plus95Danger, .plus95Sixties,
-             .plus95Jungle, .plus95Travel, .win98Flag, .win98Leaves, .win98Geometry,
-             .win98Organic, .win98SciFi:
+             .plus95Jungle, .plus95Travel, .plus95Sports, .win98Flag, .win98Channels,
+             .win98Leaves, .win98Geometry, .win98Organic, .win98SciFi,
+             .plus98Architecture, .plus98Baseball, .plus98Cityscape, .plus98Jazz,
+             .plus98RockNRoll, .plus98WorldTraveler:
             return .plus98
         case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
              .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
-             .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
+             .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple,
+             .osxMosaic, .osxShiftingTiles, .osxMessage, .osxReflections:
             return .macOSPPC
         case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
-             .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
+             .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium,
+             .adGlobe, .adWorms, .adSatori, .adNocturnes, .adHallOfMirrors, .adRay:
             return .afterDark
         case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
              .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
-             .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
+             .sgiAtlantis, .sgiHypercube, .sgiElectroPaint, .nextSwirl, .nextPolyhedra,
+             .beosTeapot, .x11Sproingies, .x11GLPlanet, .x11Rubik, .x11Moebius,
+             .x11Superquadrics:
             return .workstation
         case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
              .amigaGuru, .amigaVectorBalls, .amigaGlenz, .amigaTwister, .amigaBobs,

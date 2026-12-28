@@ -4,19 +4,19 @@ import SwiftUI
 
 final class StarfieldModelTests: XCTestCase {
     func testModeAndPaletteCyclicStepping() {
-        XCTAssertEqual(ScreensaverMode.allCases.count, 150)
-        XCTAssertEqual(ScreensaverPack.core.modes.count, 4)
+        XCTAssertEqual(ScreensaverMode.allCases.count, 176)
+        XCTAssertEqual(ScreensaverPack.core.modes.count, 5)
         XCTAssertEqual(ScreensaverPack.win95GL.modes.count, 5)
         XCTAssertEqual(ScreensaverPack.classics.modes.count, 50)
-        XCTAssertEqual(ScreensaverPack.plus98.modes.count, 17)
-        XCTAssertEqual(ScreensaverPack.macOSPPC.modes.count, 15)
-        XCTAssertEqual(ScreensaverPack.afterDark.modes.count, 11)
-        XCTAssertEqual(ScreensaverPack.workstation.modes.count, 14)
+        XCTAssertEqual(ScreensaverPack.plus98.modes.count, 25)
+        XCTAssertEqual(ScreensaverPack.macOSPPC.modes.count, 19)
+        XCTAssertEqual(ScreensaverPack.afterDark.modes.count, 17)
+        XCTAssertEqual(ScreensaverPack.workstation.modes.count, 21)
         XCTAssertEqual(ScreensaverPack.retro8Bit.modes.count, 28)
         XCTAssertEqual(ScreensaverPack.demoscene.modes.count, 6)
 
-        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1, in: .core), .mystify)
-        XCTAssertEqual(ScreensaverMode.mystify.stepped(by: 1, in: .core), .starfield)
+        XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1, in: .core), .win95FlyingWindows)
+        XCTAssertEqual(ScreensaverMode.win95FlyingWindows.stepped(by: 1, in: .core), .starfield)
         XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1), .demoRotozoom)
         XCTAssertEqual(ScreensaverMode.demoRotozoom.stepped(by: 1), .starfield)
 
@@ -159,7 +159,7 @@ final class StarfieldModelTests: XCTestCase {
     }
 
     @MainActor
-    func testAll150ModesRenderWithoutError() {
+    func testAll176ModesRenderWithoutError() {
         XCTAssertEqual(RenderMode.hiDef.stepped(by: 1), .original)
         XCTAssertEqual(RenderMode.original.stepped(by: 1), .hiDef)
 
@@ -197,8 +197,32 @@ final class StarfieldModelTests: XCTestCase {
             }
         }
 
-        // Also verify pixel-accurate Original render path across flagship showcase modes
-        for mode: ScreensaverMode in [.fishTank, .adToasters, .sierraCastaway, .maze3D, .citySkyline, .starfield] {
+        // Verify native Metal OpenGL 1.1 pipeline is active and handles all 17 OpenGL platform modes
+        XCTAssertTrue(RetroMetalGL.handles(.pipes3D))
+        XCTAssertTrue(RetroMetalGL.handles(.x11Rubik))
+        XCTAssertTrue(RetroMetalGL.handles(.sgiElectroPaint))
+        XCTAssertTrue(RetroMetalGL.handles(.nextPolyhedra))
+        var metalRendered = false
+        let metalCheck = Canvas { ctx, sz in
+            metalRendered = RetroMetalGL.draw(
+                mode: .pipes3D,
+                context: &ctx,
+                size: sz,
+                elapsed: 0.42,
+                density: .normal,
+                palette: .ega,
+                hiDef: true,
+                clockText: ""
+            )
+        }
+        .frame(width: 320, height: 180)
+        let metalRenderer = ImageRenderer(content: metalCheck)
+        metalRenderer.scale = 1.0
+        _ = metalRenderer.cgImage
+        XCTAssertTrue(metalRendered, "Expected native Metal OpenGL 1.1 engine to render 3D Pipes")
+
+        // Also verify pixel-accurate Original render path across flagship showcase and Metal OpenGL 1.1 modes
+        for mode: ScreensaverMode in [.fishTank, .adToasters, .sierraCastaway, .maze3D, .pipes3D, .sgiGears, .beosTeapot, .x11Rubik, .win95FlyingWindows, .citySkyline, .starfield] {
             let origView = StarfieldView(
                 speed: .normal,
                 paused: false,

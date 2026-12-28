@@ -413,7 +413,7 @@ final class RetroPixelBuffer {
     }
 }
 
-/// Scoped active render style propagated from `StarfieldView.renderMode` so all 150 modes
+/// Scoped active render style propagated from `StarfieldView.renderMode` so all 176 modes
 /// distinguish crisp pixel-exact `Original` output from smooth high-resolution `Hi-Def` output.
 enum RetroRenderStyle {
     nonisolated(unsafe) static var hiDef: Bool = false

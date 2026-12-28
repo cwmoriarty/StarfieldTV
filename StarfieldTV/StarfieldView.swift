@@ -131,6 +131,21 @@ struct StarfieldView: View, Equatable {
                 let scaleY = size.height * 0.52
 
                 let isHiDef = renderMode == .hiDef
+                let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
+                // Native Apple Metal OpenGL 1.1 fixed-function GPU pipeline for all 17 OpenGL platform savers
+                // (handles both Original 640x360 Gouraud+GL_DITHER and Hi-Def 1280x720 4x MSAA Phong)
+                if RetroMetalGL.draw(
+                    mode: mode,
+                    context: &context,
+                    size: size,
+                    elapsed: tick.elapsed,
+                    density: density,
+                    palette: palette,
+                    hiDef: isHiDef,
+                    clockText: clockText
+                ) {
+                    return
+                }
                 if isHiDef,
                    RetroHiDefEngine.draw(
                        mode: mode,
@@ -188,14 +203,19 @@ struct StarfieldView: View, Equatable {
     /// while rendering at full native 1080p/4K anti-aliased resolution in `Hi-Def`.
     private static func usesDirectVectorOriginal(_ mode: ScreensaverMode) -> Bool {
         switch mode {
-        case .starfield, .warpDrive, .mystify, .pipes3D, .flowerBox3D, .flyingObjects3D, .text3D,
+        case .starfield, .warpDrive, .mystify, .win95FlyingWindows,
+             .pipes3D, .flowerBox3D, .flyingObjects3D, .text3D,
              .bezier, .marquee, .moire, .kaleidoscope, .gameOfLife, .fireworks, .lissajous,
              .rain, .snowfall, .lightning, .spirograph, .radar, .bouncingClock, .rasterBars,
              .ribbons, .spiral, .swirl, .waves, .checkerboard, .gridFlight, .starburst,
              .sierpinski, .dragonCurve, .fractalTree, .kochSnowflake, .hopalong, .lorenz,
              .rossler, .harmonograph, .pendulumWave, .orbits, .helix, .cubeField, .citySkyline,
              .raindropsGlass, .bounceBall, .breakout, .pong, .snake, .langtonsAnt, .circuit,
-             .sonar, .tvStatic, .demoStateOfTheArt:
+             .sonar, .tvStatic, .demoStateOfTheArt,
+             .plus95Sports, .win98Channels, .plus98Architecture, .plus98Baseball,
+             .plus98Cityscape, .plus98Jazz, .plus98RockNRoll, .plus98WorldTraveler,
+             .osxMosaic, .osxShiftingTiles, .osxMessage, .osxReflections,
+             .adGlobe, .adWorms, .adSatori, .adNocturnes, .adHallOfMirrors, .adRay:
             return true
         default:
             return false
@@ -310,6 +330,19 @@ struct StarfieldView: View, Equatable {
         case .demoSecondReality, .demoStateOfTheArt, .demoElevated, .demoFr08,
              .demoCopperMaster, .demoRotozoom:
             RetroDemoscene.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .win95FlyingWindows, .plus95Sports, .win98Channels, .plus98Architecture,
+             .plus98Baseball, .plus98Cityscape, .plus98Jazz, .plus98RockNRoll,
+             .plus98WorldTraveler, .osxMosaic, .osxShiftingTiles, .osxMessage,
+             .osxReflections, .adGlobe, .adWorms, .adSatori, .adNocturnes,
+             .adHallOfMirrors, .adRay:
+            let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: date)
+            RetroPlatformComplete.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: hiDef, clockText: clockText)
+
+        case .sgiElectroPaint, .nextPolyhedra, .x11Sproingies, .x11GLPlanet,
+             .x11Rubik, .x11Moebius, .x11Superquadrics:
+            // Handled via native Metal OpenGL 1.1 pipeline above; safe fallback if headless GPU unavailable
+            RetroWorkstation.draw(mode: .sgiGears, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
         }
     }
 
