@@ -23,7 +23,8 @@ enum RetroDemoscene {
 
     // 1. Second Reality (Future Crew, 1993 — rotating checkerboard plasma floor + bouncing metallic spheres)
     private static func drawSecondReality(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : 280
+        let baseW = density == .low ? 200 : 280
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let horizon = bh * 42 / 100
@@ -157,7 +158,7 @@ enum RetroDemoscene {
                 buf.pixels[row + x] = RetroPixelBuffer.tint(Int(v * 255), Int(v * 185), Int(60 + v * 195), palette: pal)
             }
         }
-        buf.blit(into: &ctx, size: size, smooth: true)
+        buf.blit(into: &ctx, size: size, smooth: false)
     }
 
     // 5. Copper Master (Amiga OCS — waving multi-layer copper raster bars & logo)

@@ -380,6 +380,7 @@ final class RetroPixelBuffer {
 
     /// Render the pixel buffer into a SwiftUI `GraphicsContext` filling `size`.
     func blit(into context: inout GraphicsContext, size: CGSize, smooth: Bool = false) {
+        let useSmooth = smooth || RetroRenderStyle.hiDef
         let byteCount = width * height * 4
         let cgImage: CGImage? = pixels.withUnsafeBytes { raw in
             guard let base = raw.baseAddress else { return nil }
@@ -395,20 +396,34 @@ final class RetroPixelBuffer {
                 bitmapInfo: Self.bitmapInfo,
                 provider: provider,
                 decode: nil,
-                shouldInterpolate: smooth,
+                shouldInterpolate: useSmooth,
                 intent: .defaultIntent
             )
         }
         guard let cgImage else { return }
         context.withCGContext { cg in
-            cg.interpolationQuality = smooth ? .medium : .none
-            cg.setShouldAntialias(smooth)
+            cg.interpolationQuality = useSmooth ? .high : .none
+            cg.setShouldAntialias(useSmooth)
             cg.saveGState()
             cg.translateBy(x: 0, y: size.height)
             cg.scaleBy(x: 1, y: -1)
             cg.draw(cgImage, in: CGRect(origin: .zero, size: size))
             cg.restoreGState()
         }
+    }
+}
+
+/// Scoped active render style propagated from `StarfieldView.renderMode` so all 150 modes
+/// distinguish crisp pixel-exact `Original` output from smooth high-resolution `Hi-Def` output.
+enum RetroRenderStyle {
+    nonisolated(unsafe) static var hiDef: Bool = false
+
+    @inline(__always)
+    static func withHiDef<T>(_ enabled: Bool, _ body: () -> T) -> T {
+        let previous = hiDef
+        hiDef = enabled
+        defer { hiDef = previous }
+        return body()
     }
 }
 

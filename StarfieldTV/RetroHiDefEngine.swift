@@ -85,6 +85,54 @@ enum RetroHiDefEngine {
         case .adDaredevil:
             drawDaredevil(&context, size, elapsed, palette)
             return true
+        case .osxBeach:
+            drawOsxBeach(&context, size, elapsed, palette)
+            return true
+        case .osxForest:
+            drawOsxForest(&context, size, elapsed, palette)
+            return true
+        case .osxCosmos:
+            drawOsxCosmos(&context, size, elapsed, palette)
+            return true
+        case .osxAbstract:
+            drawOsxAbstract(&context, size, elapsed, palette)
+            return true
+        case .plus95Danger:
+            drawPlusDanger(&context, size, elapsed, palette)
+            return true
+        case .plus95Jungle:
+            drawPlusJungle(&context, size, elapsed, palette)
+            return true
+        case .plus95DaVinci:
+            drawPlusDaVinci(&context, size, elapsed, palette)
+            return true
+        case .plus95Science:
+            drawPlusScience(&context, size, elapsed, palette)
+            return true
+        case .plus95Sixties:
+            drawPlusSixties(&context, size, elapsed, palette)
+            return true
+        case .win98Flag:
+            drawWin98Flag(&context, size, elapsed, palette)
+            return true
+        case .win98Leaves:
+            drawWin98Leaves(&context, size, elapsed, density, palette)
+            return true
+        case .win98SciFi:
+            drawWin98SciFi(&context, size, elapsed, palette)
+            return true
+        case .adBadDog:
+            drawAdBadDog(&context, size, elapsed, palette)
+            return true
+        case .adMowingMan:
+            drawAdMowingMan(&context, size, elapsed, palette)
+            return true
+        case .demoElevated:
+            drawDemoElevated(&context, size, elapsed, palette)
+            return true
+        case .fire:
+            drawFire(&context, size, elapsed, density, palette)
+            return true
         default:
             return false
         }
@@ -99,7 +147,14 @@ enum RetroHiDefEngine {
     nonisolated(unsafe) private static var stormBgImg: CGImage?
     nonisolated(unsafe) private static var hubbleBgImg: CGImage?
     nonisolated(unsafe) private static var alpineBgImg: CGImage?
+    nonisolated(unsafe) private static var osxBeachBgImg: CGImage?
+    nonisolated(unsafe) private static var osxForestBgImg: CGImage?
+    nonisolated(unsafe) private static var osxCosmosBgImg: CGImage?
+    nonisolated(unsafe) private static var davinciBgImg: CGImage?
+    nonisolated(unsafe) private static var elevatedBgImg: CGImage?
     nonisolated(unsafe) private static var earthWords = [UInt32](repeating: 0, count: 180 * 180)
+    nonisolated(unsafe) private static var sixtiesWords = [UInt32](repeating: 0, count: 150 * 84)
+    nonisolated(unsafe) private static var fireWords = [UInt32](repeating: 0, count: 160 * 90)
 
     // MARK: - 1. Hi-Def Flying Toasters
 
@@ -2014,6 +2069,1298 @@ enum RetroHiDefEngine {
             cg.setFillColor(RetroHDMath.cgRGB255(242, 244, 250)); cg.fill(CGRect(x: -u * 0.010, y: -u * 0.044, width: u * 0.018, height: u * 0.026))
             let hr = u * 0.011
             cg.setFillColor(RetroHDMath.cgRGB255(255, 255, 255)); cg.fillEllipse(in: CGRect(x: u * 0.004 - hr, y: -u * 0.052 - hr, width: hr * 2, height: hr * 2))
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 21. Hi-Def OS X Beach (Cached Sunlit Azure Surf & Golden Sand + Ken Burns)
+
+    private static func getOsxBeachBg() -> CGImage? {
+        cacheLock.lock()
+        if let img = osxBeachBgImg { cacheLock.unlock(); return img }
+        cacheLock.unlock()
+
+        let rw = 540, rh = 304
+        var words = [UInt32](repeating: 0, count: rw * rh)
+        let horizon = 0.44
+        for y in 0..<rh {
+            let ny = Double(y) / Double(rh)
+            for x in 0..<rw {
+                let nx = Double(x) / Double(rw)
+                var R = 0.0, G = 0.0, B = 0.0
+                if ny < horizon {
+                    let skyF = ny / horizon
+                    let sunD = hypot((nx - 0.78) * 1.4, (ny - 0.14) * 1.8)
+                    let sun = exp(-sunD * 3.8)
+                    R = 46.0 + skyF * 124.0 + sun * 82.0
+                    G = 122.0 + skyF * 102.0 + sun * 64.0
+                    B = 214.0 + skyF * 38.0 + sun * 22.0
+                    let cloud = RetroHDMath.smoothstep(0.46, 0.78, RetroHDMath.fbm(nx * 4.4 + 1.2, ny * 6.8 + 0.4, octaves: 4)) * (1.0 - skyF * 0.55)
+                    if cloud > 0.01 {
+                        R = R * (1.0 - cloud * 0.82) + 252.0 * cloud * 0.82
+                        G = G * (1.0 - cloud * 0.82) + 252.0 * cloud * 0.82
+                        B = B * (1.0 - cloud * 0.82) + 255.0 * cloud * 0.82
+                    }
+                } else {
+                    let wy = (ny - horizon) / (1.0 - horizon)
+                    let shore = 0.64 - nx * 0.28 + sin(nx * 5.2 + 0.4) * 0.045 + (RetroHDMath.fbm(nx * 7.0, 2.2, octaves: 3) - 0.5) * 0.05
+                    if wy < shore {
+                        let depth = wy / max(0.01, shore)
+                        let rip = RetroHDMath.fbm(nx * 18.0, pow(max(0.01, wy), 0.55) * 32.0, octaves: 3)
+                        R = 10.0 + depth * 28.0 + (rip - 0.5) * 18.0
+                        G = 86.0 + depth * 96.0 + (rip - 0.5) * 24.0
+                        B = 166.0 + depth * 44.0 + (rip - 0.5) * 22.0
+                        let distToShore = shore - wy
+                        let waveBand = sin(distToShore * 44.0 + RetroHDMath.fbm(nx * 9.0, wy * 16.0, octaves: 3) * 3.8)
+                        let foam = RetroHDMath.smoothstep(0.55, 0.92, waveBand) * RetroHDMath.smoothstep(0.32, 0.02, distToShore)
+                        if foam > 0.01 {
+                            let fa = foam * 0.85
+                            R = R * (1.0 - fa) + 244.0 * fa
+                            G = G * (1.0 - fa) + 252.0 * fa
+                            B = B * (1.0 - fa) + 255.0 * fa
+                        }
+                    } else {
+                        let sDist = wy - shore
+                        let wet = RetroHDMath.smoothstep(0.18, 0.0, sDist)
+                        let grain = (RetroHDMath.hash2(x, y) - 0.5) * 14.0
+                        let dune = RetroHDMath.fbm(nx * 14.0, wy * 22.0, octaves: 3) * 18.0
+                        R = (232.0 - wet * 68.0) + dune + grain + wet * 16.0
+                        G = (204.0 - wet * 56.0) + dune * 0.85 + grain * 0.9 + wet * 32.0
+                        B = (152.0 - wet * 24.0) + dune * 0.60 + grain * 0.7 + wet * 48.0
+                        let swash = RetroHDMath.smoothstep(0.045, 0.0, sDist) * (0.45 + 0.55 * RetroHDMath.smoothstep(0.36, 0.72, RetroHDMath.fbm(nx * 26.0, wy * 34.0, octaves: 3)))
+                        if swash > 0.01 {
+                            R = R * (1.0 - swash) + 248.0 * swash
+                            G = G * (1.0 - swash) + 252.0 * swash
+                            B = B * (1.0 - swash) + 255.0 * swash
+                        }
+                    }
+                }
+                words[y * rw + x] = RetroPixelBuffer.rgba(Int(R), Int(G), Int(B), 255)
+            }
+        }
+        let img = RetroHDMath.makeImage(width: rw, height: rh, words: words, smooth: true)
+        cacheLock.lock(); osxBeachBgImg = img; cacheLock.unlock()
+        return img
+    }
+
+    private static func drawOsxBeach(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 5.5, w = size.width, h = size.height, u = min(w, h)
+        let bg = getOsxBeachBg()
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            let zoom = CGFloat(1.06 + sin(t * 0.25) * 0.04)
+            let panX = CGFloat(sin(t * 0.18)) * w * 0.03
+            let panY = CGFloat(cos(t * 0.16)) * h * 0.02
+            cg.saveGState()
+            cg.translateBy(x: w * 0.5 + panX, y: h * 0.5 + panY)
+            cg.scaleBy(x: zoom, y: zoom)
+            if let bg {
+                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+            }
+            cg.setBlendMode(.screen)
+            var gr = RetroRNG(seed: 0xBEAC_4202)
+            for i in 0..<85 {
+                let f = pow(gr.nextUnit(), 1.4)
+                let gx = w * CGFloat(0.28 + (gr.nextUnit() - 0.5) * 0.34)
+                let gy = -h * 0.06 + CGFloat(f) * h * 0.24
+                let tw = max(0.0, sin(t * (3.2 + Double(i % 4)) + Double(i) * 1.9))
+                if tw < 0.35 { continue }
+                cg.setFillColor(RetroHDMath.cgRGB255(255, 248, 214, tw * tw * 0.58))
+                let rx = u * CGFloat(0.005 + f * 0.015), ry = max(0.7, CGFloat(f) * 1.4)
+                cg.fillEllipse(in: CGRect(x: gx - rx, y: gy - ry, width: rx * 2, height: ry * 2))
+            }
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 22. Hi-Def OS X Forest (Painterly Autumn Canopy, Redwood Bark & Sunbeams)
+
+    private static func getOsxForestBg() -> CGImage? {
+        cacheLock.lock()
+        if let img = osxForestBgImg { cacheLock.unlock(); return img }
+        cacheLock.unlock()
+
+        let rw = 540, rh = 304
+        guard let cg = RetroHDMath.makeBitmapContext(width: rw, height: rh) else { return nil }
+        cg.translateBy(x: 0, y: CGFloat(rh))
+        cg.scaleBy(x: 1, y: -1)
+        let fw = CGFloat(rw), fh = CGFloat(rh), u = min(fw, fh)
+
+        if let bg = RetroHDMath.makeLinearGradient([
+            (0.0, RetroHDMath.cgRGB255(36, 52, 34)), (0.35, RetroHDMath.cgRGB255(70, 88, 48)),
+            (0.68, RetroHDMath.cgRGB255(42, 50, 30)), (1.0, RetroHDMath.cgRGB255(18, 24, 14))
+        ]) {
+            cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: fw * 0.4, y: fh), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        if let sunG = RetroHDMath.makeLinearGradient([
+            (0.0, RetroHDMath.cgRGB255(255, 240, 178, 0.88)),
+            (0.35, RetroHDMath.cgRGB255(232, 186, 102, 0.36)),
+            (1.0, RetroHDMath.cgRGB255(62, 82, 42, 0.0))
+        ]) {
+            cg.drawRadialGradient(sunG, startCenter: CGPoint(x: fw * 0.28, y: fh * 0.18), startRadius: 2, endCenter: CGPoint(x: fw * 0.28, y: fh * 0.24), endRadius: u * 0.72, options: [.drawsBeforeStartLocation])
+        }
+
+        var fr = RetroRNG(seed: 0xF08E_5701)
+        let layers: [(count: Int, col: CGColor, hi: CGColor, minW: Double, maxW: Double, mist: Double)] = [
+            (14, RetroHDMath.cgRGB255(42, 52, 34), RetroHDMath.cgRGB255(94, 106, 66), 0.014, 0.026, 0.45),
+            (10, RetroHDMath.cgRGB255(30, 32, 24), RetroHDMath.cgRGB255(104, 72, 40), 0.026, 0.048, 0.25),
+            (6,  RetroHDMath.cgRGB255(20, 18, 14), RetroHDMath.cgRGB255(88, 52, 28), 0.052, 0.088, 0.0)
+        ]
+        let boughCols = [
+            RetroHDMath.cgRGB255(200, 90, 26), RetroHDMath.cgRGB255(228, 156, 40),
+            RetroHDMath.cgRGB255(150, 46, 22), RetroHDMath.cgRGB255(63, 106, 40),
+            RetroHDMath.cgRGB255(184, 116, 30), RetroHDMath.cgRGB255(224, 184, 68)
+        ]
+
+        for (li, L) in layers.enumerated() {
+            for i in 0..<L.count {
+                let tx = (CGFloat(i) / CGFloat(L.count - 1) * 0.94 + 0.03) * fw + CGFloat(fr.nextUnit() - 0.5) * fw * 0.11
+                let tw = u * CGFloat(L.minW + fr.nextUnit() * (L.maxW - L.minW))
+                let lean = CGFloat(fr.nextUnit() - 0.5) * u * 0.05
+                let trunk = CGMutablePath()
+                trunk.move(to: CGPoint(x: tx - tw * 0.56, y: fh))
+                trunk.addLine(to: CGPoint(x: tx - tw * 0.42 + lean, y: 0))
+                trunk.addLine(to: CGPoint(x: tx + tw * 0.42 + lean, y: 0))
+                trunk.addLine(to: CGPoint(x: tx + tw * 0.58, y: fh))
+                trunk.closeSubpath()
+
+                cg.saveGState()
+                cg.addPath(trunk)
+                cg.clip()
+                if let tg = RetroHDMath.makeLinearGradient([(0.0, L.hi), (0.32, L.col), (1.0, RetroHDMath.cgRGB255(11, 12, 9))]) {
+                    cg.drawLinearGradient(tg, start: CGPoint(x: tx - tw * 0.5, y: 0), end: CGPoint(x: tx + tw * 0.5, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                cg.restoreGState()
+
+                if li <= 1 {
+                    let branchCount = li == 0 ? 3 : 4
+                    for b in 0..<branchCount {
+                        let side: CGFloat = b % 2 == 0 ? 1.0 : -1.0
+                        let by = fh * CGFloat(0.04 + fr.nextUnit() * 0.36)
+                        let bLen = u * CGFloat(0.14 + fr.nextUnit() * 0.16)
+                        cg.setStrokeColor(L.col)
+                        cg.setLineWidth(max(1.5, tw * 0.18))
+                        cg.move(to: CGPoint(x: tx, y: by + bLen * 0.14))
+                        cg.addQuadCurve(to: CGPoint(x: tx + side * bLen, y: by - bLen * 0.12), control: CGPoint(x: tx + side * bLen * 0.5, y: by))
+                        cg.strokePath()
+                        cg.saveGState()
+                        cg.setAlpha(li == 0 ? 0.62 : 0.84)
+                        for k in 0..<22 {
+                            let lx = tx + side * CGFloat(fr.nextUnit()) * bLen * 1.15 + CGFloat(fr.nextUnit() - 0.5) * u * 0.08
+                            let ly = by + CGFloat(fr.nextUnit() - 0.5) * u * 0.14
+                            let lr = u * CGFloat(0.011 + fr.nextUnit() * 0.018)
+                            let rot = CGFloat(fr.nextUnit() - 0.5) * 2.2
+                            cg.saveGState()
+                            cg.translateBy(x: lx, y: ly)
+                            cg.rotate(by: rot)
+                            cg.setFillColor(boughCols[(i + b + k) % boughCols.count])
+                            cg.fillEllipse(in: CGRect(x: -lr * 1.4, y: -lr * 0.72, width: lr * 2.8, height: lr * 1.44))
+                            cg.restoreGState()
+                        }
+                        cg.restoreGState()
+                    }
+                } else {
+                    cg.setStrokeColor(RetroHDMath.cgRGB255(116, 78, 42, 0.28))
+                    cg.setLineWidth(1.1)
+                    for g in -2...2 {
+                        cg.move(to: CGPoint(x: tx + CGFloat(g) * tw * 0.16, y: fh))
+                        cg.addLine(to: CGPoint(x: tx + CGFloat(g) * tw * 0.12 + lean, y: 0))
+                    }
+                    cg.strokePath()
+                }
+            }
+            if L.mist > 0, let mg = RetroHDMath.makeLinearGradient([
+                (0.0, RetroHDMath.cgRGB255(210, 206, 152, L.mist * 0.24)),
+                (1.0, RetroHDMath.cgRGB255(48, 62, 36, L.mist * 0.16))
+            ]) {
+                cg.drawLinearGradient(mg, start: CGPoint(x: 0, y: fh * 0.35), end: CGPoint(x: 0, y: fh), options: [])
+            }
+        }
+        if let floorG = RetroHDMath.makeLinearGradient([
+            (0.0, RetroHDMath.cgRGB255(28, 42, 18, 0.0)),
+            (0.45, RetroHDMath.cgRGB255(22, 34, 16, 0.88)),
+            (1.0, RetroHDMath.cgRGB255(12, 18, 8))
+        ]) {
+            cg.drawLinearGradient(floorG, start: CGPoint(x: 0, y: fh * 0.78), end: CGPoint(x: 0, y: fh), options: [])
+        }
+        let img = cg.makeImage()
+        cacheLock.lock(); osxForestBgImg = img; cacheLock.unlock()
+        return img
+    }
+
+    private static func drawOsxForest(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 6.5, w = size.width, h = size.height
+        let bg = getOsxForestBg()
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            let zoom = CGFloat(1.06 + sin(t * 0.22) * 0.04)
+            let panX = CGFloat(cos(t * 0.16)) * w * 0.025
+            cg.saveGState()
+            cg.translateBy(x: w * 0.5 + panX, y: h * 0.5)
+            cg.scaleBy(x: zoom, y: zoom)
+            if let bg {
+                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+            }
+            cg.restoreGState()
+
+            cg.saveGState()
+            cg.setBlendMode(.screen)
+            for i in 0..<6 {
+                let bx = w * CGFloat(0.12 + Double(i) * 0.14) + CGFloat(sin(t * 0.4 + Double(i))) * w * 0.02
+                let bw = w * CGFloat(0.09 + Double(i % 2) * 0.05)
+                let inten = 0.09 + 0.04 * sin(t * 0.8 + Double(i) * 1.6)
+                cg.saveGState()
+                cg.translateBy(x: bx, y: 0)
+                cg.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.36, d: 1, tx: 0, ty: 0))
+                cg.clip(to: CGRect(x: -bw * 0.5, y: 0, width: bw, height: h * 1.05))
+                if let g = RetroHDMath.makeLinearGradient([
+                    (0.0, RetroHDMath.cgRGB255(255, 232, 152, 0.0)),
+                    (0.5, RetroHDMath.cgRGB255(255, 236, 168, inten)),
+                    (1.0, RetroHDMath.cgRGB255(255, 232, 152, 0.0))
+                ]) {
+                    cg.drawLinearGradient(g, start: CGPoint(x: -bw * 0.5, y: 0), end: CGPoint(x: bw * 0.5, y: 0), options: [])
+                }
+                cg.restoreGState()
+            }
+            cg.restoreGState()
+
+            var lr = RetroRNG(seed: 0xA070_341F)
+            for i in 0..<36 {
+                let rawX = (lr.nextUnit() + t * 0.025 + sin(t * 0.9 + Double(i)) * 0.02).truncatingRemainder(dividingBy: 1.1)
+                let fx = CGFloat((rawX < 0 ? rawX + 1.1 : rawX) - 0.05) * w
+                let rawY = (lr.nextUnit() + t * (0.04 + Double(i % 4) * 0.015)).truncatingRemainder(dividingBy: 1.1)
+                let fy = CGFloat((rawY < 0 ? rawY + 1.1 : rawY) - 0.05) * h
+                cg.saveGState()
+                cg.translateBy(x: fx, y: fy)
+                cg.rotate(by: CGFloat(t + Double(i)))
+                if i % 3 == 0 {
+                    cg.setFillColor(RetroHDMath.cgRGB255(255, 236, 162, 0.52))
+                    cg.fillEllipse(in: CGRect(x: -2.0, y: -2.0, width: 4.0, height: 4.0))
+                } else {
+                    cg.setFillColor(RetroHDMath.cgRGB255(232, 124, 42, 0.72))
+                    cg.fillEllipse(in: CGRect(x: -5.0, y: -2.4, width: 10.0, height: 4.8))
+                }
+                cg.restoreGState()
+            }
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 23. Hi-Def OS X Cosmos (Cached Hubble Spiral Galaxy & Dust Lanes)
+
+    private static func getOsxCosmosBg() -> CGImage? {
+        cacheLock.lock()
+        if let img = osxCosmosBgImg { cacheLock.unlock(); return img }
+        cacheLock.unlock()
+
+        let rw = 480, rh = 270
+        var words = [UInt32](repeating: 0, count: rw * rh)
+        let aspect = Double(rw) / Double(rh)
+        for y in 0..<rh {
+            let ny = (Double(y) / Double(rh) - 0.5) * 2.0
+            for x in 0..<rw {
+                let nx = (Double(x) / Double(rw) - 0.5) * 2.0 * aspect
+                let rx = nx * 0.88 + ny * 0.48
+                let ry = (-nx * 0.48 + ny * 0.88) * 1.95
+                let dist = hypot(rx, ry)
+                let ang = atan2(ry, rx)
+                let arm = pow(0.5 + 0.5 * cos(ang * 2.0 - dist * 5.2), 2.4)
+                let clumpy = RetroHDMath.fbm(rx * 4.2 + 2.1, ry * 4.2 + 1.4, octaves: 5)
+                let dust = RetroHDMath.smoothstep(0.45, 0.72, RetroHDMath.ridgedFbm(rx * 5.5 - 1.2, ry * 5.5 + 0.8, octaves: 4))
+                let disk = exp(-dist * 1.45)
+                let core = exp(-dist * dist * 7.5)
+                let h2 = RetroHDMath.smoothstep(0.62, 0.82, RetroHDMath.fbm(rx * 9.0 + 4.4, ry * 9.0, octaves: 3)) * arm * disk
+                let armGlow = arm * disk * (0.45 + clumpy * 0.85) * (1.0 - dust * 0.52)
+                let R = 3.0 + core * 250.0 + armGlow * 86.0 + h2 * 210.0
+                let G = 5.0 + core * 214.0 + armGlow * 124.0 + h2 * 62.0
+                let B = 14.0 + core * 158.0 + armGlow * 238.0 + h2 * 148.0
+                words[y * rw + x] = RetroPixelBuffer.rgba(Int(R), Int(G), Int(B), 255)
+            }
+        }
+        guard let base = RetroHDMath.makeImage(width: rw, height: rh, words: words, smooth: true),
+              let cg = RetroHDMath.makeBitmapContext(width: rw, height: rh) else { return nil }
+        cg.translateBy(x: 0, y: CGFloat(rh)); cg.scaleBy(x: 1, y: -1)
+        RetroHDMath.drawImageTopDown(cg, base, in: CGRect(x: 0, y: 0, width: rw, height: rh), smooth: false)
+        var r = RetroRNG(seed: 0xC053_0510)
+        let cols = [RetroHDMath.cgRGB255(255,255,255), RetroHDMath.cgRGB255(200,224,255), RetroHDMath.cgRGB255(255,232,198), RetroHDMath.cgRGB255(158,200,255), RetroHDMath.cgRGB255(255,212,176)]
+        for i in 0..<320 {
+            cg.setAlpha(CGFloat(0.28 + r.nextUnit() * 0.72))
+            cg.setFillColor(cols[i % cols.count])
+            let sx = CGFloat(r.nextUnit()) * CGFloat(rw), sy = CGFloat(r.nextUnit()) * CGFloat(rh)
+            let sr = CGFloat(0.4 + pow(r.nextUnit(), 3.2) * 1.7)
+            cg.fillEllipse(in: CGRect(x: sx - sr, y: sy - sr, width: sr * 2, height: sr * 2))
+        }
+        let img = cg.makeImage()
+        cacheLock.lock(); osxCosmosBgImg = img; cacheLock.unlock()
+        return img
+    }
+
+    private static func drawOsxCosmos(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 4.5, w = size.width, h = size.height
+        let bg = getOsxCosmosBg()
+        ctx.withCGContext { cg in
+            let zoom = CGFloat(1.08 + sin(t * 0.25) * 0.06)
+            cg.saveGState()
+            cg.translateBy(x: w * 0.5, y: h * 0.5)
+            cg.rotate(by: CGFloat(t * 0.04))
+            cg.scaleBy(x: zoom, y: zoom)
+            if let bg {
+                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+            }
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 24. Hi-Def OS X Abstract (Silky Luminous Aqua Glass Waves)
+
+    private static func drawOsxAbstract(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 6.5, w = size.width, h = size.height
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(11,58,118)), (0.45, RetroHDMath.cgRGB255(25,116,194)), (1.0, RetroHDMath.cgRGB255(8,40,84))]) {
+                cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: w, y: h), options: [])
+            }
+            cg.saveGState()
+            cg.setBlendMode(.screen)
+            for i in 0..<6 {
+                let yBase = h * CGFloat(0.18 + Double(i) * 0.14)
+                let amp = h * CGFloat(0.11 + Double(i % 3) * 0.04)
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 0, y: h))
+                for s in 0...24 {
+                    let f = Double(s) / 24.0
+                    let y = yBase + CGFloat(sin(f * 4.5 + t * (0.65 + Double(i) * 0.12) + Double(i) * 1.3)) * amp
+                        + CGFloat(cos(f * 2.4 - t * 0.4 + Double(i))) * amp * 0.45
+                    p.addLine(to: CGPoint(x: CGFloat(f) * w, y: y))
+                }
+                p.addLine(to: CGPoint(x: w, y: h)); p.closeSubpath()
+                cg.saveGState(); cg.addPath(p); cg.clip()
+                if let g = RetroHDMath.makeLinearGradient([
+                    (0.0, RetroHDMath.cgHSLA(192.0 + Double(i) * 10.0, 0.92, 0.78, 0.24)),
+                    (0.45, RetroHDMath.cgHSLA(204.0 + Double(i) * 8.0, 0.86, 0.64, 0.14)),
+                    (1.0, RetroHDMath.cgRGB255(40, 140, 220, 0.0))
+                ]) {
+                    cg.drawLinearGradient(g, start: CGPoint(x: 0, y: yBase - amp), end: CGPoint(x: 0, y: yBase + amp * 1.4), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                cg.restoreGState()
+            }
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 25. Hi-Def Plus! 95 Danger (Moonlit Jungle, Fireflies & Blinking Predator Eyes)
+
+    private static func drawPlusDanger(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 9.0, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(16,40,36)), (0.55, RetroHDMath.cgRGB255(7,20,22)), (1.0, RetroHDMath.cgRGB255(2,6,8))]) {
+                cg.drawRadialGradient(bg, startCenter: CGPoint(x: w * 0.5, y: h * 0.35), startRadius: u * 0.04, endCenter: CGPoint(x: w * 0.5, y: h * 0.5), endRadius: max(w, h) * 0.8, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.saveGState(); cg.setBlendMode(.screen)
+            for i in 0..<4 {
+                let bx = w * CGFloat(0.22 + Double(i) * 0.18), bw = w * 0.16
+                cg.saveGState()
+                cg.translateBy(x: bx, y: 0)
+                cg.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.22, d: 1, tx: 0, ty: 0))
+                cg.clip(to: CGRect(x: -bw * 0.5, y: 0, width: bw, height: h))
+                if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(64,178,152,0)), (0.5, RetroHDMath.cgRGB255(82,206,174,0.09)), (1.0, RetroHDMath.cgRGB255(64,178,152,0))]) {
+                    cg.drawLinearGradient(g, start: CGPoint(x: -bw * 0.5, y: 0), end: CGPoint(x: bw * 0.5, y: 0), options: [])
+                }
+                cg.restoreGState()
+            }
+            cg.restoreGState()
+
+            func drawFrond(_ ox: CGFloat, _ oy: CGFloat, _ ang: CGFloat, _ len: CGFloat, _ col: CGColor) {
+                let ex = ox + cos(ang) * len, ey = oy + sin(ang) * len
+                cg.setStrokeColor(col); cg.setLineWidth(max(2.0, u * 0.006))
+                cg.move(to: CGPoint(x: ox, y: oy))
+                cg.addQuadCurve(to: CGPoint(x: ex, y: ey), control: CGPoint(x: (ox + ex) * 0.5, y: (oy + ey) * 0.5 - len * 0.16))
+                cg.strokePath()
+                cg.setFillColor(col)
+                for k in 2...11 {
+                    let f = CGFloat(k) / 12.0
+                    let px = ox + (ex - ox) * f, py = oy + (ey - oy) * f - sin(f * .pi) * len * 0.08
+                    let lw = len * 0.16 * sin(f * .pi), lh = max(2.5, lw * 0.24)
+                    for sign: CGFloat in [-1, 1] {
+                        cg.saveGState(); cg.translateBy(x: px, y: py); cg.rotate(by: ang + sign * 1.15)
+                        cg.fillEllipse(in: CGRect(x: -lw, y: -lh, width: lw * 2, height: lh * 2))
+                        cg.restoreGState()
+                    }
+                }
+            }
+            drawFrond(0, h * 0.15, 0.45, u * 0.48, RetroHDMath.cgRGB255(10, 28, 22))
+            drawFrond(w, h * 0.22, .pi - 0.52, u * 0.52, RetroHDMath.cgRGB255(10, 28, 22))
+            drawFrond(0, h * 0.92, -0.58, u * 0.54, RetroHDMath.cgRGB255(5, 16, 12))
+            drawFrond(w, h * 0.95, .pi + 0.62, u * 0.56, RetroHDMath.cgRGB255(5, 16, 12))
+
+            let eyes: [(CGFloat, CGFloat, CGFloat, CGColor, Double)] = [
+                (0.30, 0.38, 1.0, RetroHDMath.cgRGB255(255, 190, 38), 0.3),
+                (0.66, 0.58, 1.15, RetroHDMath.cgRGB255(255, 154, 24), 2.1),
+                (0.48, 0.72, 0.85, RetroHDMath.cgRGB255(156, 248, 56), 4.4),
+                (0.76, 0.34, 0.78, RetroHDMath.cgRGB255(255, 92, 36), 5.5)
+            ]
+            for e in eyes {
+                let bw = (t * 0.55 + e.4).truncatingRemainder(dividingBy: 4.5)
+                let open = CGFloat(bw < 0.18 ? abs(bw - 0.09) / 0.09 : 1.0)
+                let ex = e.0 * w, ey = e.1 * h, sep = u * 0.036 * e.2, rx = u * 0.015 * e.2, ry = u * 0.009 * e.2 * open
+                for side: CGFloat in [-1, 1] {
+                    let px = ex + side * sep * 0.5
+                    if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,190,56,0.38)), (1.0, RetroHDMath.cgRGB255(255,150,20,0.0))]) {
+                        cg.drawRadialGradient(g, startCenter: CGPoint(x: px, y: ey), startRadius: 1, endCenter: CGPoint(x: px, y: ey), endRadius: rx * 2.8, options: [.drawsBeforeStartLocation])
+                    }
+                    if ry > 0.6 {
+                        cg.saveGState(); cg.translateBy(x: px, y: ey); cg.rotate(by: side * 0.16)
+                        cg.setFillColor(e.3); cg.fillEllipse(in: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
+                        cg.setFillColor(RetroHDMath.cgRGB255(8, 6, 4)); cg.fillEllipse(in: CGRect(x: -rx * 0.20, y: -ry * 0.92, width: rx * 0.40, height: ry * 1.84))
+                        cg.restoreGState()
+                    }
+                }
+            }
+
+            cg.saveGState(); cg.setBlendMode(.plusLighter)
+            for i in 0..<22 {
+                let fx = CGFloat(0.08 + (Double(i) * 0.193 + sin(t * 0.6 + Double(i)) * 0.04).truncatingRemainder(dividingBy: 0.84)) * w
+                let fy = CGFloat(0.12 + (Double(i) * 0.271 + cos(t * 0.7 + Double(i) * 1.4) * 0.05).truncatingRemainder(dividingBy: 0.76)) * h
+                let pulse = 0.2 + 0.8 * pow(0.5 + 0.5 * sin(t * 2.8 + Double(i) * 1.7), 2.0)
+                if let fg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(218,255,118,pulse * 0.95)), (1.0, RetroHDMath.cgRGB255(120,255,64,0))]) {
+                    cg.drawRadialGradient(fg, startCenter: CGPoint(x: fx, y: fy), startRadius: 0, endCenter: CGPoint(x: fx, y: fy), endRadius: u * 0.018, options: [])
+                }
+            }
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 26. Hi-Def Plus! 95 Jungle (Mossy Cliff Waterfall, Turquoise Lagoon & Morpho Butterflies)
+
+    private static func drawPlusJungle(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 9.5, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([
+                (0.0, RetroHDMath.cgRGB255(18,66,45)), (0.45, RetroHDMath.cgRGB255(26,86,56)),
+                (0.78, RetroHDMath.cgRGB255(14,51,34)), (1.0, RetroHDMath.cgRGB255(8,32,24))
+            ]) {
+                cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: 0, y: h), options: [])
+            }
+
+            let wfX = w * 0.62, poolY = h * 0.78
+            let cL = CGMutablePath()
+            cL.move(to: CGPoint(x: 0, y: h * 0.14))
+            cL.addQuadCurve(to: CGPoint(x: wfX - w * 0.048, y: h * 0.16), control: CGPoint(x: w * 0.28, y: h * 0.18))
+            cL.addLine(to: CGPoint(x: wfX - w * 0.068, y: poolY + h * 0.04))
+            cL.addLine(to: CGPoint(x: 0, y: poolY + h * 0.04)); cL.closeSubpath()
+            cg.saveGState(); cg.addPath(cL); cg.clip()
+            if let clg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(26,60,40)), (0.5, RetroHDMath.cgRGB255(28,44,34)), (1.0, RetroHDMath.cgRGB255(12,24,20))]) {
+                cg.drawLinearGradient(clg, start: CGPoint(x: 0, y: h * 0.10), end: CGPoint(x: wfX, y: h * 0.80), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+
+            let cR = CGMutablePath()
+            cR.move(to: CGPoint(x: wfX + w * 0.046, y: h * 0.15))
+            cR.addQuadCurve(to: CGPoint(x: w, y: h * 0.18), control: CGPoint(x: w * 0.82, y: h * 0.12))
+            cR.addLine(to: CGPoint(x: w, y: poolY + h * 0.04))
+            cR.addLine(to: CGPoint(x: wfX + w * 0.066, y: poolY + h * 0.04)); cR.closeSubpath()
+            cg.saveGState(); cg.addPath(cR); cg.clip()
+            if let crg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(22,56,38)), (0.5, RetroHDMath.cgRGB255(25,41,32)), (1.0, RetroHDMath.cgRGB255(10,22,18))]) {
+                cg.drawLinearGradient(crg, start: CGPoint(x: wfX, y: h * 0.10), end: CGPoint(x: w, y: h * 0.80), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+
+            // Sculpted tapered cascading waterfall ribbons
+            let wfTopW = w * 0.088, wfBotW = w * 0.132
+            let wfp = CGMutablePath()
+            wfp.move(to: CGPoint(x: wfX - wfTopW * 0.5, y: h * 0.16))
+            wfp.addCurve(to: CGPoint(x: wfX - wfBotW * 0.5, y: poolY), control1: CGPoint(x: wfX - wfTopW * 0.58, y: h * 0.44), control2: CGPoint(x: wfX - wfBotW * 0.54, y: h * 0.62))
+            wfp.addLine(to: CGPoint(x: wfX + wfBotW * 0.5, y: poolY))
+            wfp.addCurve(to: CGPoint(x: wfX + wfTopW * 0.5, y: h * 0.16), control1: CGPoint(x: wfX + wfBotW * 0.54, y: h * 0.62), control2: CGPoint(x: wfX + wfTopW * 0.58, y: h * 0.44))
+            wfp.closeSubpath()
+            cg.saveGState(); cg.addPath(wfp); cg.clip()
+            if let wfg = RetroHDMath.makeLinearGradient([
+                (0.0, RetroHDMath.cgRGB255(220,250,248,0.78)), (0.35, RetroHDMath.cgRGB255(176,238,236,0.62)),
+                (0.85, RetroHDMath.cgRGB255(196,248,246,0.72)), (1.0, RetroHDMath.cgRGB255(232,255,255,0.86))
+            ]) {
+                cg.drawLinearGradient(wfg, start: CGPoint(x: 0, y: h * 0.14), end: CGPoint(x: 0, y: poolY), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+
+            for s in 0..<22 {
+                let f = (t * 1.15 + Double(s) * 0.137).truncatingRemainder(dividingBy: 1.0)
+                let sy = h * 0.16 + CGFloat(f) * (poolY - h * 0.16)
+                let spread = wfTopW * 0.42 + CGFloat(f) * (wfBotW - wfTopW) * 0.45
+                let sx = wfX + CGFloat(sin(Double(s) * 2.7)) * spread
+                cg.setFillColor(RetroHDMath.cgRGB255(244, 255, 255, 0.24 + (1.0 - f) * 0.42))
+                cg.fill(CGRect(x: sx, y: sy, width: max(1.5, u * 0.004), height: u * CGFloat(0.04 + Double(s % 3) * 0.018)))
+            }
+
+            // Turquoise plunge lagoon + spray mist
+            if let poolG = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(28,122,116)), (0.45, RetroHDMath.cgRGB255(14,77,76)), (1.0, RetroHDMath.cgRGB255(5,34,36))]) {
+                cg.saveGState(); cg.clip(to: CGRect(x: 0, y: poolY, width: w, height: h - poolY))
+                cg.drawLinearGradient(poolG, start: CGPoint(x: 0, y: poolY - u * 0.02), end: CGPoint(x: 0, y: h), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                cg.restoreGState()
+            }
+            for m in 0..<7 {
+                let mx = wfX + CGFloat(m - 3) * wfBotW * 0.24 + CGFloat(sin(t * 1.8 + Double(m))) * u * 0.015
+                let my = poolY + CGFloat(cos(t * 1.4 + Double(m))) * u * 0.012
+                let mr = u * CGFloat(0.075 + Double(m % 3) * 0.024)
+                if let mg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(226,255,252,0.46)), (1.0, RetroHDMath.cgRGB255(180,240,236,0))]) {
+                    cg.drawRadialGradient(mg, startCenter: CGPoint(x: mx, y: my), startRadius: mr * 0.1, endCenter: CGPoint(x: mx, y: my), endRadius: mr, options: [.drawsBeforeStartLocation])
+                }
+            }
+
+            // Sunbeams
+            cg.saveGState(); cg.setBlendMode(.screen)
+            for i in 0..<5 {
+                let bx = w * CGFloat(0.10 + Double(i) * 0.18), bw = w * 0.15
+                cg.saveGState(); cg.translateBy(x: bx, y: 0); cg.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.26, d: 1, tx: 0, ty: 0))
+                cg.clip(to: CGRect(x: -bw * 0.5, y: 0, width: bw, height: h))
+                if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,244,168,0)), (0.5, RetroHDMath.cgRGB255(255,244,168,0.14)), (1.0, RetroHDMath.cgRGB255(255,244,168,0))]) {
+                    cg.drawLinearGradient(g, start: CGPoint(x: -bw * 0.5, y: 0), end: CGPoint(x: bw * 0.5, y: 0), options: [])
+                }
+                cg.restoreGState()
+            }
+            cg.restoreGState()
+
+            func drawLeaf(_ ox: CGFloat, _ oy: CGFloat, _ ang: CGFloat, _ len: CGFloat, _ col: CGColor) {
+                cg.saveGState(); cg.translateBy(x: ox, y: oy); cg.rotate(by: ang)
+                cg.setFillColor(col)
+                cg.beginPath(); cg.move(to: .zero)
+                cg.addCurve(to: CGPoint(x: len, y: 0), control1: CGPoint(x: len * 0.3, y: -len * 0.34), control2: CGPoint(x: len * 0.8, y: -len * 0.26))
+                cg.addCurve(to: .zero, control1: CGPoint(x: len * 0.8, y: len * 0.26), control2: CGPoint(x: len * 0.3, y: len * 0.34))
+                cg.fillPath()
+                cg.setStrokeColor(RetroHDMath.cgRGB255(164, 236, 132, 0.28)); cg.setLineWidth(1.4)
+                cg.move(to: .zero); cg.addLine(to: CGPoint(x: len * 0.94, y: 0)); cg.strokePath()
+                cg.restoreGState()
+            }
+            drawLeaf(-20, 28, 0.28, u * 0.48, RetroHDMath.cgRGB255(22, 82, 46))
+            drawLeaf(-12, 118, 0.58, u * 0.42, RetroHDMath.cgRGB255(31, 106, 58))
+            drawLeaf(w + 20, 44, .pi - 0.34, u * 0.48, RetroHDMath.cgRGB255(20, 74, 42))
+            drawLeaf(w * 0.08, h + 10, -1.08, u * 0.48, RetroHDMath.cgRGB255(13, 58, 32))
+            drawLeaf(w * 0.22, h + 14, -1.35, u * 0.38, RetroHDMath.cgRGB255(21, 78, 44))
+            drawLeaf(w * 0.90, h + 10, -2.02, u * 0.48, RetroHDMath.cgRGB255(13, 58, 32))
+
+            let bflies: [(Bool, Double, Double, CGFloat, Double, Double)] = [
+                (true,  0.24, 0.44, 0.072, 0.052, 0.2), (false, 0.68, 0.34, 0.062, 0.044, 1.7),
+                (true,  0.46, 0.62, 0.078, 0.058, 3.1), (false, 0.32, 0.24, 0.054, 0.038, 4.5),
+                (true,  0.80, 0.54, 0.064, 0.048, 5.8), (false, 0.14, 0.68, 0.052, 0.042, 2.4)
+            ]
+            for bf in bflies {
+                let rawX = (bf.1 + t * bf.4).truncatingRemainder(dividingBy: 1.24)
+                let bx = CGFloat((rawX < 0 ? rawX + 1.24 : rawX) - 0.12) * w
+                let by = CGFloat(bf.2 + sin(t * 2.2 + bf.5) * 0.08) * h
+                let sz = u * bf.3
+                let flap = CGFloat(0.28 + 0.72 * abs(sin(t * 8.5 + bf.5)))
+                cg.saveGState(); cg.translateBy(x: bx, y: by); cg.rotate(by: CGFloat(sin(t * 2.2 + bf.5) * 0.25))
+                let stops: [(CGFloat, CGColor)] = bf.0
+                    ? [(0.0, RetroHDMath.cgRGB255(140,248,255)), (0.55, RetroHDMath.cgRGB255(24,118,242)), (0.86, RetroHDMath.cgRGB255(16,24,46)), (1.0, RetroHDMath.cgRGB255(9,12,20))]
+                    : [(0.0, RetroHDMath.cgRGB255(255,228,72)), (0.55, RetroHDMath.cgRGB255(240,104,24)), (0.86, RetroHDMath.cgRGB255(24,16,12)), (1.0, RetroHDMath.cgRGB255(12,8,6))]
+                for side: CGFloat in [-1, 1] {
+                    cg.saveGState(); cg.scaleBy(x: side * flap, y: 1)
+                    if let wg = RetroHDMath.makeLinearGradient(stops) {
+                        for (wx, wy, rx, ry, rot) in [(sz * 0.42, -sz * 0.24, sz * 0.48, sz * 0.35, CGFloat(-0.35)), (sz * 0.32, sz * 0.24, sz * 0.36, sz * 0.29, CGFloat(0.35))] {
+                            cg.saveGState(); cg.translateBy(x: wx, y: wy); cg.rotate(by: rot)
+                            cg.addEllipse(in: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2)); cg.clip()
+                            cg.drawRadialGradient(wg, startCenter: CGPoint(x: -rx * 0.15, y: 0), startRadius: sz * 0.05, endCenter: .zero, endRadius: sz * 0.72, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                            cg.restoreGState()
+                        }
+                    }
+                    cg.restoreGState()
+                }
+                cg.setFillColor(RetroHDMath.cgRGB255(22, 20, 24))
+                cg.fillEllipse(in: CGRect(x: -sz * 0.07, y: -sz * 0.34, width: sz * 0.14, height: sz * 0.68))
+                cg.restoreGState()
+            }
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 27. Hi-Def Plus! 95 Da Vinci (Aged Parchment, Vitruvian Ornithopter & Inked Gears)
+
+    private static func getDaVinciBg() -> CGImage? {
+        cacheLock.lock()
+        if let img = davinciBgImg { cacheLock.unlock(); return img }
+        cacheLock.unlock()
+
+        let rw = 480, rh = 270
+        var words = [UInt32](repeating: 0, count: rw * rh)
+        for y in 0..<rh {
+            let ny = Double(y) / Double(rh)
+            for x in 0..<rw {
+                let nx = Double(x) / Double(rw)
+                let stain = RetroHDMath.fbm(nx * 5.2 + 1.1, ny * 5.2 + 2.3, octaves: 4)
+                let fiber = (RetroHDMath.hash2(x, y) - 0.5) * 12.0
+                let vig = 1.0 - pow(hypot(nx - 0.5, ny - 0.5) * 1.15, 2.2) * 0.48
+                words[y * rw + x] = RetroPixelBuffer.rgba(
+                    Int((212.0 + stain * 36.0 + fiber) * vig),
+                    Int((180.0 + stain * 32.0 + fiber * 0.9) * vig),
+                    Int((128.0 + stain * 24.0 + fiber * 0.7) * vig),
+                    255
+                )
+            }
+        }
+        let img = RetroHDMath.makeImage(width: rw, height: rh, words: words, smooth: true)
+        cacheLock.lock(); davinciBgImg = img; cacheLock.unlock()
+        return img
+    }
+
+    private static func drawPlusDaVinci(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 7.0, w = size.width, h = size.height, u = min(w, h)
+        let bg = getDaVinciBg()
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg { RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(origin: .zero, size: size), smooth: true) }
+            cg.setStrokeColor(RetroHDMath.cgRGB255(92, 58, 28, 0.16)); cg.setLineWidth(1.0)
+            for i in 1..<16 {
+                let ly = (CGFloat(i) / 16.0) * h
+                cg.move(to: CGPoint(x: w * 0.06, y: ly)); cg.addLine(to: CGPoint(x: w * 0.94, y: ly))
+            }
+            cg.strokePath()
+
+            let cx = w * 0.50, cy = h * 0.50, rad = u * 0.34
+            cg.setStrokeColor(RetroHDMath.cgRGB255(68, 38, 16, 0.78)); cg.setLineWidth(max(1.5, u * 0.0028))
+            cg.strokeEllipse(in: CGRect(x: cx - rad, y: cy - rad, width: rad * 2, height: rad * 2))
+            cg.stroke(CGRect(x: cx - rad * 0.82, y: cy - rad * 0.70, width: rad * 1.64, height: rad * 1.64))
+
+            let flap = CGFloat(sin(t * 1.8) * 0.24)
+            for side: CGFloat in [-1, 1] {
+                cg.saveGState(); cg.translateBy(x: cx, y: cy - rad * 0.04); cg.scaleBy(x: side, y: 1); cg.rotate(by: flap)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(56, 30, 12, 0.85)); cg.setLineWidth(max(1.8, u * 0.0034))
+                cg.move(to: .zero); cg.addQuadCurve(to: CGPoint(x: rad * 0.96, y: -rad * 0.06), control: CGPoint(x: rad * 0.48, y: -rad * 0.34)); cg.strokePath()
+                cg.setLineWidth(max(1.0, u * 0.0020))
+                for rib in 1...5 {
+                    let f = CGFloat(rib) / 5.0
+                    cg.move(to: CGPoint(x: rad * 0.48 * f, y: -rad * 0.16 * f))
+                    cg.addLine(to: CGPoint(x: rad * (0.28 + f * 0.64), y: rad * (0.34 - f * 0.14)))
+                }
+                cg.strokePath(); cg.restoreGState()
+            }
+
+            func drawGear(_ gx: CGFloat, _ gy: CGFloat, _ gr: CGFloat, _ teeth: Int, _ ang: CGFloat) {
+                cg.saveGState(); cg.translateBy(x: gx, y: gy); cg.rotate(by: ang)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(78, 44, 18, 0.76)); cg.setLineWidth(max(1.3, u * 0.0024))
+                cg.beginPath()
+                for i in 0..<(teeth * 2) {
+                    let a = (CGFloat(i) / CGFloat(teeth * 2)) * .pi * 2.0
+                    let rr = i % 2 == 0 ? gr : gr * 0.82
+                    let pt = CGPoint(x: cos(a) * rr, y: sin(a) * rr)
+                    if i == 0 { cg.move(to: pt) } else { cg.addLine(to: pt) }
+                }
+                cg.closePath(); cg.strokePath()
+                cg.strokeEllipse(in: CGRect(x: -gr * 0.56, y: -gr * 0.56, width: gr * 1.12, height: gr * 1.12))
+                for k in 0..<4 {
+                    let a = (CGFloat(k) / 4.0) * .pi * 2.0
+                    cg.move(to: .zero); cg.addLine(to: CGPoint(x: cos(a) * gr * 0.56, y: sin(a) * gr * 0.56))
+                }
+                cg.strokePath(); cg.restoreGState()
+            }
+            drawGear(w * 0.18, h * 0.30, u * 0.12, 12, CGFloat(t * 0.45))
+            drawGear(w * 0.24, h * 0.51, u * 0.08, 8, CGFloat(-t * 0.68))
+            drawGear(w * 0.82, h * 0.68, u * 0.13, 14, CGFloat(-t * 0.38))
+            drawGear(w * 0.78, h * 0.45, u * 0.08, 9, CGFloat(t * 0.59))
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 28. Hi-Def Plus! 95 Science (Glowing DNA Helix, Rutherford Atom & Oscilloscope)
+
+    private static func drawPlusScience(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 9.5, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(10,31,58)), (0.55, RetroHDMath.cgRGB255(5,16,34)), (1.0, RetroHDMath.cgRGB255(2,6,16))]) {
+                cg.drawRadialGradient(bg, startCenter: CGPoint(x: w * 0.5, y: h * 0.5), startRadius: u * 0.05, endCenter: CGPoint(x: w * 0.5, y: h * 0.5), endRadius: max(w, h) * 0.8, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            let step = max(24.0, u * 0.065)
+            cg.setStrokeColor(RetroHDMath.cgRGB255(56, 152, 232, 0.10)); cg.setLineWidth(1.0)
+            var gx: CGFloat = 0
+            while gx < w { cg.move(to: CGPoint(x: gx, y: 0)); cg.addLine(to: CGPoint(x: gx, y: h)); gx += step }
+            var gy: CGFloat = 0
+            while gy < h { cg.move(to: CGPoint(x: 0, y: gy)); cg.addLine(to: CGPoint(x: w, y: gy)); gy += step }
+            cg.strokePath()
+
+            cg.saveGState(); cg.setBlendMode(.plusLighter)
+            let dnaX = w * 0.24, dnaR = u * 0.088
+            for i in 0..<24 {
+                let f = Double(i) / 23.0
+                let py = h * CGFloat(0.08 + f * 0.84)
+                let ph = f * .pi * 4.2 + t * 1.45
+                let x1 = dnaX + CGFloat(sin(ph)) * dnaR, x2 = dnaX - CGFloat(sin(ph)) * dnaR
+                let depth = cos(ph)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(96, 212, 255, 0.30 + abs(depth) * 0.35)); cg.setLineWidth(2.0)
+                cg.move(to: CGPoint(x: x1, y: py)); cg.addLine(to: CGPoint(x: x2, y: py)); cg.strokePath()
+                let r1 = u * CGFloat(0.011 + (depth > 0 ? 0.005 : 0)), r2 = u * CGFloat(0.011 + (depth < 0 ? 0.005 : 0))
+                cg.setFillColor(RetroHDMath.cgRGB255(68, 228, 255, 0.92)); cg.fillEllipse(in: CGRect(x: x1 - r1, y: py - r1, width: r1 * 2, height: r1 * 2))
+                cg.setFillColor(RetroHDMath.cgRGB255(255, 118, 212, 0.92)); cg.fillEllipse(in: CGRect(x: x2 - r2, y: py - r2, width: r2 * 2, height: r2 * 2))
+            }
+
+            let ax = w * 0.64, ay = h * 0.44, ar = u * 0.22
+            for k in 0..<3 {
+                let tilt = CGFloat(Double(k) * (.pi / 3.0) + t * 0.18)
+                cg.saveGState(); cg.translateBy(x: ax, y: ay); cg.rotate(by: tilt)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(86, 198, 255, 0.45)); cg.setLineWidth(2.0)
+                cg.strokeEllipse(in: CGRect(x: -ar, y: -ar * 0.36, width: ar * 2, height: ar * 0.72))
+                let ea = t * (2.6 + Double(k) * 0.5) + Double(k) * 2.1
+                let ex = CGFloat(cos(ea)) * ar, ey = CGFloat(sin(ea)) * ar * 0.36
+                if let eg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGBA(1,1,1,1)), (0.4, RetroHDMath.cgRGB255(68,224,255,0.85)), (1.0, RetroHDMath.cgRGB255(40,140,255,0))]) {
+                    cg.drawRadialGradient(eg, startCenter: CGPoint(x: ex, y: ey), startRadius: 0, endCenter: CGPoint(x: ex, y: ey), endRadius: u * 0.024, options: [])
+                }
+                cg.restoreGState()
+            }
+            if let ng = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,244,192,0.95)), (0.35, RetroHDMath.cgRGB255(255,152,54,0.68)), (1.0, RetroHDMath.cgRGB255(255,68,24,0))]) {
+                cg.drawRadialGradient(ng, startCenter: CGPoint(x: ax, y: ay), startRadius: 1, endCenter: CGPoint(x: ax, y: ay), endRadius: u * 0.075, options: [.drawsBeforeStartLocation])
+            }
+
+            cg.setStrokeColor(RetroHDMath.cgRGB255(72, 255, 152, 0.85)); cg.setLineWidth(2.4)
+            cg.beginPath()
+            for s in 0...64 {
+                let f = Double(s) / 64.0
+                let ox = w * CGFloat(0.68 + f * 0.26)
+                let oy = h * 0.78 + CGFloat(sin(f * 16.0 - t * 6.0) * sin(f * .pi)) * u * 0.055
+                if s == 0 { cg.move(to: CGPoint(x: ox, y: oy)) } else { cg.addLine(to: CGPoint(x: ox, y: oy)) }
+            }
+            cg.strokePath(); cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 29. Hi-Def Plus! 95 60s (Real-Time Fillmore Psychedelic Liquid-Oil Projection Shader)
+
+    private static func drawPlusSixties(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 7.2
+        let bw = 150, bh = 84
+        let aspect = Double(bw) / Double(bh)
+        for y in 0..<bh {
+            let ny = (Double(y) / Double(bh) - 0.5) * 2.0
+            for x in 0..<bw {
+                let nx = (Double(x) / Double(bw) - 0.5) * 2.0 * aspect
+                let qx = RetroHDMath.fbm(nx * 1.45 + t * 0.28, ny * 1.45 - t * 0.22, octaves: 3) * 2.4
+                let qy = RetroHDMath.fbm(nx * 1.45 - t * 0.24 + 5.2, ny * 1.45 + t * 0.26 + 1.3, octaves: 3) * 2.4
+                let v = RetroHDMath.fbm(nx * 1.3 + qx + sin(t * 0.35) * 0.6, ny * 1.3 + qy + cos(t * 0.3) * 0.6, octaves: 3)
+                let phase = v * 9.5 + hypot(nx * 0.65, ny * 0.65) * 2.8 - t * 0.9
+                let s1 = 0.5 + 0.5 * sin(phase)
+                let s2 = 0.5 + 0.5 * sin(phase + 2.094)
+                let s3 = 0.5 + 0.5 * sin(phase + 4.188)
+                let ring = pow(max(0.0, 1.0 - abs(sin(phase * 1.5)) * 4.2), 2.0)
+                sixtiesWords[y * bw + x] = RetroPixelBuffer.rgba(
+                    Int(36.0 + s1 * 218.0 + ring * 45.0),
+                    Int(14.0 + s2 * 188.0 + ring * 38.0),
+                    Int(52.0 + s3 * 202.0 + ring * 26.0),
+                    255
+                )
+            }
+        }
+        guard let img = RetroHDMath.makeImage(width: bw, height: bh, words: sixtiesWords, smooth: true) else { return }
+        ctx.withCGContext { cg in
+            RetroHDMath.drawImageTopDown(cg, img, in: CGRect(origin: .zero, size: size), smooth: true)
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 30. Hi-Def Win98 Flying Flag (3D Undulating 4-Pane Glossy Cloth Flag)
+
+    private static func drawWin98Flag(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 13.5, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(11,26,54)), (0.55, RetroHDMath.cgRGB255(4,10,24)), (1.0, RetroHDMath.cgRGB255(0,2,8))]) {
+                cg.drawRadialGradient(bg, startCenter: CGPoint(x: w * 0.52, y: h * 0.48), startRadius: u * 0.05, endCenter: CGPoint(x: w * 0.5, y: h * 0.5), endRadius: max(w, h) * 0.78, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            let panes: [(r: Int, c: Int, rgb: (Double, Double, Double))] = [
+                (0, 0, (236, 62, 42)), (0, 1, (72, 198, 76)),
+                (1, 0, (48, 146, 248)), (1, 1, (252, 204, 38))
+            ]
+            let fw = u * 0.56, fh = u * 0.44
+            let ox = w * 0.52 - fw * 0.46, oy = h * 0.50 - fh * 0.50
+
+            for i in 0..<16 {
+                let f = Double(i) / 15.0
+                let tx = ox - u * CGFloat(0.04 + f * 0.34)
+                let ty = oy + fh * CGFloat(0.12 + Double((i * 37) % 76) * 0.01) + CGFloat(sin(t * 2.8 - f * 4.5)) * u * 0.035
+                let sz = u * CGFloat(0.036 - f * 0.022)
+                let pc = panes[i % 4].rgb
+                cg.setFillColor(RetroHDMath.cgRGB255(Int(pc.0), Int(pc.1), Int(pc.2), (1.0 - f) * 0.72))
+                cg.fill(CGRect(x: tx, y: ty, width: sz, height: sz))
+            }
+
+            let gap = u * 0.022
+            let pw = (fw - gap) * 0.5, ph = (fh - gap) * 0.5
+            let cols = 18
+            for p in panes {
+                let bx0 = ox + CGFloat(p.c) * (pw + gap), by0 = oy + CGFloat(p.r) * (ph + gap)
+                for s in 0..<cols {
+                    let f0 = CGFloat(s) / CGFloat(cols), f1 = CGFloat(s + 1) / CGFloat(cols)
+                    let x0 = bx0 + f0 * pw, x1 = bx0 + f1 * pw
+                    let gx0 = Double((x0 - ox) / fw), gx1 = Double((x1 - ox) / fw)
+                    let w0 = CGFloat(sin(gx0 * 5.2 - t * 3.4)) * u * 0.042
+                    let w1 = CGFloat(sin(gx1 * 5.2 - t * 3.4)) * u * 0.042
+                    let slope = cos(((gx0 + gx1) * 0.5) * 5.2 - t * 3.4)
+                    let shade = RetroHDMath.clamp(0.76 + slope * 0.34, 0.36, 1.24)
+                    let spec = pow(max(0.0, slope), 5.0) * 78.0
+                    cg.setFillColor(RetroHDMath.cgRGB255(Int(p.rgb.0 * shade + spec), Int(p.rgb.1 * shade + spec), Int(p.rgb.2 * shade + spec)))
+                    cg.beginPath()
+                    cg.move(to: CGPoint(x: x0, y: by0 + w0)); cg.addLine(to: CGPoint(x: x1 + 0.8, y: by0 + w1))
+                    cg.addLine(to: CGPoint(x: x1 + 0.8, y: by0 + ph + w1)); cg.addLine(to: CGPoint(x: x0, y: by0 + ph + w0))
+                    cg.closePath(); cg.fillPath()
+                }
+            }
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 31. Hi-Def Win98 Leaves (3D Tumbling Veined Autumn Maple Leaves)
+
+    private static func drawWin98Leaves(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let t = elapsed * 8.5, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let bg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(28,18,13)), (0.55, RetroHDMath.cgRGB255(52,30,18)), (1.0, RetroHDMath.cgRGB255(22,12,8))]) {
+                cg.drawLinearGradient(bg, start: .zero, end: CGPoint(x: 0, y: h), options: [])
+            }
+            if let sun = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,194,92,0.26)), (1.0, RetroHDMath.cgRGB255(255,140,40,0))]) {
+                cg.drawRadialGradient(sun, startCenter: CGPoint(x: w * 0.72, y: h * 0.25), startRadius: 2, endCenter: CGPoint(x: w * 0.72, y: h * 0.25), endRadius: u * 0.55, options: [.drawsBeforeStartLocation])
+            }
+            let pals: [(CGColor, CGColor)] = [
+                (RetroHDMath.cgRGB255(242,86,36), RetroHDMath.cgRGB255(152,26,12)),
+                (RetroHDMath.cgRGB255(255,184,40), RetroHDMath.cgRGB255(184,88,12)),
+                (RetroHDMath.cgRGB255(224,52,40), RetroHDMath.cgRGB255(110,16,16)),
+                (RetroHDMath.cgRGB255(242,138,36), RetroHDMath.cgRGB255(156,62,12))
+            ]
+            let count = density == .low ? 16 : (density == .high ? 36 : 26)
+            var r = RetroRNG(seed: 0x981E_AF01)
+            for i in 0..<count {
+                let x0 = r.nextUnit(), y0 = r.nextUnit(), spd = 0.055 + r.nextUnit() * 0.075, ph = r.nextUnit() * .pi * 2.0
+                let sz = u * CGFloat(0.028 + r.nextUnit() * 0.036)
+                let rawX = (x0 + sin(t * 0.9 + ph) * 0.08 + t * 0.022).truncatingRemainder(dividingBy: 1.16)
+                let px = CGFloat(rawX < 0 ? rawX + 1.16 : rawX) * w - w * 0.08
+                let rawY = (y0 + t * spd).truncatingRemainder(dividingBy: 1.18)
+                let py = CGFloat(rawY < 0 ? rawY + 1.18 : rawY) * h - h * 0.09
+                let rot = CGFloat(t * (0.8 + Double(i % 3) * 0.35) + ph)
+                let flip = CGFloat(0.32 + 0.68 * abs(cos(t * 1.4 + ph)))
+                let (c0, c1) = pals[i % pals.count]
+
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 0, y: sz * 0.65))
+                p.addLine(to: CGPoint(x: -sz * 0.25, y: sz * 0.22)); p.addLine(to: CGPoint(x: -sz * 0.78, y: sz * 0.34)); p.addLine(to: CGPoint(x: -sz * 0.44, y: -sz * 0.04))
+                p.addLine(to: CGPoint(x: -sz * 0.88, y: -sz * 0.36)); p.addLine(to: CGPoint(x: -sz * 0.28, y: -sz * 0.34)); p.addLine(to: CGPoint(x: 0, y: -sz * 0.92))
+                p.addLine(to: CGPoint(x: sz * 0.28, y: -sz * 0.34)); p.addLine(to: CGPoint(x: sz * 0.88, y: -sz * 0.36)); p.addLine(to: CGPoint(x: sz * 0.44, y: -sz * 0.04))
+                p.addLine(to: CGPoint(x: sz * 0.78, y: sz * 0.34)); p.addLine(to: CGPoint(x: sz * 0.25, y: sz * 0.22)); p.closeSubpath()
+
+                cg.saveGState(); cg.translateBy(x: px, y: py); cg.rotate(by: rot); cg.scaleBy(x: 1, y: flip)
+                cg.saveGState(); cg.addPath(p); cg.clip()
+                if let lg = RetroHDMath.makeLinearGradient([(0.0, c0), (1.0, c1)]) {
+                    cg.drawLinearGradient(lg, start: CGPoint(x: -sz, y: -sz), end: CGPoint(x: sz, y: sz), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                cg.restoreGState()
+                cg.setStrokeColor(RetroHDMath.cgRGB255(255, 224, 152, 0.35)); cg.setLineWidth(max(0.8, sz * 0.04))
+                cg.move(to: CGPoint(x: 0, y: sz * 0.95)); cg.addLine(to: CGPoint(x: 0, y: -sz * 0.78))
+                cg.move(to: .zero); cg.addLine(to: CGPoint(x: -sz * 0.66, y: -sz * 0.26))
+                cg.move(to: .zero); cg.addLine(to: CGPoint(x: sz * 0.66, y: -sz * 0.26))
+                cg.strokePath(); cg.restoreGState()
+            }
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 32. Hi-Def Win98 Sci-Fi (Orbital Earth Limb & Spinning Ring Station)
+
+    private static func drawWin98SciFi(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 7.5, w = size.width, h = size.height, u = min(w, h)
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            cg.setFillColor(RetroHDMath.cgRGB255(2, 4, 11)); cg.fill(CGRect(origin: .zero, size: size))
+            var sr = RetroRNG(seed: 0x5C1F_1998)
+            for _ in 0..<160 {
+                cg.setFillColor(RetroHDMath.cgRGB255(218, 234, 255, 0.25 + sr.nextUnit() * 0.72))
+                cg.fill(CGRect(x: CGFloat(sr.nextUnit()) * w, y: CGFloat(sr.nextUnit()) * h * 0.75, width: 1.5, height: 1.5))
+            }
+
+            let ex = w * 0.50, ey = h * 2.15, er = h * 1.48
+            if let atmo = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(120,212,255,0.92)), (0.38, RetroHDMath.cgRGB255(42,132,255,0.42)), (1.0, RetroHDMath.cgRGB255(12,48,128,0))]) {
+                cg.drawRadialGradient(atmo, startCenter: CGPoint(x: ex, y: ey), startRadius: er * 0.97, endCenter: CGPoint(x: ex, y: ey), endRadius: er * 1.07, options: [.drawsBeforeStartLocation])
+            }
+            cg.saveGState(); cg.addEllipse(in: CGRect(x: ex - er, y: ey - er, width: er * 2, height: er * 2)); cg.clip()
+            if let eg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(56,148,230)), (0.55, RetroHDMath.cgRGB255(16,64,132)), (1.0, RetroHDMath.cgRGB255(4,18,44))]) {
+                cg.drawRadialGradient(eg, startCenter: CGPoint(x: ex - er * 0.12, y: ey - er * 0.95), startRadius: er * 0.04, endCenter: CGPoint(x: ex, y: ey), endRadius: er, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+
+            let sx = w * 0.50 + CGFloat(sin(t * 0.35)) * w * 0.04, sy = h * 0.38 + CGFloat(cos(t * 0.42)) * h * 0.03
+            let sr2 = u * 0.22
+            cg.saveGState(); cg.translateBy(x: sx, y: sy); cg.rotate(by: -0.22)
+            cg.saveGState(); cg.scaleBy(x: 1, y: 0.34)
+            cg.setStrokeColor(RetroHDMath.cgRGB255(188, 204, 224)); cg.setLineWidth(u * 0.022)
+            cg.strokeEllipse(in: CGRect(x: -sr2, y: -sr2, width: sr2 * 2, height: sr2 * 2))
+            cg.setStrokeColor(RetroHDMath.cgRGB255(72, 88, 114)); cg.setLineWidth(u * 0.008)
+            for k in 0..<4 {
+                let a = t * 0.65 + (Double(k) / 4.0) * .pi * 2.0
+                cg.move(to: .zero); cg.addLine(to: CGPoint(x: CGFloat(cos(a)) * sr2, y: CGFloat(sin(a)) * sr2))
+            }
+            cg.strokePath()
+            for p in 0..<16 {
+                let a = t * 0.65 + (Double(p) / 16.0) * .pi * 2.0
+                cg.setFillColor(p % 3 == 0 ? RetroHDMath.cgRGB255(130, 244, 255) : RetroHDMath.cgRGB255(255, 230, 156))
+                let pr = u * 0.0045
+                cg.fillEllipse(in: CGRect(x: CGFloat(cos(a)) * sr2 - pr, y: CGFloat(sin(a)) * sr2 - pr, width: pr * 2, height: pr * 2))
+            }
+            cg.restoreGState()
+
+            let hub = CGPath(roundedRect: CGRect(x: -u * 0.026, y: -u * 0.12, width: u * 0.052, height: u * 0.24), cornerWidth: u * 0.012, cornerHeight: u * 0.012, transform: nil)
+            cg.saveGState(); cg.addPath(hub); cg.clip()
+            if let hg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(230,240,252)), (0.5, RetroHDMath.cgRGB255(124,146,172)), (1.0, RetroHDMath.cgRGB255(38,50,68))]) {
+                cg.drawLinearGradient(hg, start: CGPoint(x: -u * 0.03, y: 0), end: CGPoint(x: u * 0.03, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+            cg.setFillColor(RetroHDMath.cgRGB255(24, 70, 140)); cg.setStrokeColor(RetroHDMath.cgRGB255(98, 168, 240)); cg.setLineWidth(1.2)
+            for rect in [CGRect(x: -sr2 * 1.45, y: -u * 0.03, width: sr2 * 0.45, height: u * 0.06), CGRect(x: sr2 * 1.00, y: -u * 0.03, width: sr2 * 0.45, height: u * 0.06)] {
+                cg.fill(rect); cg.stroke(rect)
+            }
+            let bk = 0.3 + 0.7 * (0.5 + 0.5 * sin(t * 5.0))
+            cg.setFillColor(RetroHDMath.cgRGB255(255, 76, 56, bk))
+            cg.fillEllipse(in: CGRect(x: -u * 0.008, y: -u * 0.138, width: u * 0.016, height: u * 0.016))
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 33. Hi-Def After Dark Bad Dog (Backyard Lawn, Doghouse, Holes & Bounding Terrier)
+
+    private static func drawAdBadDog(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 11.0, w = size.width, h = size.height, u = min(w, h), fenceY = h * 0.34
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            if let sky = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(44,130,220)), (1.0, RetroHDMath.cgRGB255(184,228,255))]) {
+                cg.saveGState(); cg.clip(to: CGRect(x: 0, y: 0, width: w, height: fenceY))
+                cg.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: fenceY), options: [])
+                cg.restoreGState()
+            }
+            cg.setFillColor(RetroHDMath.cgRGBA(1, 1, 1, 0.88))
+            for c in 0..<3 {
+                let rawX = (Double(c) * 0.36 + t * 0.015).truncatingRemainder(dividingBy: 1.24)
+                let cx = CGFloat((rawX < 0 ? rawX + 1.24 : rawX) - 0.12) * w, cy = h * CGFloat(0.10 + Double(c % 2) * 0.05)
+                cg.fillEllipse(in: CGRect(x: cx - u * 0.044, y: cy - u * 0.044, width: u * 0.088, height: u * 0.088))
+                cg.fillEllipse(in: CGRect(x: cx - u * 0.002, y: cy - u * 0.050, width: u * 0.076, height: u * 0.076))
+                cg.fillEllipse(in: CGRect(x: cx - u * 0.068, y: cy - u * 0.028, width: u * 0.064, height: u * 0.064))
+            }
+
+            let plankW = max(16.0, u * 0.058)
+            var x: CGFloat = 0
+            while x < w + plankW {
+                let shade = 0.86 + Double((Int(x) * 17) % 15) * 0.016
+                cg.setFillColor(RetroHDMath.cgRGB255(Int(182.0 * shade), Int(128.0 * shade), Int(74.0 * shade)))
+                cg.fill(CGRect(x: x, y: fenceY - u * 0.16, width: plankW - 1.5, height: u * 0.20))
+                cg.setFillColor(RetroHDMath.cgRGB255(92, 59, 30))
+                cg.fill(CGRect(x: x + plankW - 1.5, y: fenceY - u * 0.16, width: 1.5, height: u * 0.20))
+                x += plankW
+            }
+
+            if let lawn = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(92,180,66)), (0.45, RetroHDMath.cgRGB255(66,148,46)), (1.0, RetroHDMath.cgRGB255(38,100,26))]) {
+                cg.saveGState(); cg.clip(to: CGRect(x: 0, y: fenceY, width: w, height: h - fenceY))
+                cg.drawLinearGradient(lawn, start: CGPoint(x: 0, y: fenceY), end: CGPoint(x: 0, y: h), options: [])
+                cg.restoreGState()
+            }
+            cg.setFillColor(RetroHDMath.cgRGB255(255, 255, 200, 0.06))
+            for s in stride(from: 0, to: 6, by: 2) {
+                cg.fill(CGRect(x: 0, y: fenceY + CGFloat(s) / 6.0 * (h - fenceY), width: w, height: (h - fenceY) / 6.0))
+            }
+
+            // Red wooden doghouse
+            let dhx = w * 0.78, dhy = fenceY + u * 0.09, dhs = u * 0.17
+            cg.setFillColor(RetroHDMath.cgRGB255(18, 44, 12, 0.36))
+            cg.fillEllipse(in: CGRect(x: dhx - dhs * 0.64, y: dhy + dhs * 0.26, width: dhs * 1.44, height: dhs * 0.36))
+            cg.setFillColor(RetroHDMath.cgRGB255(200, 50, 38)); cg.fill(CGRect(x: dhx - dhs * 0.48, y: dhy - dhs * 0.16, width: dhs * 0.96, height: dhs * 0.62))
+            cg.setFillColor(RetroHDMath.cgRGB255(152, 32, 24)); cg.fill(CGRect(x: dhx + dhs * 0.16, y: dhy - dhs * 0.16, width: dhs * 0.32, height: dhs * 0.62))
+            cg.setFillColor(RetroHDMath.cgRGB255(94, 54, 28))
+            cg.beginPath(); cg.move(to: CGPoint(x: dhx - dhs * 0.62, y: dhy - dhs * 0.12)); cg.addLine(to: CGPoint(x: dhx, y: dhy - dhs * 0.56)); cg.addLine(to: CGPoint(x: dhx + dhs * 0.62, y: dhy - dhs * 0.12)); cg.closePath(); cg.fillPath()
+            cg.setFillColor(RetroHDMath.cgRGB255(24, 13, 10))
+            cg.beginPath()
+            cg.addArc(center: CGPoint(x: dhx - dhs * 0.10, y: dhy + dhs * 0.18), radius: dhs * 0.20, startAngle: .pi, endAngle: 0, clockwise: false)
+            cg.addLine(to: CGPoint(x: dhx + dhs * 0.10, y: dhy + dhs * 0.46)); cg.addLine(to: CGPoint(x: dhx - dhs * 0.30, y: dhy + dhs * 0.46)); cg.closePath(); cg.fillPath()
+            cg.setFillColor(RetroHDMath.cgRGB255(255, 244, 216)); cg.fill(CGRect(x: dhx - dhs * 0.22, y: dhy - dhs * 0.26, width: dhs * 0.28, height: dhs * 0.08))
+
+            let holes: [(CGFloat, CGFloat)] = [(0.22, 0.56), (0.64, 0.72), (0.42, 0.82)]
+            for (hi, hole) in holes.enumerated() {
+                cg.setFillColor(RetroHDMath.cgRGB255(90, 58, 30))
+                cg.fillEllipse(in: CGRect(x: w * hole.0 - u * 0.072, y: h * hole.1 - u * 0.012, width: u * 0.144, height: u * 0.064))
+                cg.setFillColor(RetroHDMath.cgRGB255(34, 19, 8))
+                cg.fillEllipse(in: CGRect(x: w * hole.0 - u * 0.052, y: h * hole.1 - u * 0.024, width: u * 0.104, height: u * 0.048))
+                if hi == 0 {
+                    cg.setStrokeColor(RetroHDMath.cgRGB255(248, 244, 232)); cg.setLineWidth(u * 0.012); cg.setLineCap(.round)
+                    cg.move(to: CGPoint(x: w * hole.0 + u * 0.03, y: h * hole.1 + u * 0.01))
+                    cg.addLine(to: CGPoint(x: w * hole.0 + u * 0.08, y: h * hole.1 - u * 0.015)); cg.strokePath()
+                }
+            }
+
+            let cycle = (t * 0.32).truncatingRemainder(dividingBy: 1.0)
+            let dx = w * CGFloat(0.18 + sin(cycle * .pi * 2.0) * 0.28 + 0.30)
+            let dir: CGFloat = cos(cycle * .pi * 2.0) >= 0 ? 1.0 : -1.0
+            let dy = h * CGFloat(0.62 + sin(cycle * .pi * 4.0) * 0.09)
+            let hop = CGFloat(abs(sin(t * 7.5))) * u * 0.024
+            let sz = u * 0.118
+
+            cg.setFillColor(RetroHDMath.cgRGB255(18, 42, 12, 0.36))
+            cg.fillEllipse(in: CGRect(x: dx - sz * 0.70, y: dy + sz * 0.30, width: sz * 1.40, height: sz * 0.36))
+            for c in 0..<6 {
+                let age = (t * 3.8 + Double(c) * 0.21).truncatingRemainder(dividingBy: 1.0)
+                let cr = u * CGFloat(0.008 * (1.0 - age * 0.5))
+                let cx = dx - dir * (sz * 0.45 + CGFloat(age) * sz * 0.65)
+                let cy = dy + sz * 0.36 - CGFloat(sin(age * .pi)) * sz * 0.42
+                cg.setFillColor(RetroHDMath.cgRGB255(92, 56, 26, 1.0 - age))
+                cg.fillEllipse(in: CGRect(x: cx - cr, y: cy - cr, width: cr * 2, height: cr * 2))
+            }
+
+            cg.saveGState(); cg.translateBy(x: dx, y: dy - hop); cg.scaleBy(x: dir, y: 1)
+            let wag = CGFloat(sin(t * 16.0) * 0.35), legA = CGFloat(sin(t * 14.0)) * sz * 0.20
+            cg.setLineCap(.round)
+            cg.setStrokeColor(RetroHDMath.cgRGB255(242, 238, 230)); cg.setLineWidth(sz * 0.14)
+            cg.move(to: CGPoint(x: -sz * 0.52, y: -sz * 0.06)); cg.addLine(to: CGPoint(x: -sz * 0.74, y: -sz * 0.40 + wag * sz * 0.3)); cg.strokePath()
+            cg.setStrokeColor(RetroHDMath.cgRGB255(230, 224, 212)); cg.setLineWidth(sz * 0.16)
+            cg.move(to: CGPoint(x: -sz * 0.34, y: sz * 0.12)); cg.addLine(to: CGPoint(x: -sz * 0.38 - legA, y: sz * 0.48))
+            cg.move(to: CGPoint(x: sz * 0.32, y: sz * 0.12)); cg.addLine(to: CGPoint(x: sz * 0.36 + legA, y: sz * 0.48)); cg.strokePath()
+
+            let bodyRect = CGRect(x: -sz * 0.58, y: -sz * 0.31, width: sz * 1.16, height: sz * 0.62)
+            cg.saveGState(); cg.addEllipse(in: bodyRect); cg.clip()
+            if let bg2 = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGBA(1,1,1,1)), (1.0, RetroHDMath.cgRGB255(204,196,180))]) {
+                cg.drawLinearGradient(bg2, start: CGPoint(x: 0, y: -sz * 0.32), end: CGPoint(x: 0, y: sz * 0.28), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+            cg.setFillColor(RetroHDMath.cgRGB255(34, 36, 42)); cg.fillEllipse(in: CGRect(x: -sz * 0.31, y: -sz * 0.25, width: sz * 0.46, height: sz * 0.38))
+            cg.setStrokeColor(RetroHDMath.cgRGB255(220, 44, 40)); cg.setLineWidth(sz * 0.10)
+            cg.move(to: CGPoint(x: sz * 0.32, y: -sz * 0.22)); cg.addLine(to: CGPoint(x: sz * 0.42, y: sz * 0.12)); cg.strokePath()
+            cg.setFillColor(RetroHDMath.cgRGB255(248, 244, 238)); cg.fillEllipse(in: CGRect(x: sz * 0.25, y: -sz * 0.49, width: sz * 0.54, height: sz * 0.54))
+            cg.setFillColor(RetroHDMath.cgRGB255(32, 34, 40)); cg.fillEllipse(in: CGRect(x: sz * 0.30, y: -sz * 0.45, width: sz * 0.20, height: sz * 0.42))
+            cg.setFillColor(RetroHDMath.cgRGB255(22, 24, 30)); cg.fillEllipse(in: CGRect(x: sz * 0.71, y: -sz * 0.30, width: sz * 0.156, height: sz * 0.156))
+            cg.setFillColor(RetroHDMath.cgRGB255(18, 20, 26)); cg.fillEllipse(in: CGRect(x: sz * 0.534, y: -sz * 0.326, width: sz * 0.092, height: sz * 0.092))
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 34. Hi-Def After Dark Mowing Man (Stadium-Striped Lawn, Daisies & Bold Mower)
+
+    private static func drawAdMowingMan(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 11.0, w = size.width, h = size.height, u = min(w, h)
+        let rows = 7
+        let rowH = h / CGFloat(rows)
+        let progress = (2.62 + t * 0.22).truncatingRemainder(dividingBy: Double(rows))
+        let activeRow = Int(floor(progress))
+        let rowFrac = CGFloat(progress - Double(activeRow))
+        let goingRight = activeRow % 2 == 0
+        let mx = (goingRight ? rowFrac : 1.0 - rowFrac) * w
+        let my = CGFloat(activeRow) * rowH + rowH * 0.54
+
+        ctx.withCGContext { cg in
+            cg.setShouldAntialias(true)
+            for r in 0..<rows {
+                let y0 = CGFloat(r) * rowH
+                let mowed = r < activeRow
+                cg.setFillColor(mowed ? (r % 2 == 0 ? RetroHDMath.cgRGB255(102,186,72) : RetroHDMath.cgRGB255(80,162,56)) : RetroHDMath.cgRGB255(35,98,30))
+                cg.fill(CGRect(x: 0, y: y0, width: w, height: rowH + 1))
+                if r == activeRow {
+                    cg.setFillColor(r % 2 == 0 ? RetroHDMath.cgRGB255(102,186,72) : RetroHDMath.cgRGB255(80,162,56))
+                    if goingRight { cg.fill(CGRect(x: 0, y: y0, width: mx, height: rowH + 1)) }
+                    else { cg.fill(CGRect(x: mx, y: y0, width: w - mx, height: rowH + 1)) }
+                }
+                if mowed || r == activeRow {
+                    cg.setFillColor(RetroHDMath.cgRGB255(255, 255, 210, 0.08))
+                    cg.fill(CGRect(x: 0, y: y0, width: w, height: 2))
+                }
+            }
+
+            var dr = RetroRNG(seed: 0x30F1_4619)
+            for i in 0..<85 {
+                let fx = CGFloat(dr.nextUnit()) * w, fy = CGFloat(dr.nextUnit()) * h
+                let rIdx = Int(fy / rowH)
+                if rIdx < activeRow || (rIdx == activeRow && (goingRight ? fx < mx : fx > mx)) { continue }
+                if i % 3 == 0 {
+                    cg.setStrokeColor(RetroHDMath.cgRGB255(24, 76, 20)); cg.setLineWidth(1.5)
+                    cg.move(to: CGPoint(x: fx, y: fy + 4)); cg.addLine(to: CGPoint(x: fx - 3, y: fy - 4))
+                    cg.move(to: CGPoint(x: fx, y: fy + 4)); cg.addLine(to: CGPoint(x: fx + 3, y: fy - 5)); cg.strokePath()
+                } else {
+                    let r1 = u * 0.0085, r2 = u * 0.0042
+                    cg.setFillColor(RetroHDMath.cgRGBA(1, 1, 1, 1)); cg.fillEllipse(in: CGRect(x: fx - r1, y: fy - r1, width: r1 * 2, height: r1 * 2))
+                    cg.setFillColor(RetroHDMath.cgRGB255(255, 214, 50)); cg.fillEllipse(in: CGRect(x: fx - r2, y: fy - r2, width: r2 * 2, height: r2 * 2))
+                }
+            }
+
+            let dir: CGFloat = goingRight ? 1.0 : -1.0
+            for c in 0..<18 {
+                let age = (t * 4.8 + Double(c) * 0.14).truncatingRemainder(dividingBy: 1.0)
+                let cx = mx - dir * (u * 0.03 + CGFloat(age) * u * 0.11)
+                let cy = my - CGFloat(sin(age * .pi)) * u * 0.055 + CGFloat(c % 5 - 2) * 4.0
+                cg.setFillColor(RetroHDMath.cgRGB255(116, 224, 72, 1.0 - age))
+                cg.fill(CGRect(x: cx, y: cy, width: 4.5, height: 2.5))
+            }
+
+            let ms = u * 0.16, stride = CGFloat(sin(t * 11.0)) * ms * 0.14
+            cg.saveGState(); cg.translateBy(x: mx, y: my); cg.scaleBy(x: dir, y: 1)
+            cg.setFillColor(RetroHDMath.cgRGB255(12, 34, 10, 0.36))
+            cg.fillEllipse(in: CGRect(x: -ms * 0.87, y: ms * 0.06, width: ms * 1.44, height: ms * 0.36))
+            let deck = CGPath(roundedRect: CGRect(x: -ms * 0.22, y: -ms * 0.14, width: ms * 0.56, height: ms * 0.30), cornerWidth: 8, cornerHeight: 8, transform: nil)
+            cg.saveGState(); cg.addPath(deck); cg.clip()
+            if let dg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,77,60)), (1.0, RetroHDMath.cgRGB255(148,20,16))]) {
+                cg.drawLinearGradient(dg, start: CGPoint(x: 0, y: -ms * 0.16), end: CGPoint(x: 0, y: ms * 0.18), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+            cg.setFillColor(RetroHDMath.cgRGB255(50, 56, 66)); cg.fill(CGRect(x: -ms * 0.04, y: -ms * 0.24, width: ms * 0.22, height: ms * 0.12))
+            cg.setFillColor(RetroHDMath.cgRGB255(24, 26, 32))
+            let wr = ms * 0.10
+            cg.fillEllipse(in: CGRect(x: -ms * 0.12 - wr, y: ms * 0.18 - wr, width: wr * 2, height: wr * 2))
+            cg.fillEllipse(in: CGRect(x: ms * 0.24 - wr, y: ms * 0.18 - wr, width: wr * 2, height: wr * 2))
+            cg.setStrokeColor(RetroHDMath.cgRGB255(224, 232, 244)); cg.setLineWidth(max(2.0, ms * 0.04))
+            cg.move(to: CGPoint(x: -ms * 0.16, y: -ms * 0.08)); cg.addLine(to: CGPoint(x: -ms * 0.56, y: -ms * 0.42)); cg.strokePath()
+            cg.setStrokeColor(RetroHDMath.cgRGB255(30, 62, 134)); cg.setLineWidth(ms * 0.11); cg.setLineCap(.round)
+            cg.move(to: CGPoint(x: -ms * 0.64, y: -ms * 0.08)); cg.addLine(to: CGPoint(x: -ms * 0.68 - stride, y: ms * 0.22))
+            cg.move(to: CGPoint(x: -ms * 0.58, y: -ms * 0.08)); cg.addLine(to: CGPoint(x: -ms * 0.54 + stride, y: ms * 0.22)); cg.strokePath()
+            cg.setFillColor(RetroHDMath.cgRGB255(44, 100, 196))
+            cg.addPath(CGPath(roundedRect: CGRect(x: -ms * 0.76, y: -ms * 0.48, width: ms * 0.28, height: ms * 0.42), cornerWidth: 6, cornerHeight: 6, transform: nil)); cg.fillPath()
+            cg.setFillColor(RetroHDMath.cgRGB255(232, 172, 122)); cg.fillEllipse(in: CGRect(x: -ms * 0.76, y: -ms * 0.76, width: ms * 0.28, height: ms * 0.28))
+            cg.setFillColor(RetroHDMath.cgRGB255(236, 196, 92)); cg.fillEllipse(in: CGRect(x: -ms * 0.88, y: -ms * 0.80, width: ms * 0.52, height: ms * 0.16))
+            cg.setFillColor(RetroHDMath.cgRGB255(216, 172, 66))
+            cg.beginPath(); cg.addArc(center: CGPoint(x: -ms * 0.62, y: -ms * 0.74), radius: ms * 0.14, startAngle: .pi, endAngle: 0, clockwise: false); cg.fillPath()
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 35. Hi-Def Demoscene Elevated 4K (Cached 2D Normal-Mapped Alpine Peaks & Valley Fog)
+
+    private static func getElevatedBg() -> CGImage? {
+        cacheLock.lock()
+        if let img = elevatedBgImg { cacheLock.unlock(); return img }
+        cacheLock.unlock()
+
+        let rw = 540, rh = 304
+        var words = [UInt32](repeating: 0, count: rw * rh)
+        let layers: [(freq: Double, baseY: Double, amp: Double, snow: Double, haze: Double, seed: Double)] = [
+            (2.6, 0.34, 0.24, 0.46, 0.58, 1.4),
+            (3.4, 0.44, 0.22, 0.52, 0.36, 4.9),
+            (4.4, 0.55, 0.20, 0.60, 0.18, 8.2),
+            (5.8, 0.70, 0.16, 0.68, 0.04, 12.6)
+        ]
+        let heights: [[Double]] = layers.map { L in
+            (0..<rw).map { x in
+                let nx = Double(x) / Double(rw)
+                return L.baseY + (1.0 - RetroHDMath.ridgedFbm(nx * L.freq + L.seed, L.seed * 0.3, octaves: 5)) * L.amp
+            }
+        }
+        let aspect = Double(rw) / Double(rh)
+        for y in 0..<rh {
+            let ny = Double(y) / Double(rh)
+            for x in 0..<rw {
+                let nx = Double(x) / Double(rw)
+                let sunD = hypot((nx - 0.56) * aspect, ny - 0.28)
+                let sg = exp(-sunD * 3.0)
+                let sunCore = exp(-sunD * sunD * 88.0)
+                var R = 48.0 + ny * 116.0 + sg * 145.0 + sunCore * 110.0
+                var G = 86.0 + ny * 102.0 + sg * 124.0 + sunCore * 96.0
+                var B = 158.0 + ny * 48.0 + sg * 68.0 + sunCore * 60.0
+
+                for (li, L) in layers.enumerated() {
+                    let hY = heights[li][x]
+                    if ny >= hY {
+                        let depthBelow = ny - hY
+                        let u0 = nx * (L.freq * 2.8) + L.seed
+                        let v0 = ny * (L.freq * 3.2) + L.seed * 0.7
+                        let eps = 0.032
+                        let fC = RetroHDMath.ridgedFbm(u0, v0, octaves: 4)
+                        let fR = RetroHDMath.ridgedFbm(u0 + eps, v0, octaves: 3)
+                        let fD = RetroHDMath.ridgedFbm(u0, v0 + eps, octaves: 3)
+                        let ridgeSlope = (heights[li][min(rw - 1, x + 1)] - heights[li][max(0, x - 1)]) * Double(rw) * 0.38
+                        let faceDx = (fR - fC) * 14.0 + ridgeSlope * exp(-depthBelow * 14.0)
+                        let faceDy = (fD - fC) * 14.0 - 0.45
+                        let nLen = sqrt(faceDx * faceDx + faceDy * faceDy + 1.0)
+                        let lDot = RetroHDMath.clamp((faceDx * 0.64 - faceDy * 0.48 + 0.60) / nLen, 0.08, 1.0)
+
+                        let snowBand = RetroHDMath.smoothstep(L.snow + 0.09, L.snow - 0.06, ny + (fC - 0.5) * 0.14 - max(0.0, -faceDy) * 0.04)
+                        var mR = (54.0 + fC * 42.0) * (1.0 - snowBand) + 236.0 * snowBand
+                        var mG = (60.0 + fC * 44.0) * (1.0 - snowBand) + 242.0 * snowBand
+                        var mB = (78.0 + fC * 50.0) * (1.0 - snowBand) + 252.0 * snowBand
+                        mR = mR * (0.28 + lDot * 0.88) + (1.0 - lDot) * 18.0
+                        mG = mG * (0.32 + lDot * 0.82) + (1.0 - lDot) * 32.0
+                        mB = mB * (0.42 + lDot * 0.74) + (1.0 - lDot) * 58.0
+
+                        let valleyFog = RetroHDMath.clamp(L.haze + RetroHDMath.smoothstep(0.05, 0.24, depthBelow) * 0.42, 0.0, 0.82)
+                        R = mR * (1.0 - valleyFog) + (182.0 + sg * 68.0) * valleyFog
+                        G = mG * (1.0 - valleyFog) + (192.0 + sg * 50.0) * valleyFog
+                        B = mB * (1.0 - valleyFog) + (218.0 + sg * 24.0) * valleyFog
+                    }
+                }
+                words[y * rw + x] = RetroPixelBuffer.rgba(Int(R), Int(G), Int(B), 255)
+            }
+        }
+        let img = RetroHDMath.makeImage(width: rw, height: rh, words: words, smooth: true)
+        cacheLock.lock(); elevatedBgImg = img; cacheLock.unlock()
+        return img
+    }
+
+    private static func drawDemoElevated(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
+        let t = elapsed * 5.0, w = size.width, h = size.height
+        let bg = getElevatedBg()
+        ctx.withCGContext { cg in
+            let zoom = CGFloat(1.07 + sin(t * 0.3) * 0.04)
+            let panX = CGFloat(sin(t * 0.22)) * w * 0.03
+            cg.saveGState()
+            cg.translateBy(x: w * 0.5 + panX, y: h * 0.5)
+            cg.scaleBy(x: zoom, y: zoom)
+            if let bg { RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true) }
+            cg.restoreGState()
+            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+        }
+    }
+
+    // MARK: - 36. Hi-Def Volumetric Fire (Real-Time Turbulent Curl-Advected Blackbody FBM Hearth Flames)
+
+    private static func drawFire(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+        let t = elapsed * 16.5, w = size.width, h = size.height, u = min(w, h)
+        let dMul = density == .low ? 0.72 : (density == .high ? 1.25 : 1.0)
+        let fw = 160, fh = 90
+        for y in 0..<fh {
+            let ny = Double(y) / Double(fh)
+            let baseHeat = pow(ny, 1.32)
+            for x in 0..<fw {
+                let nx = Double(x) / Double(fw)
+                let edgeArch = 0.78 + 0.26 * sin(nx * .pi)
+                let swirl = (RetroHDMath.fbm(nx * 5.2, ny * 3.4 + t * 1.45, octaves: 3) - 0.5) * 0.62
+                let turb = RetroHDMath.fbm(nx * 7.8 + swirl, ny * 4.8 + t * 2.15, octaves: 4)
+                let wisp = RetroHDMath.ridgedFbm(nx * 10.5 - swirl * 0.8, ny * 6.2 + t * 2.65, octaves: 3)
+                let heat = RetroHDMath.clamp((baseHeat * edgeArch * 1.28 + (turb - 0.34) * (0.68 + ny * 0.25) + (wisp - 0.45) * 0.28) * (0.9 + dMul * 0.1) - (1.0 - ny) * 0.36, 0.0, 1.15)
+                if heat > 0.04 {
+                    fireWords[y * fw + x] = RetroPixelBuffer.rgba(
+                        Int(RetroHDMath.clamp(heat * 360.0, 0, 255)),
+                        Int(RetroHDMath.clamp((heat - 0.24) * 340.0, 0, 255)),
+                        Int(RetroHDMath.clamp((heat - 0.62) * 440.0, 0, 255)),
+                        255
+                    )
+                } else {
+                    fireWords[y * fw + x] = RetroPixelBuffer.black
+                }
+            }
+        }
+        guard let fireImg = RetroHDMath.makeImage(width: fw, height: fh, words: fireWords, smooth: true) else { return }
+        ctx.withCGContext { cg in
+            RetroHDMath.drawImageTopDown(cg, fireImg, in: CGRect(origin: .zero, size: size), smooth: true)
+            cg.saveGState(); cg.setBlendMode(.plusLighter)
+            let sparks = Int(round(58.0 * dMul))
+            for s in 0..<sparks {
+                let rawLife = (t * (0.24 + Double(s % 5) * 0.06) + Double(s) * 0.073).truncatingRemainder(dividingBy: 1.0)
+                let life = rawLife < 0 ? rawLife + 1.0 : rawLife
+                let rawSx = (Double(s) * 0.193 + sin(t * 2.4 + Double(s) * 1.4 + life * 6.0) * 0.045).truncatingRemainder(dividingBy: 1.0)
+                let sx = CGFloat(rawSx < 0 ? rawSx + 1.0 : rawSx) * w
+                let sy = h * CGFloat(0.96 - life * 0.92)
+                let rad = max(1.2, CGFloat(1.0 - life) * u * 0.005)
+                if let g = RetroHDMath.makeLinearGradient([
+                    (0.0, RetroHDMath.cgRGB255(255,246,184,(1.0 - life) * 0.95)),
+                    (0.45, RetroHDMath.cgRGB255(255,118,24,(1.0 - life) * 0.56)),
+                    (1.0, RetroHDMath.cgRGB255(255,60,10,0.0))
+                ]) {
+                    cg.drawRadialGradient(g, startCenter: CGPoint(x: sx, y: sy), startRadius: 0, endCenter: CGPoint(x: sx, y: sy), endRadius: rad * 3.4, options: [])
+                }
+            }
             cg.restoreGState()
             RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
         }

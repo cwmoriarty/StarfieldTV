@@ -42,7 +42,7 @@ private enum UIMetrics {
     static let screenHPad: CGFloat = 16
     static let screenVPad: CGFloat = 16
     static let panelWidth: CGFloat = 356
-    static let listHeight: CGFloat = 260
+    static let listHeight: CGFloat = 276
     static let titleBarHeight: CGFloat = 40
     static let titleFont: CGFloat = 15
     static let subtitleFont: CGFloat = 13

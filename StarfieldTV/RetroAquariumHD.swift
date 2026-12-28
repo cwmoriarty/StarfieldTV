@@ -212,25 +212,29 @@ enum RetroAquariumHD {
     }
 
     private static func evalReefField(_ nx: Double, _ ny: Double, _ seed: Double) -> ReefSample {
-        let dLeftMain  = hypot((nx - 0.14) * 1.18, (ny - 0.67) * 1.68)
-        let dLeftPeak  = hypot((nx - 0.24) * 1.50, (ny - 0.56) * 1.90)
-        let dRightMain = hypot((nx - 0.85) * 1.16, (ny - 0.63) * 1.60)
-        let dRightPeak = hypot((nx - 0.72) * 1.48, (ny - 0.53) * 1.88)
-        let dArchTop   = hypot((nx - 0.46) * 1.25, (ny - 0.59) * 2.85)
-        let dLeftBase  = hypot((nx - 0.31) * 1.55, (ny - 0.78) * 2.75)
-        let dRightBase = hypot((nx - 0.61) * 1.50, (ny - 0.77) * 2.65)
+        // True rule-of-thirds asymmetric aquascape (zero bilateral symmetry!):
+        // Towering coral pinnacle on left-center (0.26, 0.56), rocky left terrace (0.06, 0.69),
+        // sweeping natural limestone arch over a jagged right-of-center grotto (0.575, 0.745),
+        // descending into a lower sunlit coral outcrop on the far right (0.85, 0.67).
+        let dPeakMain   = hypot((nx - 0.26) * 1.18, (ny - 0.56) * 1.50)
+        let dLeftSpire  = hypot((nx - 0.15) * 1.45, (ny - 0.50) * 1.80)
+        let dLeftFlank  = hypot((nx - 0.06) * 1.18, (ny - 0.69) * 1.72)
+        let dMidRidge   = hypot((nx - 0.44) * 1.38, (ny - 0.63) * 2.25)
+        let dArchBridge = hypot((nx - 0.60) * 1.32, (ny - 0.60) * 2.95)
+        let dRightShelf = hypot((nx - 0.85) * 1.16, (ny - 0.67) * 1.75)
+        let dRightCrown = hypot((nx - 0.77) * 1.58, (ny - 0.58) * 2.10)
 
-        var baseMound = RetroHDMath.smax(0.40 - dLeftMain, 0.28 - dLeftPeak, 0.11)
-        baseMound = RetroHDMath.smax(baseMound, 0.42 - dRightMain, 0.11)
-        baseMound = RetroHDMath.smax(baseMound, 0.30 - dRightPeak, 0.11)
-        baseMound = RetroHDMath.smax(baseMound, 0.23 - dArchTop, 0.14)
-        baseMound = RetroHDMath.smax(baseMound, 0.23 - dLeftBase, 0.10)
-        baseMound = RetroHDMath.smax(baseMound, 0.24 - dRightBase, 0.10)
+        var baseMound = RetroHDMath.smax(0.42 - dPeakMain, 0.29 - dLeftSpire, 0.11)
+        baseMound = RetroHDMath.smax(baseMound, 0.34 - dLeftFlank, 0.10)
+        baseMound = RetroHDMath.smax(baseMound, 0.28 - dMidRidge, 0.12)
+        baseMound = RetroHDMath.smax(baseMound, 0.24 - dArchBridge, 0.13)
+        baseMound = RetroHDMath.smax(baseMound, 0.36 - dRightShelf, 0.11)
+        baseMound = RetroHDMath.smax(baseMound, 0.26 - dRightCrown, 0.10)
 
-        let caveCrag = (RetroHDMath.fbm(nx * 13.0 + seed, ny * 13.0 + 2.4, octaves: 3) - 0.5) * 0.15
-            + (RetroHDMath.ridgedFbm(nx * 20.0 + 4.1, ny * 20.0, octaves: 2) - 0.45) * 0.06
-        let dCave = hypot((nx - 0.455) * 2.45 + (ny - 0.72) * 0.35, (ny - 0.745) * 3.35) + caveCrag
-        let caveCut = RetroHDMath.smoothstep(0.28, 0.13, dCave) * 0.42
+        let caveCrag = (RetroHDMath.fbm(nx * 14.0 + seed, ny * 14.0 + 2.4, octaves: 3) - 0.5) * 0.16
+            + (RetroHDMath.ridgedFbm(nx * 22.0 + 4.1, ny * 22.0, octaves: 2) - 0.45) * 0.07
+        let dCave = hypot((nx - 0.575) * 2.45 + (ny - 0.72) * 0.42, (ny - 0.745) * 3.30) + caveCrag
+        let caveCut = RetroHDMath.smoothstep(0.28, 0.12, dCave) * 0.46
 
         let sandMask = RetroHDMath.smoothstep(0.875, 0.775, ny)
         let core = (baseMound - caveCut) * sandMask - (1.0 - sandMask) * 0.12
@@ -239,24 +243,25 @@ enum RetroAquariumHD {
             return ReefSample(field: core, strata: 0, crag: 0, grain: 0, brain: 0)
         }
 
-        let warp = RetroHDMath.fbm(nx * 4.5 + seed, ny * 4.5, octaves: 3) * 0.18
-        let strata = RetroHDMath.fbm(nx * 5.5 + warp + seed, ny * 11.5 - warp * 0.5, octaves: 4)
-        let crag = RetroHDMath.ridgedFbm(nx * 9.5 + seed * 1.7, ny * 9.5 + warp, octaves: 4)
-        let grain = RetroHDMath.fbm(nx * 42.0 + seed * 3.1, ny * 42.0, octaves: 2)
+        let warp = RetroHDMath.fbm(nx * 4.8 + seed, ny * 4.8, octaves: 3) * 0.18
+        let strata = RetroHDMath.fbm(nx * 6.0 + warp + seed, ny * 12.5 - warp * 0.5, octaves: 4)
+        let crag = RetroHDMath.ridgedFbm(nx * 10.5 + seed * 1.7, ny * 10.5 + warp, octaves: 4)
+        let grain = RetroHDMath.fbm(nx * 48.0 + seed * 3.1, ny * 48.0, octaves: 2)
 
-        let dBrain1 = hypot((nx - 0.30) * 3.3, (ny - 0.735) * 4.7)
-        let dBrain2 = hypot((nx - 0.65) * 3.7, (ny - 0.725) * 5.1)
-        let brainDome = max(max(0.0, 0.19 - dBrain1), max(0.0, 0.16 - dBrain2))
+        // Asymmetric embedded Meandroid Brain Coral boulders
+        let dBrain1 = hypot((nx - 0.25) * 3.0, (ny - 0.735) * 4.4)
+        let dBrain2 = hypot((nx - 0.76) * 4.2, (ny - 0.695) * 5.8)
+        let brainDome = max(max(0.0, 0.20 - dBrain1), max(0.0, 0.15 - dBrain2))
         var brainMaze = 0.0
         if brainDome > 0.005 {
-            let bw = RetroHDMath.fbm(nx * 22.0 + seed, ny * 22.0 + seed, octaves: 3) * 4.4
-            let s = sin((nx * 62.0 + ny * 38.0) + bw * 2.9) * 0.5 + 0.5
+            let bw = RetroHDMath.fbm(nx * 24.0 + seed, ny * 24.0 + seed, octaves: 3) * 4.6
+            let s = sin((nx * 66.0 + ny * 40.0) + bw * 2.9) * 0.5 + 0.5
             brainMaze = s * s * RetroHDMath.smoothstep(0.005, 0.032, brainDome)
         }
 
         let field = core
-            + attach * ((strata - 0.48) * 0.125 + (crag - 0.42) * 0.095 + (grain - 0.5) * 0.022)
-            + brainDome * 0.58 + brainMaze * 0.030
+            + attach * ((strata - 0.48) * 0.13 + (crag - 0.42) * 0.10 + (grain - 0.5) * 0.026)
+            + brainDome * 0.58 + brainMaze * 0.032
 
         return ReefSample(field: field, strata: strata, crag: crag, grain: grain, brain: brainDome > 0.015 ? (0.35 + brainMaze * 0.65) : 0.0)
     }
@@ -474,6 +479,165 @@ enum RetroAquariumHD {
         cg.restoreGState()
     }
 
+    private static func drawCoralHoldfast(_ cg: CGContext, hx: CGFloat, hy: CGFloat, hr: CGFloat, col: (Int, Int, Int)) {
+        cg.saveGState()
+        if let sh = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(2, 10, 22, 0.72)), (1.0, RetroHDMath.cgRGB255(2, 10, 22, 0.0))]) {
+            cg.saveGState()
+            cg.translateBy(x: hx, y: hy + hr * 0.18)
+            cg.scaleBy(x: 1.0, y: 0.44)
+            cg.drawRadialGradient(sh, startCenter: .zero, startRadius: hr * 0.1, endCenter: .zero, endRadius: hr * 1.48, options: [.drawsBeforeStartLocation])
+            cg.restoreGState()
+        }
+        cg.saveGState()
+        cg.addEllipse(in: CGRect(x: hx - hr * 1.05, y: hy - hr * 0.40, width: hr * 2.10, height: hr * 0.88))
+        cg.clip()
+        if let hg = RetroHDMath.makeLinearGradient([
+            (0.0, RetroHDMath.cgRGB255(min(255, col.0 + 24), min(255, col.1 + 24), min(255, col.2 + 24))),
+            (0.65, RetroHDMath.cgRGB255(Int(Double(col.0) * 0.58), Int(Double(col.1) * 0.58), Int(Double(col.2) * 0.58))),
+            (1.0, RetroHDMath.cgRGB255(18, 28, 34, 0.85))
+        ]) {
+            cg.drawRadialGradient(hg, startCenter: CGPoint(x: hx - hr * 0.2, y: hy - hr * 0.15), startRadius: hr * 0.05, endCenter: CGPoint(x: hx, y: hy), endRadius: hr, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        cg.restoreGState()
+        cg.restoreGState()
+    }
+
+    /// Giant Tridacna Reef Clam with fluted calcium shell valves and electric-cobalt velvet mantle.
+    private static func drawTridacnaClam(_ cg: CGContext, cx: CGFloat, cy: CGFloat, scale: CGFloat) {
+        cg.saveGState()
+        cg.setFillColor(RetroHDMath.cgRGB255(2, 10, 24, 0.58))
+        cg.fillEllipse(in: CGRect(x: cx - scale * 0.72, y: cy, width: scale * 1.44, height: scale * 0.48))
+
+        let shell = CGMutablePath()
+        shell.move(to: CGPoint(x: cx - scale * 0.62, y: cy - scale * 0.04))
+        shell.addQuadCurve(to: CGPoint(x: cx, y: cy + scale * 0.30), control: CGPoint(x: cx - scale * 0.45, y: cy + scale * 0.34))
+        shell.addQuadCurve(to: CGPoint(x: cx + scale * 0.62, y: cy - scale * 0.04), control: CGPoint(x: cx + scale * 0.45, y: cy + scale * 0.34))
+        shell.closeSubpath()
+        cg.saveGState()
+        cg.addPath(shell)
+        cg.clip()
+        if let shG = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(239, 230, 207)), (0.55, RetroHDMath.cgRGB255(182, 170, 140)), (1.0, RetroHDMath.cgRGB255(76, 74, 66))]) {
+            cg.drawLinearGradient(shG, start: CGPoint(x: cx, y: cy - scale * 0.15), end: CGPoint(x: cx, y: cy + scale * 0.32), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        cg.restoreGState()
+
+        cg.setStrokeColor(RetroHDMath.cgRGB255(52, 46, 36, 0.42))
+        cg.setLineWidth(max(1.0, scale * 0.045))
+        for r in -3...3 {
+            cg.move(to: CGPoint(x: cx + CGFloat(r) * scale * 0.14, y: cy - scale * 0.02))
+            cg.addLine(to: CGPoint(x: cx + CGFloat(r) * scale * 0.09, y: cy + scale * 0.28))
+        }
+        cg.strokePath()
+
+        let mantle = CGMutablePath()
+        for i in 0...28 {
+            let f = Double(i) / 28.0
+            let x = cx - scale * 0.64 + CGFloat(f) * scale * 1.28
+            let wave = CGFloat(sin(f * .pi * 7.0)) * scale * 0.08
+            let arch = CGFloat(sin(f * .pi)) * scale * 0.26
+            let y = cy - arch + wave
+            if i == 0 { mantle.move(to: CGPoint(x: x, y: y)) } else { mantle.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        mantle.addQuadCurve(to: CGPoint(x: cx - scale * 0.64, y: cy), control: CGPoint(x: cx, y: cy + scale * 0.18))
+        mantle.closeSubpath()
+
+        cg.saveGState()
+        cg.addPath(mantle)
+        cg.clip()
+        if let mG = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(60, 244, 255)), (0.45, RetroHDMath.cgRGB255(20, 94, 245)), (1.0, RetroHDMath.cgRGB255(11, 25, 82))]) {
+            cg.drawLinearGradient(mG, start: CGPoint(x: cx, y: cy - scale * 0.32), end: CGPoint(x: cx, y: cy + scale * 0.12), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        cg.restoreGState()
+        cg.setStrokeColor(RetroHDMath.cgRGB255(156, 255, 255, 0.72))
+        cg.setLineWidth(max(1.0, scale * 0.036))
+        cg.addPath(mantle)
+        cg.strokePath()
+        cg.restoreGState()
+    }
+
+    /// Clustered glowing Zoanthid soft coral polyp bed anchored on dark live-rock mat.
+    private static func drawZoanthidColony(
+        _ cg: CGContext, cx: CGFloat, cy: CGFloat, rx: CGFloat, ry: CGFloat,
+        innerRGB: (Int, Int, Int), rimRGB: (Int, Int, Int), rng: inout RetroRNG
+    ) {
+        cg.saveGState()
+        if let mat = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(6, 16, 26, 0.72)), (0.7, RetroHDMath.cgRGB255(10, 22, 34, 0.42)), (1.0, RetroHDMath.cgRGB255(10, 22, 34, 0.0))]) {
+            cg.saveGState()
+            cg.translateBy(x: cx, y: cy + ry * 0.12)
+            cg.scaleBy(x: 1.0, y: ry / max(1, rx))
+            cg.drawRadialGradient(mat, startCenter: .zero, startRadius: rx * 0.1, endCenter: .zero, endRadius: rx * 1.18, options: [.drawsBeforeStartLocation])
+            cg.restoreGState()
+        }
+        for _ in 0..<24 {
+            let a = rng.nextUnit() * .pi * 2.0
+            let dist = sqrt(rng.nextUnit())
+            let px = cx + CGFloat(cos(a) * dist) * rx
+            let py = cy + CGFloat(sin(a) * dist) * ry
+            let pr = max(1.8, rx * CGFloat(0.09 + rng.nextUnit() * 0.06))
+
+            cg.setFillColor(RetroHDMath.cgRGB255(2, 10, 22, 0.52))
+            cg.fillEllipse(in: CGRect(x: px + 0.8 - pr * 1.14, y: py + 1.0 - pr * 1.14, width: pr * 2.28, height: pr * 2.28))
+
+            cg.saveGState()
+            cg.addEllipse(in: CGRect(x: px - pr, y: py - pr, width: pr * 2, height: pr * 2))
+            cg.clip()
+            if let g = RetroHDMath.makeLinearGradient([
+                (0.0, RetroHDMath.cgRGB255(innerRGB.0, innerRGB.1, innerRGB.2)),
+                (0.55, RetroHDMath.cgRGB255(rimRGB.0, rimRGB.1, rimRGB.2)),
+                (1.0, RetroHDMath.cgRGB255(max(0, rimRGB.0 - 90), max(0, rimRGB.1 - 80), max(0, rimRGB.2 - 60)))
+            ]) {
+                cg.drawRadialGradient(g, startCenter: CGPoint(x: px, y: py), startRadius: pr * 0.12, endCenter: CGPoint(x: px, y: py), endRadius: pr, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
+        }
+        cg.restoreGState()
+    }
+
+    /// Perspective-foreshortened textured crimson reef starfish resting on coral sand.
+    private static func drawReefStarfish(_ cg: CGContext, cx: CGFloat, cy: CGFloat, scale: CGFloat) {
+        cg.saveGState()
+        cg.translateBy(x: cx, y: cy)
+        cg.scaleBy(x: 1.0, y: 0.44)
+        cg.rotate(by: 0.28)
+
+        func makeStar(_ ox: CGFloat, _ oy: CGFloat, _ radMul: CGFloat) -> CGPath {
+            let p = CGMutablePath()
+            for i in 0..<10 {
+                let a = (Double(i) / 10.0) * .pi * 2.0
+                let bend = i % 2 == 0 ? sin(Double(i) * 1.7) * 0.08 : 0.0
+                let rad = scale * radMul * (i % 2 == 0 ? 1.0 : 0.34)
+                let pt = CGPoint(x: ox + CGFloat(cos(a + bend)) * rad, y: oy + CGFloat(sin(a + bend)) * rad)
+                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            }
+            p.closeSubpath()
+            return p
+        }
+
+        cg.setFillColor(RetroHDMath.cgRGB255(8, 22, 36, 0.34))
+        cg.addPath(makeStar(scale * 0.08, scale * 0.16, 1.04))
+        cg.fillPath()
+
+        let star = makeStar(0, 0, 1.0)
+        cg.saveGState()
+        cg.addPath(star)
+        cg.clip()
+        if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255, 118, 68)), (0.55, RetroHDMath.cgRGB255(212, 52, 30)), (1.0, RetroHDMath.cgRGB255(108, 20, 14))]) {
+            cg.drawRadialGradient(g, startCenter: CGPoint(x: -scale * 0.15, y: -scale * 0.15), startRadius: scale * 0.05, endCenter: .zero, endRadius: scale, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        cg.restoreGState()
+
+        cg.setFillColor(RetroHDMath.cgRGB255(255, 224, 186, 0.62))
+        let tr = max(0.8, scale * 0.045)
+        for arm in 0..<5 {
+            let a = (Double(arm) / 5.0) * .pi * 2.0
+            for d in 1...4 {
+                let dist = scale * CGFloat(0.18 + Double(d) * 0.16)
+                cg.fillEllipse(in: CGRect(x: CGFloat(cos(a)) * dist - tr, y: CGFloat(sin(a)) * dist - tr, width: tr * 2, height: tr * 2))
+            }
+        }
+        cg.restoreGState()
+    }
+
     private static func getOrBuildCache(isTropicalReef: Bool) -> ReefLayerCache? {
         cacheLock.lock()
         if let existing = caches[isTropicalReef] {
@@ -482,8 +646,9 @@ enum RetroAquariumHD {
         }
         cacheLock.unlock()
 
-        let rw = 640, rh = 360
-        let cw = 200, ch = 112
+        // High-resolution 864x486 cached reef layer for razor-sharp limestone & sand detail on 1080p/4K Apple TV
+        let rw = 864, rh = 486
+        let cw = 216, ch = 122
         var words = [UInt32](repeating: 0, count: rw * rh)
         var cmask = [Float](repeating: 0, count: cw * ch)
         let seed = isTropicalReef ? 19.3 : 5.7
@@ -494,15 +659,15 @@ enum RetroAquariumHD {
             for x in 0..<rw {
                 let nx = Double(x) / Double(rw)
 
-                // 1. Luminous Caribbean water column + overhead halide lamp pool
-                let lampDist = hypot((nx - 0.50) * 0.95, ny * 1.05)
+                // 1. Luminous Caribbean water column + asymmetric halide lamp pool over right open water
+                let lampDist = hypot((nx - 0.54) * 0.92, ny * 1.05)
                 let lamp = max(0.0, 1.0 - lampDist * 0.88)
                 let lampSq = lamp * lamp
-                var R = (isTropicalReef ? 8.0 : 6.0) + (1.0 - ny) * (isTropicalReef ? 26.0 : 20.0) + lampSq * 46.0
-                var G = (isTropicalReef ? 54.0 : 44.0) + (1.0 - ny) * (isTropicalReef ? 116.0 : 104.0) + lampSq * 98.0
-                var B = (isTropicalReef ? 102.0 : 90.0) + (1.0 - ny) * (isTropicalReef ? 118.0 : 112.0) + lampSq * 74.0
+                var R = (isTropicalReef ? 8.0 : 6.0) + (1.0 - ny) * (isTropicalReef ? 26.0 : 20.0) + lampSq * 48.0
+                var G = (isTropicalReef ? 54.0 : 44.0) + (1.0 - ny) * (isTropicalReef ? 116.0 : 104.0) + lampSq * 100.0
+                var B = (isTropicalReef ? 102.0 : 90.0) + (1.0 - ny) * (isTropicalReef ? 118.0 : 112.0) + lampSq * 76.0
 
-                let farRidge = 0.50 + sin(nx * 5.2 + 0.8) * 0.08 + (RetroHDMath.fbm(nx * 4.2 + seed, 1.8, octaves: 3) - 0.5) * 0.16
+                let farRidge = 0.49 + sin(nx * 4.4 + 1.2) * 0.08 + (RetroHDMath.fbm(nx * 4.2 + seed, 1.8, octaves: 3) - 0.5) * 0.16
                 if ny > farRidge && ny < 0.84 {
                     let farTex = 0.78 + 0.22 * RetroHDMath.fbm(nx * 14.0, ny * 14.0, octaves: 2)
                     let blend = RetroHDMath.smoothstep(farRidge, farRidge + 0.018, ny) * 0.42
@@ -511,9 +676,9 @@ enum RetroAquariumHD {
                     B = B * (1.0 - blend) + (70.0 * farTex) * blend
                 }
 
-                let dCaveBg = hypot((nx - 0.455) * 2.45 + (ny - 0.72) * 0.35, (ny - 0.74) * 3.35)
+                let dCaveBg = hypot((nx - 0.575) * 2.45 + (ny - 0.72) * 0.42, (ny - 0.745) * 3.30)
                 if dCaveBg < 0.32 {
-                    let dark = RetroHDMath.smoothstep(0.32, 0.11, dCaveBg) * 0.76
+                    let dark = RetroHDMath.smoothstep(0.32, 0.11, dCaveBg) * 0.78
                     R *= (1.0 - dark)
                     G *= (1.0 - dark * 0.84)
                     B *= (1.0 - dark * 0.66)
@@ -521,10 +686,10 @@ enum RetroAquariumHD {
 
                 var causticStrength = 0.0
 
-                // 2. Per-pixel 3D normal-mapped & self-shadowed live-rock reef arch
+                // 2. Per-pixel 3D normal-mapped & self-shadowed asymmetric live-rock reef
                 let rf = evalReefField(nx, ny, seed)
                 if rf.field > 0.0 {
-                    let eps = 0.0028
+                    let eps = 0.0024
                     let rxH = evalReefField(nx + eps, ny, seed).field
                     let ryH = evalReefField(nx, ny + eps, seed).field
                     var gx = (rf.field - rxH) / eps
@@ -580,52 +745,52 @@ enum RetroAquariumHD {
                     let rCol = rBase * diff + 8.0 * (1.0 - diff)
                     let gCol = gBase * diff + 40.0 * (1.0 - diff)
                     let bCol = bBase * diff + 68.0 * (1.0 - diff)
-                    let edge = RetroHDMath.smoothstep(0.0, 0.012, rf.field)
+                    let edge = RetroHDMath.smoothstep(0.0, 0.011, rf.field)
                     R = R * (1.0 - edge) + rCol * edge
                     G = G * (1.0 - edge) + gCol * edge
                     B = B * (1.0 - edge) + bCol * edge
                     causticStrength = max(0.0, -gy) * ndl * shadow * edge * 0.92
                 }
 
-                // 3. Bright sun-drenched warm ivory coral sand floor in FRONT of reef base
-                let sandY = 0.785 + sin(nx * 5.8 + 0.9) * 0.016 + (RetroHDMath.fbm(nx * 4.5 + seed, 8.2, octaves: 3) - 0.5) * 0.032
+                // 3. Sweeping diagonal sun-drenched warm ivory coral sand valley
+                let sandY = 0.775 + (nx - 0.5) * 0.025 + sin(nx * 5.4 + 0.5) * 0.016 + (RetroHDMath.fbm(nx * 4.5 + seed, 8.2, octaves: 3) - 0.5) * 0.030
                 if ny >= sandY {
                     let depthSand = (ny - sandY) / max(0.01, 1.0 - sandY)
-                    let edgeSand = RetroHDMath.smoothstep(sandY, sandY + 0.010, ny)
+                    let edgeSand = RetroHDMath.smoothstep(sandY, sandY + 0.009, ny)
                     let perspY = pow(depthSand, 0.68)
                     let warp = RetroHDMath.fbm(nx * 6.0 + seed, perspY * 7.5, octaves: 3) * 3.2
-                    let rip = sin(perspY * 34.0 + nx * 7.5 + warp)
-                    let ripSlope = cos(perspY * 34.0 + nx * 7.5 + warp)
+                    let rip = sin(perspY * 36.0 + nx * 7.5 + warp)
+                    let ripSlope = cos(perspY * 36.0 + nx * 7.5 + warp)
                     let grain = (RetroHDMath.hash2(x, y) - 0.5) * 16.0
-                    let glint = RetroHDMath.hash2(x * 3 + 5, y * 7 + 13) > 0.990 ? 38.0 : 0.0
+                    let glint = RetroHDMath.hash2(x * 3 + 5, y * 7 + 13) > 0.990 ? 40.0 : 0.0
 
-                    let centerPool = 0.88 + 0.20 * max(0.0, 1.0 - abs(nx - 0.50) * 1.55)
-                    let sLight = RetroHDMath.clamp((0.86 + ripSlope * 0.13 + rip * 0.05 - depthSand * 0.14) * centerPool, 0.54, 1.14)
-                    var sR = 226.0 * sLight + grain + glint
-                    var sG = 214.0 * sLight + grain * 0.92 + glint
-                    var sB = 180.0 * sLight + grain * 0.78 + glint * 0.85
+                    let centerPool = 0.88 + 0.22 * max(0.0, 1.0 - abs(nx - 0.56) * 1.45)
+                    let sLight = RetroHDMath.clamp((0.87 + ripSlope * 0.13 + rip * 0.05 - depthSand * 0.13) * centerPool, 0.54, 1.15)
+                    var sR = 228.0 * sLight + grain + glint
+                    var sG = 216.0 * sLight + grain * 0.92 + glint
+                    var sB = 182.0 * sLight + grain * 0.78 + glint * 0.85
 
                     let trough = max(0.0, -ripSlope) * 0.24
                     sR = sR * (1.0 - trough) + 74.0 * trough
                     sG = sG * (1.0 - trough) + 148.0 * trough
                     sB = sB * (1.0 - trough) + 172.0 * trough
 
-                    let dShL = hypot((nx - 0.19) * 1.6, (ny - 0.815) * 5.8)
-                    let dShR = hypot((nx - 0.81) * 1.6, (ny - 0.810) * 5.8)
-                    let dShC = hypot((nx - 0.49) * 2.2, (ny - 0.805) * 6.5)
+                    let dShL = hypot((nx - 0.22) * 1.45, (ny - 0.805) * 5.6)
+                    let dShR = hypot((nx - 0.84) * 1.65, (ny - 0.815) * 5.8)
+                    let dShC = hypot((nx - 0.57) * 2.2, (ny - 0.805) * 6.5)
                     let castSh = max(
-                        RetroHDMath.smoothstep(0.42, 0.12, dShL) * 0.52,
-                        max(RetroHDMath.smoothstep(0.42, 0.12, dShR) * 0.52,
+                        RetroHDMath.smoothstep(0.42, 0.12, dShL) * 0.54,
+                        max(RetroHDMath.smoothstep(0.40, 0.12, dShR) * 0.48,
                             RetroHDMath.smoothstep(0.28, 0.08, dShC) * 0.36)
                     )
                     sR *= (1.0 - castSh)
                     sG *= (1.0 - castSh * 0.82)
                     sB *= (1.0 - castSh * 0.62)
 
-                    let haze = (1.0 - depthSand) * 0.26
+                    let haze = (1.0 - depthSand) * 0.24
                     sR = sR * (1.0 - haze) + 16.0 * haze
-                    sG = sG * (1.0 - haze) + 92.0 * haze
-                    sB = sB * (1.0 - haze) + 132.0 * haze
+                    sG = sG * (1.0 - haze) + 94.0 * haze
+                    sB = sB * (1.0 - haze) + 134.0 * haze
 
                     R = R * (1.0 - edgeSand) + sR * edgeSand
                     G = G * (1.0 - edgeSand) + sG * edgeSand
@@ -643,12 +808,10 @@ enum RetroAquariumHD {
             }
         }
 
-        // Paint corals & coral rubble onto the cached bitmap in top-down UI coordinates
         guard let baseImg = RetroHDMath.makeImage(width: rw, height: rh, words: words, smooth: true),
               let bctx = RetroHDMath.makeBitmapContext(width: rw, height: rh),
               let fctx = RetroHDMath.makeBitmapContext(width: rw, height: rh) else { return nil }
 
-        // Flip bitmap contexts into top-down UI coordinates matching screen Y
         bctx.translateBy(x: 0, y: CGFloat(rh))
         bctx.scaleBy(x: 1, y: -1)
         RetroHDMath.drawImageTopDown(bctx, baseImg, in: CGRect(x: 0, y: 0, width: rw, height: rh), smooth: false)
@@ -659,28 +822,40 @@ enum RetroAquariumHD {
         let frw = CGFloat(rw), frh = CGFloat(rh), u = min(frw, frh)
         var cr = RetroRNG(seed: isTropicalReef ? 0xC08A_1999 : 0xC08A_2026)
 
-        drawGorgonianFan(bctx, x: frw * 0.10, y: frh * 0.56, len: u * 0.085, angle: -.pi * 0.62, width: u * 0.008, depth: 5, col: RetroHDMath.cgRGB255(176, 62, 54, 0.82), tipCol: RetroHDMath.cgRGB255(248, 152, 108, 0.72), rng: &cr)
-        drawGorgonianFan(bctx, x: frw * 0.90, y: frh * 0.52, len: u * 0.092, angle: -.pi * 0.38, width: u * 0.008, depth: 5, col: RetroHDMath.cgRGB255(148, 48, 128, 0.82), tipCol: RetroHDMath.cgRGB255(232, 134, 212, 0.72), rng: &cr)
+        // Asymmetric rule-of-thirds coral reef garden with encrusted holdfast bases
+        drawGorgonianFan(bctx, x: frw * 0.13, y: frh * 0.45, len: u * 0.092, angle: -.pi * 0.58, width: u * 0.008, depth: 5, col: RetroHDMath.cgRGB255(182, 58, 50, 0.84), tipCol: RetroHDMath.cgRGB255(252, 156, 108, 0.76), rng: &cr)
+        drawGorgonianFan(bctx, x: frw * 0.91, y: frh * 0.58, len: u * 0.078, angle: -.pi * 0.36, width: u * 0.007, depth: 5, col: RetroHDMath.cgRGB255(148, 48, 128, 0.80), tipCol: RetroHDMath.cgRGB255(234, 138, 214, 0.72), rng: &cr)
 
-        drawStaghornColony(bctx, x: frw * 0.22, y: frh * 0.50, len: u * 0.074, angle: -.pi * 0.56, radius: u * 0.011, depth: 4, baseRGB: (186, 54, 114), tipRGB: (255, 198, 228), rng: &cr)
-        drawStaghornColony(bctx, x: frw * 0.78, y: frh * 0.48, len: u * 0.078, angle: -.pi * 0.45, radius: u * 0.011, depth: 4, baseRGB: (206, 86, 62), tipRGB: (255, 206, 174), rng: &cr)
-        drawStaghornColony(bctx, x: frw * 0.63, y: frh * 0.60, len: u * 0.056, angle: -.pi * 0.60, radius: u * 0.009, depth: 3, baseRGB: (126, 72, 196), tipRGB: (224, 188, 255), rng: &cr)
+        drawCoralHoldfast(bctx, hx: frw * 0.25, hy: frh * 0.40, hr: u * 0.028, col: (188, 52, 112))
+        drawStaghornColony(bctx, x: frw * 0.25, y: frh * 0.40, len: u * 0.082, angle: -.pi * 0.54, radius: u * 0.011, depth: 4, baseRGB: (188, 52, 112), tipRGB: (255, 202, 232), rng: &cr)
+        drawCoralHoldfast(bctx, hx: frw * 0.32, hy: frh * 0.46, hr: u * 0.024, col: (212, 92, 58))
+        drawStaghornColony(bctx, x: frw * 0.32, y: frh * 0.46, len: u * 0.062, angle: -.pi * 0.42, radius: u * 0.009, depth: 4, baseRGB: (212, 92, 58), tipRGB: (255, 212, 178), rng: &cr)
+        drawCoralHoldfast(bctx, hx: frw * 0.83, hy: frh * 0.54, hr: u * 0.026, col: (42, 156, 148))
+        drawStaghornColony(bctx, x: frw * 0.83, y: frh * 0.54, len: u * 0.068, angle: -.pi * 0.46, radius: u * 0.010, depth: 4, baseRGB: (42, 156, 148), tipRGB: (176, 250, 238), rng: &cr)
         if isTropicalReef {
-            drawStaghornColony(bctx, x: frw * 0.44, y: frh * 0.54, len: u * 0.062, angle: -.pi * 0.50, radius: u * 0.009, depth: 4, baseRGB: (38, 154, 146), tipRGB: (174, 250, 236), rng: &cr)
+            drawCoralHoldfast(bctx, hx: frw * 0.62, hy: frh * 0.53, hr: u * 0.022, col: (132, 74, 202))
+            drawStaghornColony(bctx, x: frw * 0.62, y: frh * 0.53, len: u * 0.054, angle: -.pi * 0.52, radius: u * 0.008, depth: 3, baseRGB: (132, 74, 202), tipRGB: (228, 192, 255), rng: &cr)
         }
 
-        drawPlateCoral(bctx, cx: frw * 0.25, cy: frh * 0.64, rx: u * 0.088, ry: u * 0.030, topCol: RetroHDMath.cgRGB255(216, 141, 88), midCol: RetroHDMath.cgRGB255(150, 77, 44), botCol: RetroHDMath.cgRGB255(58, 29, 20), rimCol: RetroHDMath.cgRGB255(248, 220, 192), seed: 2.1)
-        drawPlateCoral(bctx, cx: frw * 0.75, cy: frh * 0.64, rx: u * 0.094, ry: u * 0.032, topCol: RetroHDMath.cgRGB255(70, 184, 158), midCol: RetroHDMath.cgRGB255(34, 110, 94), botCol: RetroHDMath.cgRGB255(16, 50, 44), rimCol: RetroHDMath.cgRGB255(200, 248, 234), seed: 6.4)
+        // 3 staggered varied-size Montipora plate coral tiers
+        drawPlateCoral(bctx, cx: frw * 0.17, cy: frh * 0.59, rx: u * 0.094, ry: u * 0.031, topCol: RetroHDMath.cgRGB255(221, 146, 92), midCol: RetroHDMath.cgRGB255(152, 77, 44), botCol: RetroHDMath.cgRGB255(58, 29, 20), rimCol: RetroHDMath.cgRGB255(250, 224, 198), seed: 2.1)
+        drawPlateCoral(bctx, cx: frw * 0.35, cy: frh * 0.55, rx: u * 0.066, ry: u * 0.022, topCol: RetroHDMath.cgRGB255(216, 112, 140), midCol: RetroHDMath.cgRGB255(142, 52, 84), botCol: RetroHDMath.cgRGB255(54, 18, 36), rimCol: RetroHDMath.cgRGB255(255, 204, 224), seed: 4.7)
+        drawPlateCoral(bctx, cx: frw * 0.81, cy: frh * 0.64, rx: u * 0.084, ry: u * 0.028, topCol: RetroHDMath.cgRGB255(70, 184, 158), midCol: RetroHDMath.cgRGB255(34, 110, 94), botCol: RetroHDMath.cgRGB255(16, 50, 44), rimCol: RetroHDMath.cgRGB255(200, 248, 234), seed: 6.4)
+
+        // Glowing Zoanthid soft-coral polyp carpets & Giant Tridacna Clam
+        drawZoanthidColony(bctx, cx: frw * 0.44, cy: frh * 0.63, rx: u * 0.048, ry: u * 0.024, innerRGB: (255, 224, 96), rimRGB: (240, 108, 34), rng: &cr)
+        drawZoanthidColony(bctx, cx: frw * 0.72, cy: frh * 0.74, rx: u * 0.042, ry: u * 0.020, innerRGB: (176, 255, 118), rimRGB: (46, 178, 96), rng: &cr)
+        drawTridacnaClam(bctx, cx: frw * 0.40, cy: frh * 0.72, scale: u * 0.066)
 
         // Foreground coral shelf overhangs for depth occlusion behind distant fish
-        drawPlateCoral(fctx, cx: frw * 0.25, cy: frh * 0.64, rx: u * 0.088, ry: u * 0.030, topCol: RetroHDMath.cgRGB255(216, 141, 88), midCol: RetroHDMath.cgRGB255(150, 77, 44), botCol: RetroHDMath.cgRGB255(58, 29, 20), rimCol: RetroHDMath.cgRGB255(248, 220, 192), seed: 2.1)
-        drawPlateCoral(fctx, cx: frw * 0.75, cy: frh * 0.64, rx: u * 0.094, ry: u * 0.032, topCol: RetroHDMath.cgRGB255(70, 184, 158), midCol: RetroHDMath.cgRGB255(34, 110, 94), botCol: RetroHDMath.cgRGB255(16, 50, 44), rimCol: RetroHDMath.cgRGB255(200, 248, 234), seed: 6.4)
+        drawPlateCoral(fctx, cx: frw * 0.17, cy: frh * 0.59, rx: u * 0.094, ry: u * 0.031, topCol: RetroHDMath.cgRGB255(221, 146, 92), midCol: RetroHDMath.cgRGB255(152, 77, 44), botCol: RetroHDMath.cgRGB255(58, 29, 20), rimCol: RetroHDMath.cgRGB255(250, 224, 198), seed: 2.1)
+        drawPlateCoral(fctx, cx: frw * 0.81, cy: frh * 0.64, rx: u * 0.084, ry: u * 0.028, topCol: RetroHDMath.cgRGB255(70, 184, 158), midCol: RetroHDMath.cgRGB255(34, 110, 94), botCol: RetroHDMath.cgRGB255(16, 50, 44), rimCol: RetroHDMath.cgRGB255(200, 248, 234), seed: 6.4)
 
-        // Scattered ivory coral rubble & shells resting on bright sand bed
-        for _ in 0..<64 {
+        // Scattered ivory coral rubble, shells & crimson reef starfish resting on bright sand bed
+        for _ in 0..<74 {
             let px = CGFloat(cr.nextUnit()) * frw
             let py = frh * 0.81 + CGFloat(cr.nextUnit()) * (frh * 0.17)
-            let prx = u * CGFloat(0.0035 + cr.nextUnit() * 0.0095)
+            let prx = u * CGFloat(0.0032 + cr.nextUnit() * 0.0090)
             let pry = prx * CGFloat(0.38 + cr.nextUnit() * 0.28)
             bctx.setFillColor(RetroHDMath.cgRGB255(18, 42, 58, 0.28))
             bctx.fillEllipse(in: CGRect(x: px + 1.2 - prx * 1.12, y: py + pry * 0.55 - pry * 0.85, width: prx * 2.24, height: pry * 1.70))
@@ -697,6 +872,7 @@ enum RetroAquariumHD {
             }
             bctx.restoreGState()
         }
+        drawReefStarfish(bctx, cx: frw * 0.69, cy: frh * 0.90, scale: u * 0.044)
 
         guard let bgFinal = bctx.makeImage(), let fgFinal = fctx.makeImage() else { return nil }
         let created = ReefLayerCache(bgImage: bgFinal, fgImage: fgFinal, causticW: cw, causticH: ch, causticMask: cmask)
@@ -864,15 +1040,20 @@ enum RetroAquariumHD {
         cg.strokePath()
         cg.restoreGState()
 
-        // 2. Dorsal & Anal fins (silky Moorish Idol filament or clipped rayed translucent fins)
+        // 2. Dorsal & Anal fins (gossamer Moorish Idol filament or clipped rayed translucent fins)
         if species == .moorish {
-            cg.setFillColor(RetroHDMath.cgRGB255(246, 250, 255, 0.92))
-            cg.beginPath()
-            cg.move(to: CGPoint(x: L * 0.08, y: -H * 0.44))
-            cg.addCurve(to: CGPoint(x: -L * 1.38, y: -H * 0.72 + tw * 1.65), control1: CGPoint(x: -L * 0.02, y: -H * 1.10), control2: CGPoint(x: -L * 0.56, y: -H * 1.18 + tw * 0.55))
-            cg.addCurve(to: CGPoint(x: -L * 0.18, y: -H * 0.36), control1: CGPoint(x: -L * 0.66, y: -H * 1.02 + tw * 0.45), control2: CGPoint(x: -L * 0.14, y: -H * 0.88))
-            cg.closePath()
-            cg.fillPath()
+            let sail = CGMutablePath()
+            sail.move(to: CGPoint(x: L * 0.08, y: -H * 0.44))
+            sail.addCurve(to: CGPoint(x: -L * 1.42, y: -H * 0.74 + tw * 1.75), control1: CGPoint(x: L * 0.02, y: -H * 0.98), control2: CGPoint(x: -L * 0.50, y: -H * 1.14 + tw * 0.55))
+            sail.addCurve(to: CGPoint(x: -L * 0.09, y: -H * 0.38), control1: CGPoint(x: -L * 0.54, y: -H * 1.07 + tw * 0.48), control2: CGPoint(x: -L * 0.06, y: -H * 0.88))
+            sail.closeSubpath()
+            cg.saveGState()
+            cg.addPath(sail)
+            cg.clip()
+            if let sg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(250, 252, 255, 0.94)), (0.60, RetroHDMath.cgRGB255(242, 248, 255, 0.76)), (1.0, RetroHDMath.cgRGB255(232, 246, 255, 0.20))]) {
+                cg.drawLinearGradient(sg, start: CGPoint(x: L * 0.06, y: -H * 0.44), end: CGPoint(x: -L * 1.44, y: -H * 0.68 + tw * 1.7), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            cg.restoreGState()
 
             cg.setFillColor(RetroHDMath.cgRGB255(18, 22, 32, 0.88))
             cg.beginPath()
@@ -1322,24 +1503,29 @@ enum RetroAquariumHD {
             }
             cg.restoreGState()
 
-            // 4. Swaying delicate sea-grass / kelp clusters & plush glowing Sea Anemones
-            let kelpAnchors: [CGFloat] = [0.05, 0.09, 0.13, 0.87, 0.91, 0.95]
-            for (k, anchor) in kelpAnchors.enumerated() {
-                let kx = anchor * w
-                let kh = h * CGFloat(0.20 + Double(k % 3) * 0.085)
-                let baseY = h * 0.84
+            // 4. Asymmetric swaying sea-grass / kelp stands & staggered luminous Sea Anemones
+            let kelpStands: [(x: CGFloat, h: CGFloat, y: CGFloat)] = [
+                (0.04, 0.29, 0.85), (0.08, 0.24, 0.84), (0.115, 0.18, 0.83),
+                (0.92, 0.22, 0.85), (0.955, 0.17, 0.86)
+            ]
+            for (k, ks) in kelpStands.enumerated() {
+                let kx = ks.x * w
+                let kh = h * ks.h
+                let baseY = h * ks.y
+                cg.setFillColor(RetroHDMath.cgRGB255(8, 28, 32, 0.36))
+                cg.fillEllipse(in: CGRect(x: kx - u * 0.026, y: baseY - u * 0.003, width: u * 0.052, height: u * 0.014))
                 for b in -2...2 {
-                    let bx = kx + CGFloat(b) * u * 0.0085
+                    let bx = kx + CGFloat(b) * u * 0.008
                     let bh = kh * CGFloat(1.0 - Double(abs(b)) * 0.16)
                     let sw1 = CGFloat(sin(t * 1.35 + Double(k) * 1.4 + Double(b) * 0.6)) * u * 0.020
                     let sw2 = CGFloat(sin(t * 1.35 + Double(k) * 1.4 + Double(b) * 0.6 + 1.3)) * u * 0.042
                     drawTaperedKelpBlade(cg, bx: bx, by: baseY, bh: bh, baseW: u * (b == 0 ? 0.013 : 0.009), sway1: sw1, sway2: sw2, alpha: b == 0 ? 0.82 : 0.64)
                 }
             }
-            drawSwayingAnemone(cg, cx: w * 0.18, cy: h * 0.72, scale: u * 0.056, t: t, phase: 0.4, baseRGB: (156, 36, 104), tipRGB: (255, 146, 224))
-            drawSwayingAnemone(cg, cx: w * 0.82, cy: h * 0.71, scale: u * 0.052, t: t, phase: 2.1, baseRGB: (28, 126, 102), tipRGB: (126, 255, 218))
+            drawSwayingAnemone(cg, cx: w * 0.145, cy: h * 0.725, scale: u * 0.058, t: t, phase: 0.4, baseRGB: (156, 36, 104), tipRGB: (255, 146, 224))
+            drawSwayingAnemone(cg, cx: w * 0.882, cy: h * 0.692, scale: u * 0.048, t: t, phase: 2.1, baseRGB: (28, 126, 102), tipRGB: (126, 255, 218))
 
-            // 5. Depth-sorted 10-species 3D tropical fish with foreground Montipora overhang occlusion
+            // 5. Depth-sorted 10-species 3D tropical fish with 3D patrol turning & Montipora occlusion
             let activeCount = max(8, min(aquariumFish.count, Int(round(Double(aquariumFish.count) * dMul))))
             let activeFish = aquariumFish.prefix(activeCount).sorted { $0.z < $1.z }
             var drewFg = false
@@ -1349,18 +1535,44 @@ enum RetroAquariumHD {
                     RetroHDMath.drawImageTopDown(cg, cache.fgImage, in: fullRect, smooth: true)
                     drewFg = true
                 }
-                let rawProg = (t * f.speed + f.phase).truncatingRemainder(dividingBy: 1.36)
-                let prog = (rawProg < 0 ? rawProg + 1.36 : rawProg) - 0.18
-                let fx = CGFloat(f.dir > 0 ? prog : 1.0 - prog) * w
-                let yWave = sin(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp
-                    + cos(t * 0.42 + f.phase * 7.0) * (f.yAmp * 0.35)
-                let fy = CGFloat(f.yBase + yWave) * h
+                let fx: CGFloat
+                let fy: CGFloat
+                let headingScale: CGFloat
+                let pitch: CGFloat
+                let tailRate: Double
 
-                let dyDt = cos(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp * (0.72 + f.speed * 4.5)
-                let pitch = CGFloat(RetroHDMath.clamp(dyDt * 0.68, -0.22, 0.22))
+                if f.z >= 0.70 && f.species != .chromis {
+                    // Hero foreground fish patrol inside the tank and execute 3D cosine-foreshortened turns
+                    let omega = f.speed * 4.4
+                    let theta = t * omega + f.phase * .pi * 2.0
+                    let nx = 0.50 + sin(theta) * 0.41
+                    let dxDt = cos(theta) * 0.41 * omega
+                    fx = CGFloat(nx) * w
+                    let yWave = sin(theta * 1.65 + f.phase * 5.0) * f.yAmp + cos(t * 0.55 + f.phase * 9.0) * (f.yAmp * 0.35)
+                    fy = CGFloat(f.yBase + yWave) * h
+                    let dyDt = cos(theta * 1.65 + f.phase * 5.0) * f.yAmp * omega * 1.65
+                    let turnCos = cos(theta)
+                    let sign: CGFloat = turnCos >= 0 ? 1.0 : -1.0
+                    let yawForeshorten = CGFloat(0.28 + 0.72 * abs(turnCos))
+                    headingScale = sign * yawForeshorten
+                    pitch = CGFloat(RetroHDMath.clamp(dyDt / max(0.08, abs(dxDt) + 0.14) * 0.24, -0.22, 0.22))
+                    tailRate = 5.4 + (1.0 - abs(turnCos)) * 3.8 + f.speed * 22.0
+                } else {
+                    let rawProg = (t * f.speed + f.phase).truncatingRemainder(dividingBy: 1.36)
+                    let prog = (rawProg < 0 ? rawProg + 1.36 : rawProg) - 0.18
+                    fx = CGFloat(f.dir > 0 ? prog : 1.0 - prog) * w
+                    let yWave = sin(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp
+                        + cos(t * 0.42 + f.phase * 7.0) * (f.yAmp * 0.35)
+                    fy = CGFloat(f.yBase + yWave) * h
+                    let dyDt = cos(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp * (0.72 + f.speed * 4.5)
+                    headingScale = f.dir
+                    pitch = CGFloat(RetroHDMath.clamp(dyDt * 0.68, -0.22, 0.22))
+                    tailRate = 5.0 + f.speed * 26.0
+                }
+
                 let scaleZ = CGFloat(0.56 + f.z * 0.56)
                 let fishLen = u * f.size * scaleZ
-                let tailWag = CGFloat(sin(t * (5.0 + f.speed * 26.0) + f.phase * 15.0))
+                let tailWag = CGFloat(sin(t * tailRate + f.phase * 15.0))
                 let finWag = CGFloat(sin(t * (6.6 + f.speed * 22.0) + f.phase * 11.0 + 1.1))
                 let causticPulse = 0.5 + 0.5 * sin(Double(fx) * 0.018 + t * 2.4 + Double(fy) * 0.01)
 
@@ -1371,13 +1583,14 @@ enum RetroAquariumHD {
                     if sAlpha > 0.02 {
                         cg.setFillColor(RetroHDMath.cgRGB255(4, 16, 30, sAlpha))
                         let sy = h * 0.87 + CGFloat(1.0 - f.z) * h * 0.03
-                        cg.fillEllipse(in: CGRect(x: fx + u * 0.014 - fishLen * 0.42, y: sy - fishLen * 0.085, width: fishLen * 0.84, height: fishLen * 0.17))
+                        let sw = fishLen * 0.84 * max(0.35, abs(headingScale))
+                        cg.fillEllipse(in: CGRect(x: fx + u * 0.014 - sw * 0.5, y: sy - fishLen * 0.085, width: sw, height: fishLen * 0.17))
                     }
                 }
 
                 cg.saveGState()
                 cg.translateBy(x: fx, y: fy)
-                cg.scaleBy(x: f.dir, y: 1.0)
+                cg.scaleBy(x: headingScale, y: 1.0)
                 cg.rotate(by: pitch)
                 drawDetailedFish(cg, species: f.species, L: fishLen, tailWag: tailWag, finWag: finWag, depthFade: (1.0 - f.z) * 0.34, causticPulse: causticPulse)
                 cg.restoreGState()

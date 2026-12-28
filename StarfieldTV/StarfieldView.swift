@@ -130,7 +130,8 @@ struct StarfieldView: View, Equatable {
                 let scaleX = size.width * 0.52
                 let scaleY = size.height * 0.52
 
-                if renderMode == .hiDef,
+                let isHiDef = renderMode == .hiDef
+                if isHiDef,
                    RetroHiDefEngine.draw(
                        mode: mode,
                        context: &context,
@@ -142,102 +143,34 @@ struct StarfieldView: View, Equatable {
                     return
                 }
 
-                switch mode {
-                case .flyingApples:
-                    guard let cgImage = Self.appleImages[palette] else { break }
-                    let apples = switch density {
-                    case .low: StarSimulation.applesLow
-                    case .normal: StarSimulation.applesNormal
-                    case .high: StarSimulation.applesHigh
+                RetroRenderStyle.withHiDef(isHiDef) {
+                    if !isHiDef && Self.usesDirectVectorOriginal(mode) {
+                        let lowW: CGFloat = 320
+                        let lowH: CGFloat = max(180, round(lowW * size.height / max(1, size.width)))
+                        let lowSize = CGSize(width: lowW, height: lowH)
+                        let lowImg = Image(size: lowSize) { offCtx in
+                            offCtx.fill(Path(CGRect(origin: .zero, size: lowSize)), with: .color(.black))
+                            drawLegacyMode(
+                                into: &offCtx,
+                                size: lowSize,
+                                tick: tick,
+                                progress: progress,
+                                date: timeline.date,
+                                hiDef: false
+                            )
+                        }
+                        .interpolation(.none)
+                        context.draw(lowImg, in: CGRect(origin: .zero, size: size))
+                    } else {
+                        drawLegacyMode(
+                            into: &context,
+                            size: size,
+                            tick: tick,
+                            progress: progress,
+                            date: timeline.date,
+                            hiDef: isHiDef
+                        )
                     }
-                    let split = StarSimulation.depthSplitIndex(in: apples, progress: progress)
-                    context.withCGContext { cg in
-                        cg.interpolationQuality = .none
-                        cg.setShouldAntialias(false)
-                        drawApples(apples[split...], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
-                        drawApples(apples[..<split], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
-                        cg.setAlpha(1.0)
-                    }
-
-                case .warpDrive:
-                    drawWarpField(
-                        progress: progress,
-                        activeSpeed: tick.activeSpeed,
-                        center: center,
-                        scaleX: scaleX,
-                        scaleY: scaleY,
-                        size: size,
-                        into: &context
-                    )
-
-                case .mystify:
-                    drawMystify(elapsed: tick.elapsed, size: size, into: &context)
-
-                case .starfield:
-                    drawStarfield(progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: &context)
-
-                case .pipes3D:
-                    Retro3DEngine.drawPipes(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .maze3D:
-                    Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: renderMode == .hiDef)
-
-                case .flowerBox3D:
-                    Retro3DEngine.drawFlowerBox(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .flyingObjects3D:
-                    Retro3DEngine.drawFlyingObjects(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .text3D:
-                    let text = clockFormat == .off ? "STARFIELD" : clockFormat.formatted(date: timeline.date)
-                    Retro3DEngine.drawText3D(context: &context, size: size, elapsed: tick.elapsed, text: text, palette: palette)
-
-                case .bezier, .marquee, .fishTank, .moire, .kaleidoscope, .gameOfLife,
-                     .plasma, .fireworks, .tunnel3D, .lissajous, .fire, .rain,
-                     .snowfall, .lightning, .spirograph, .radar, .bouncingClock,
-                     .rasterBars, .ribbons, .spiral, .swirl, .waves, .checkerboard,
-                     .gridFlight, .starburst:
-                    let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
-                    RetroClassicsA.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, clockText: clockText)
-
-                case .metaballs, .julia, .mandelbrot, .sierpinski, .dragonCurve,
-                     .fractalTree, .kochSnowflake, .hopalong, .lorenz, .rossler,
-                     .harmonograph, .pendulumWave, .orbits, .helix, .cubeField,
-                     .citySkyline, .raindropsGlass, .bounceBall, .breakout, .pong,
-                     .snake, .langtonsAnt, .circuit, .sonar, .tvStatic:
-                    RetroClassicsB.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .plus95Golden, .plus95DaVinci, .plus95Science, .plus95Mystery, .plus95Nature,
-                     .plus95InsidePC, .plus95Space, .plus95Underwater, .plus95Danger, .plus95Sixties,
-                     .plus95Jungle, .plus95Travel, .win98Flag, .win98Leaves, .win98Geometry,
-                     .win98Organic, .win98SciFi:
-                    RetroPlus98.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
-                     .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
-                     .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
-                    RetroMacOSPPC.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
-                     .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
-                    RetroAfterDark.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
-                     .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
-                     .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
-                    RetroWorkstation.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
-                     .amigaGuru, .amigaVectorBalls, .amigaGlenz, .amigaTwister, .amigaBobs,
-                     .stTunnel, .stPalette, .stCubes, .stWave, .zxTapeLoader,
-                     .zxAttrClash, .zxElite, .bbcTeletext, .acornSolid, .acornMandel,
-                     .x68kCybergrid, .x68kStarlanes, .pc98Sunset, .pc98Kanji, .msxSprites,
-                     .msxCity, .a2Hgr, .a2Lores:
-                    RetroComputers.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-                case .demoSecondReality, .demoStateOfTheArt, .demoElevated, .demoFr08,
-                     .demoCopperMaster, .demoRotozoom:
-                    RetroDemoscene.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
                 }
             }
         }
@@ -247,6 +180,136 @@ struct StarfieldView: View, Equatable {
                     .resizable(resizingMode: .tile)
                     .allowsHitTesting(false)
             }
+        }
+    }
+
+    /// Direct SwiftUI vector/3D modes that do not already render via `RetroPixelBuffer`
+    /// get quantized through a crisp 400p nearest-neighbor VGA surface in `Original` mode
+    /// while rendering at full native 1080p/4K anti-aliased resolution in `Hi-Def`.
+    private static func usesDirectVectorOriginal(_ mode: ScreensaverMode) -> Bool {
+        switch mode {
+        case .starfield, .warpDrive, .mystify, .pipes3D, .flowerBox3D, .flyingObjects3D, .text3D,
+             .bezier, .marquee, .moire, .kaleidoscope, .gameOfLife, .fireworks, .lissajous,
+             .rain, .snowfall, .lightning, .spirograph, .radar, .bouncingClock, .rasterBars,
+             .ribbons, .spiral, .swirl, .waves, .checkerboard, .gridFlight, .starburst,
+             .sierpinski, .dragonCurve, .fractalTree, .kochSnowflake, .hopalong, .lorenz,
+             .rossler, .harmonograph, .pendulumWave, .orbits, .helix, .cubeField, .citySkyline,
+             .raindropsGlass, .bounceBall, .breakout, .pong, .snake, .langtonsAnt, .circuit,
+             .sonar, .tvStatic, .demoStateOfTheArt:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func drawLegacyMode(
+        into context: inout GraphicsContext,
+        size: CGSize,
+        tick: (elapsed: Double, activeSpeed: Double),
+        progress: Double,
+        date: Date,
+        hiDef: Bool
+    ) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let scaleX = size.width * 0.52
+        let scaleY = size.height * 0.52
+
+        switch mode {
+        case .flyingApples:
+            guard let cgImage = Self.appleImages[palette] else { break }
+            let apples = switch density {
+            case .low: StarSimulation.applesLow
+            case .normal: StarSimulation.applesNormal
+            case .high: StarSimulation.applesHigh
+            }
+            let split = StarSimulation.depthSplitIndex(in: apples, progress: progress)
+            context.withCGContext { cg in
+                cg.interpolationQuality = .none
+                cg.setShouldAntialias(false)
+                drawApples(apples[split...], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
+                drawApples(apples[..<split], image: cgImage, progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: cg)
+                cg.setAlpha(1.0)
+            }
+
+        case .warpDrive:
+            drawWarpField(
+                progress: progress,
+                activeSpeed: tick.activeSpeed,
+                center: center,
+                scaleX: scaleX,
+                scaleY: scaleY,
+                size: size,
+                into: &context
+            )
+
+        case .mystify:
+            drawMystify(elapsed: tick.elapsed, size: size, into: &context)
+
+        case .starfield:
+            drawStarfield(progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: &context)
+
+        case .pipes3D:
+            Retro3DEngine.drawPipes(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .maze3D:
+            Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: hiDef)
+
+        case .flowerBox3D:
+            Retro3DEngine.drawFlowerBox(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .flyingObjects3D:
+            Retro3DEngine.drawFlyingObjects(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .text3D:
+            let text = clockFormat == .off ? "STARFIELD" : clockFormat.formatted(date: date)
+            Retro3DEngine.drawText3D(context: &context, size: size, elapsed: tick.elapsed, text: text, palette: palette)
+
+        case .bezier, .marquee, .fishTank, .moire, .kaleidoscope, .gameOfLife,
+             .plasma, .fireworks, .tunnel3D, .lissajous, .fire, .rain,
+             .snowfall, .lightning, .spirograph, .radar, .bouncingClock,
+             .rasterBars, .ribbons, .spiral, .swirl, .waves, .checkerboard,
+             .gridFlight, .starburst:
+            let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: date)
+            RetroClassicsA.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, clockText: clockText)
+
+        case .metaballs, .julia, .mandelbrot, .sierpinski, .dragonCurve,
+             .fractalTree, .kochSnowflake, .hopalong, .lorenz, .rossler,
+             .harmonograph, .pendulumWave, .orbits, .helix, .cubeField,
+             .citySkyline, .raindropsGlass, .bounceBall, .breakout, .pong,
+             .snake, .langtonsAnt, .circuit, .sonar, .tvStatic:
+            RetroClassicsB.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .plus95Golden, .plus95DaVinci, .plus95Science, .plus95Mystery, .plus95Nature,
+             .plus95InsidePC, .plus95Space, .plus95Underwater, .plus95Danger, .plus95Sixties,
+             .plus95Jungle, .plus95Travel, .win98Flag, .win98Leaves, .win98Geometry,
+             .win98Organic, .win98SciFi:
+            RetroPlus98.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
+             .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
+             .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
+            RetroMacOSPPC.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
+             .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
+            RetroAfterDark.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
+             .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
+             .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
+            RetroWorkstation.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
+             .amigaGuru, .amigaVectorBalls, .amigaGlenz, .amigaTwister, .amigaBobs,
+             .stTunnel, .stPalette, .stCubes, .stWave, .zxTapeLoader,
+             .zxAttrClash, .zxElite, .bbcTeletext, .acornSolid, .acornMandel,
+             .x68kCybergrid, .x68kStarlanes, .pc98Sunset, .pc98Kanji, .msxSprites,
+             .msxCity, .a2Hgr, .a2Lores:
+            RetroComputers.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+
+        case .demoSecondReality, .demoStateOfTheArt, .demoElevated, .demoFr08,
+             .demoCopperMaster, .demoRotozoom:
+            RetroDemoscene.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
         }
     }
 

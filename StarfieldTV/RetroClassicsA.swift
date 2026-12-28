@@ -318,7 +318,8 @@ enum RetroClassicsA {
 
     // 7. Plasma (1992–1995 demoscene — per-pixel 320×180 VGA plasma)
     private static func drawPlasma(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let baseW = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let time = t * 14.0
@@ -384,7 +385,8 @@ enum RetroClassicsA {
 
     // 9. 3D Tunnel (1994–1997 demos — per-pixel textured atan2 / 1/r wormhole)
     private static func drawTunnel3D(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let baseW = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let cx = Double(bw) * 0.5 + sin(t * 5.2) * Double(bw) * 0.12

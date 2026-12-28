@@ -42,7 +42,8 @@ enum RetroClassicsB {
 
     // 26. Metaballs (per-pixel liquid chrome isosurface)
     private static func drawMetaballs(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let baseW = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let balls: [(x: Double, y: Double, r: Double)] = (0..<6).map { i in
@@ -84,7 +85,8 @@ enum RetroClassicsB {
 
     // 27. Julia Set (per-pixel smooth escape-time fractal)
     private static func drawJulia(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let baseW = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let cr = 0.7885 * cos(t * 2.4)
@@ -117,7 +119,8 @@ enum RetroClassicsB {
 
     // 28. Mandelbrot zoom (per-pixel deep Seahorse Valley zoom)
     private static func drawMandelbrot(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let baseW = density == .low ? 200 : (density == .normal ? 280 : 320)
+        let bw = RetroRenderStyle.hiDef ? (baseW * 3 / 2) : baseW
         let bh = bw * 9 / 16
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let zoomCycle = (t * 2.6).truncatingRemainder(dividingBy: 6.5)
