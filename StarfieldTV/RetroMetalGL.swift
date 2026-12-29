@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Metal
+import MetalKit
 import simd
 import SwiftUI
 
@@ -12,6 +13,10 @@ import SwiftUI
 // Powers all 17 OpenGL platform screensavers across Windows 95, SGI IRIX, XScreenSaver, NeXTSTEP, and BeOS.
 
 enum RetroMetalGL {
+    static var isAvailable: Bool { MetalEngine.shared != nil }
+    static var device: MTLDevice? { MetalEngine.shared?.device }
+    static var msaaSampleCount: Int { MetalEngine.shared?.msaaSamples ?? 1 }
+
     static func handles(_ mode: ScreensaverMode) -> Bool {
         switch mode {
         case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D,
@@ -22,6 +27,28 @@ enum RetroMetalGL {
         default:
             return false
         }
+    }
+
+    /// Direct zero-readback MTKView swapchain presentation (native 4K 60/120fps on tvOS, iOS, macOS).
+    static func renderToView(
+        _ view: MTKView,
+        mode: ScreensaverMode,
+        elapsed: Double,
+        density: StarDensity,
+        palette: DisplayPalette,
+        hiDef: Bool,
+        clockText: String
+    ) {
+        guard handles(mode), let engine = MetalEngine.shared else { return }
+        engine.renderToView(
+            view,
+            mode: mode,
+            elapsed: elapsed,
+            density: density,
+            palette: palette,
+            hiDef: hiDef,
+            clockText: clockText
+        )
     }
 
     @discardableResult
@@ -349,6 +376,27 @@ fragment float4 gl11_fragment(
     float a = u.colorAlpha.a * texel.a;
     return float4(clamp(lit, 0.0, 1.0) * a, a);
 }
+
+struct BlitOut {
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex BlitOut gl11_blit_vertex(uint vid [[vertex_id]]) {
+    float2 pos = float2((vid == 1) ? 3.0 : -1.0, (vid == 2) ? 3.0 : -1.0);
+    BlitOut out;
+    out.position = float4(pos, 0.0, 1.0);
+    out.uv = float2(pos.x * 0.5 + 0.5, 0.5 - pos.y * 0.5);
+    return out;
+}
+
+fragment float4 gl11_blit_fragment(
+    BlitOut in [[stage_in]],
+    texture2d<float> tex [[texture(0)]],
+    sampler samp [[sampler(0)]]
+) {
+    return tex.sample(samp, in.uv);
+}
 """
 
 // MARK: - Singleton Metal GPU Engine
@@ -357,15 +405,19 @@ private final class MetalEngine: @unchecked Sendable {
     static let shared: MetalEngine? = MetalEngine()
 
     private let lock = NSLock()
-    private let device: MTLDevice
+    let device: MTLDevice
     private let queue: MTLCommandQueue
     private let psoNoMSAA: MTLRenderPipelineState
     private let psoMSAA: MTLRenderPipelineState
-    private let msaaSamples: Int
+    private let psoDrawableMSAA: MTLRenderPipelineState
+    private let psoBlitDrawable: MTLRenderPipelineState
+    let msaaSamples: Int
     private let depthState: MTLDepthStencilState
+    private let blitDepthState: MTLDepthStencilState
     private let sampNearest: MTLSamplerState
     private let sampLinear: MTLSamplerState
     private let whiteTex: MTLTexture
+    private let candyPipeTex: MTLTexture
 
     // Offscreen render targets (recreated only on size/mode change)
     private var rtW = 0, rtH = 0, rtSamples = 1
@@ -415,9 +467,9 @@ private final class MetalEngine: @unchecked Sendable {
     private var glyphCache: [Character: (mesh: GLMesh?, adv: Float)] = [:]
 
     private struct MazeTexSet {
-        let brick: MTLTexture
-        let floor: MTLTexture
-        let ceiling: MTLTexture
+        let walls: [MTLTexture]
+        let floors: [MTLTexture]
+        let ceilings: [MTLTexture]
         let poster: MTLTexture
         let startTex: MTLTexture
         let smileyTex: MTLTexture
@@ -467,7 +519,9 @@ private final class MetalEngine: @unchecked Sendable {
             return nil
         }
         guard let vf = lib.makeFunction(name: "gl11_vertex"),
-              let ff = lib.makeFunction(name: "gl11_fragment") else {
+              let ff = lib.makeFunction(name: "gl11_fragment"),
+              let bvf = lib.makeFunction(name: "gl11_blit_vertex"),
+              let bff = lib.makeFunction(name: "gl11_blit_fragment") else {
             fputs("[RetroMetalGL] Missing vertex/fragment entrypoints.\n", stderr)
             return nil
         }
@@ -475,11 +529,11 @@ private final class MetalEngine: @unchecked Sendable {
         self.queue = q
         self.msaaSamples = dev.supportsTextureSampleCount(4) ? 4 : 1
 
-        func makePSO(samples: Int) -> MTLRenderPipelineState? {
+        func makePSO(samples: Int, pixelFormat: MTLPixelFormat) -> MTLRenderPipelineState? {
             let desc = MTLRenderPipelineDescriptor()
             desc.vertexFunction = vf
             desc.fragmentFunction = ff
-            desc.colorAttachments[0].pixelFormat = .rgba8Unorm
+            desc.colorAttachments[0].pixelFormat = pixelFormat
             desc.colorAttachments[0].isBlendingEnabled = true
             desc.colorAttachments[0].sourceRGBBlendFactor = .one
             desc.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
@@ -495,16 +549,32 @@ private final class MetalEngine: @unchecked Sendable {
             }
         }
 
-        guard let p1 = makePSO(samples: 1),
-              let p4 = makePSO(samples: self.msaaSamples) else { return nil }
+        let blitDesc = MTLRenderPipelineDescriptor()
+        blitDesc.vertexFunction = bvf
+        blitDesc.fragmentFunction = bff
+        blitDesc.colorAttachments[0].pixelFormat = .bgra8Unorm
+        blitDesc.depthAttachmentPixelFormat = .depth32Float
+        blitDesc.rasterSampleCount = self.msaaSamples
+
+        guard let p1 = makePSO(samples: 1, pixelFormat: .rgba8Unorm),
+              let p4 = makePSO(samples: self.msaaSamples, pixelFormat: .rgba8Unorm),
+              let pd = makePSO(samples: self.msaaSamples, pixelFormat: .bgra8Unorm),
+              let pb = try? dev.makeRenderPipelineState(descriptor: blitDesc) else { return nil }
         self.psoNoMSAA = p1
         self.psoMSAA = p4
+        self.psoDrawableMSAA = pd
+        self.psoBlitDrawable = pb
 
         let dDesc = MTLDepthStencilDescriptor()
         dDesc.depthCompareFunction = .lessEqual
         dDesc.isDepthWriteEnabled = true
-        guard let ds = dev.makeDepthStencilState(descriptor: dDesc) else { return nil }
+        let bdDesc = MTLDepthStencilDescriptor()
+        bdDesc.depthCompareFunction = .always
+        bdDesc.isDepthWriteEnabled = false
+        guard let ds = dev.makeDepthStencilState(descriptor: dDesc),
+              let bds = dev.makeDepthStencilState(descriptor: bdDesc) else { return nil }
         self.depthState = ds
+        self.blitDepthState = bds
 
         let sNear = MTLSamplerDescriptor()
         sNear.minFilter = .nearest; sNear.magFilter = .nearest
@@ -518,11 +588,27 @@ private final class MetalEngine: @unchecked Sendable {
         self.sampLinear = sl
 
         guard let wTex = Self.makeTexture(device: dev, width: 2, height: 2, rgba: [UInt8](repeating: 255, count: 16)),
+              let cTex = Self.makeCanvasTexture(device: dev, size: 128, draw: { ctx, S in
+                  let sf = CGFloat(S)
+                  ctx.setFillColor(RetroHDMath.cgRGB255(245, 242, 236))
+                  ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+                  // Classic Win95 sspipes.scr diagonal candy-cane / barber-pole stripe texture
+                  for k in -4...6 {
+                      let x0 = CGFloat(k) * sf * 0.25
+                      ctx.setFillColor((k & 1) == 0 ? RetroHDMath.cgRGB255(214, 34, 34) : RetroHDMath.cgRGB255(28, 136, 62))
+                      ctx.move(to: CGPoint(x: x0, y: 0))
+                      ctx.addLine(to: CGPoint(x: x0 + sf * 0.11, y: 0))
+                      ctx.addLine(to: CGPoint(x: x0 + sf * 0.11 + sf, y: sf))
+                      ctx.addLine(to: CGPoint(x: x0 + sf, y: sf))
+                      ctx.closePath(); ctx.fillPath()
+                  }
+              }),
               let dv = dev.makeBuffer(length: maxDynVerts * MemoryLayout<GLVertex>.stride, options: .storageModeShared),
               let di = dev.makeBuffer(length: maxDynIdx * MemoryLayout<UInt16>.stride, options: .storageModeShared) else {
             return nil
         }
         self.whiteTex = wTex
+        self.candyPipeTex = cTex
         self.dynVertBuf = dv
         self.dynIdxBuf = di
 
@@ -654,7 +740,142 @@ private final class MetalEngine: @unchecked Sendable {
         }
     }
 
-    // MARK: - Main Render Entry Point
+    // MARK: - Main Render Entry Points (Direct MTKView Swapchain + Offscreen CGImage for Tests)
+
+    private func encodeScene(
+        _ enc: MTLRenderCommandEncoder,
+        pso: MTLRenderPipelineState,
+        mode: ScreensaverMode,
+        targetW: Int,
+        targetH: Int,
+        elapsed: Double,
+        density: StarDensity,
+        palette: DisplayPalette,
+        hiDef: Bool,
+        clockText: String
+    ) {
+        enc.setRenderPipelineState(pso)
+        enc.setDepthStencilState(depthState)
+        enc.setFrontFacing(.counterClockwise)
+        enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(targetW), height: Double(targetH), znear: 0, zfar: 1))
+
+        let palInfo = palColors(palette)
+        let t = Float(elapsed * 4.2) // Matches web real-time pacing (StarfieldClock advances 0.10/sec)
+        let aspect = Float(targetW) / Float(max(1, targetH))
+        let isMaze = mode == .maze3D
+        var u = GLUniforms(
+            proj: M4.perspective(fovY: isMaze ? 1.12 : 0.76, aspect: aspect, near: 0.08, far: 80.0),
+            view: M4.identity,
+            model: M4.identity,
+            colorAlpha: SIMD4<Float>(1, 1, 1, 1),
+            camPos: SIMD4<Float>(0, 0, 6, 0),
+            lightPos: SIMD4<Float>(6, 8, 10, 0.24),
+            light2Pos: SIMD4<Float>(-6, -5, 6, 0.72),
+            material: SIMD4<Float>(64, 0, 0, 0),
+            fogParams: SIMD4<Float>(0, 0, 0, 0),
+            palFlags: SIMD4<Float>(palInfo.tint.x, palInfo.tint.y, palInfo.tint.z, palInfo.mono),
+            glMode: SIMD4<Float>(0, hiDef ? 0 : 1, hiDef ? 0 : 1, 0)
+        )
+
+        let sampler = hiDef ? sampLinear : sampNearest
+        enc.setFragmentSamplerState(sampler, index: 0)
+        enc.setFragmentTexture(whiteTex, index: 0)
+
+        switch mode {
+        case .pipes3D: renderPipes(enc, &u, t: t, aspect: aspect, density: density, palPipes: palInfo.pipes)
+        case .maze3D: renderMaze(enc, &u, t: t, hiDef: hiDef)
+        case .flowerBox3D: renderFlowerBox(enc, &u, t: t, aspect: aspect, density: density)
+        case .flyingObjects3D: renderFlyingObjects(enc, &u, t: t, aspect: aspect)
+        case .text3D: renderText3D(enc, &u, t: t, aspect: aspect, text: clockText.isEmpty ? "OpenGL" : clockText)
+        case .sgiGears: renderGears(enc, &u, t: t)
+        case .sgiAtlantis: renderAtlantis(enc, &u, t: t)
+        case .beosTeapot: renderBeOSTeapot(enc, &u, t: t)
+        case .sgiHypercube: renderHypercube(enc, &u, t: t)
+        case .sgiElectroPaint: renderElectroPaint(enc, &u, t: t)
+        case .x11Sproingies: renderSproingies(enc, &u, t: t)
+        case .x11GLPlanet: renderGLPlanet(enc, &u, t: t, hiDef: hiDef)
+        case .x11Rubik: renderRubik(enc, &u, t: t)
+        case .x11Moebius: renderMoebius(enc, &u, t: t)
+        case .x11Superquadrics: renderSuperquadrics(enc, &u, t: t)
+        case .nextSwirl: renderNextCube(enc, &u, t: t)
+        case .nextPolyhedra: renderNextPolyhedra(enc, &u, t: t)
+        default: break
+        }
+    }
+
+    func renderToView(
+        _ view: MTKView,
+        mode: ScreensaverMode,
+        elapsed: Double,
+        density: StarDensity,
+        palette: DisplayPalette,
+        hiDef: Bool,
+        clockText: String
+    ) {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let dw = Int(view.drawableSize.width)
+        let dh = Int(view.drawableSize.height)
+        guard dw > 0, dh > 0,
+              let drawable = view.currentDrawable,
+              let passDesc = view.currentRenderPassDescriptor,
+              let cmdBuf = queue.makeCommandBuffer() else { return }
+
+        let isAtlantis = mode == .sgiAtlantis
+        let clearCol = isAtlantis
+            ? MTLClearColor(red: 0.0, green: 0.36, blue: 0.64, alpha: 1.0)
+            : MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+        if hiDef {
+            // Direct native-resolution 4x MSAA render to CAMetalDrawable (zero CPU readback, zero stalls)
+            passDesc.colorAttachments[0].clearColor = clearCol
+            passDesc.colorAttachments[0].loadAction = .clear
+            passDesc.depthAttachment.clearDepth = 1.0
+            passDesc.depthAttachment.loadAction = .clear
+            guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else { return }
+            encodeScene(enc, pso: psoDrawableMSAA, mode: mode, targetW: dw, targetH: dh, elapsed: elapsed, density: density, palette: palette, hiDef: true, clockText: clockText)
+            enc.endEncoding()
+        } else {
+            // Pass 1: Authentic 640x360 non-MSAA Gouraud + GL_DITHER + GL_NEAREST into offscreen texture
+            let aspect = max(0.5, min(2.5, Float(dw) / Float(dh)))
+            let retroW = 640
+            let retroH = max(180, Int(round(Float(retroW) / aspect)) & ~1)
+            guard ensureRenderTarget(width: retroW, height: retroH, samples: 1),
+                  let cTex = colorTex, let dTex = depthTex else { return }
+
+            let offRP = MTLRenderPassDescriptor()
+            offRP.colorAttachments[0].texture = cTex
+            offRP.colorAttachments[0].loadAction = .clear
+            offRP.colorAttachments[0].storeAction = .store
+            offRP.colorAttachments[0].clearColor = clearCol
+            offRP.depthAttachment.texture = dTex
+            offRP.depthAttachment.loadAction = .clear
+            offRP.depthAttachment.storeAction = .dontCare
+            offRP.depthAttachment.clearDepth = 1.0
+
+            if let offEnc = cmdBuf.makeRenderCommandEncoder(descriptor: offRP) {
+                encodeScene(offEnc, pso: psoNoMSAA, mode: mode, targetW: retroW, targetH: retroH, elapsed: elapsed, density: density, palette: palette, hiDef: false, clockText: clockText)
+                offEnc.endEncoding()
+            }
+
+            // Pass 2: GPU nearest-neighbor blit straight onto MTKView swapchain drawable (zero CPU copy)
+            passDesc.colorAttachments[0].loadAction = .dontCare
+            passDesc.depthAttachment.loadAction = .dontCare
+            if let blitEnc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) {
+                blitEnc.setRenderPipelineState(psoBlitDrawable)
+                blitEnc.setDepthStencilState(blitDepthState)
+                blitEnc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(dw), height: Double(dh), znear: 0, zfar: 1))
+                blitEnc.setFragmentTexture(cTex, index: 0)
+                blitEnc.setFragmentSamplerState(sampNearest, index: 0)
+                blitEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                blitEnc.endEncoding()
+            }
+        }
+
+        cmdBuf.present(drawable)
+        cmdBuf.commit()
+    }
 
     func render(
         mode: ScreensaverMode,
@@ -695,53 +916,7 @@ private final class MetalEngine: @unchecked Sendable {
         rp.depthAttachment.clearDepth = 1.0
 
         guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: rp) else { return nil }
-        enc.setRenderPipelineState(samples > 1 ? psoMSAA : psoNoMSAA)
-        enc.setDepthStencilState(depthState)
-        enc.setFrontFacing(.counterClockwise)
-        enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(targetW), height: Double(targetH), znear: 0, zfar: 1))
-
-        let palInfo = palColors(palette)
-        let t = Float(elapsed * 4.2) // Matches web real-time pacing (StarfieldClock advances 0.10/sec)
-        let isMaze = mode == .maze3D
-        var u = GLUniforms(
-            proj: M4.perspective(fovY: isMaze ? 1.12 : 0.76, aspect: Float(targetW) / Float(targetH), near: 0.08, far: 80.0),
-            view: M4.identity,
-            model: M4.identity,
-            colorAlpha: SIMD4<Float>(1, 1, 1, 1),
-            camPos: SIMD4<Float>(0, 0, 6, 0),
-            lightPos: SIMD4<Float>(6, 8, 10, 0.24),
-            light2Pos: SIMD4<Float>(-6, -5, 6, 0.72),
-            material: SIMD4<Float>(64, 0, 0, 0),
-            fogParams: SIMD4<Float>(0, 0, 0, 0),
-            palFlags: SIMD4<Float>(palInfo.tint.x, palInfo.tint.y, palInfo.tint.z, palInfo.mono),
-            glMode: SIMD4<Float>(0, hiDef ? 0 : 1, hiDef ? 0 : 1, 0)
-        )
-
-        let sampler = hiDef ? sampLinear : sampNearest
-        enc.setFragmentSamplerState(sampler, index: 0)
-        enc.setFragmentTexture(whiteTex, index: 0)
-
-        switch mode {
-        case .pipes3D: renderPipes(enc, &u, t: t, aspect: aspect, density: density, palPipes: palInfo.pipes)
-        case .maze3D: renderMaze(enc, &u, t: t, hiDef: hiDef)
-        case .flowerBox3D: renderFlowerBox(enc, &u, t: t, aspect: aspect, density: density)
-        case .flyingObjects3D: renderFlyingObjects(enc, &u, t: t, aspect: aspect)
-        case .text3D: renderText3D(enc, &u, t: t, aspect: aspect, text: clockText.isEmpty ? "OpenGL" : clockText)
-        case .sgiGears: renderGears(enc, &u, t: t)
-        case .sgiAtlantis: renderAtlantis(enc, &u, t: t)
-        case .beosTeapot: renderBeOSTeapot(enc, &u, t: t)
-        case .sgiHypercube: renderHypercube(enc, &u, t: t)
-        case .sgiElectroPaint: renderElectroPaint(enc, &u, t: t)
-        case .x11Sproingies: renderSproingies(enc, &u, t: t)
-        case .x11GLPlanet: renderGLPlanet(enc, &u, t: t, hiDef: hiDef)
-        case .x11Rubik: renderRubik(enc, &u, t: t)
-        case .x11Moebius: renderMoebius(enc, &u, t: t)
-        case .x11Superquadrics: renderSuperquadrics(enc, &u, t: t)
-        case .nextSwirl: renderNextCube(enc, &u, t: t)
-        case .nextPolyhedra: renderNextPolyhedra(enc, &u, t: t)
-        default: break
-        }
-
+        encodeScene(enc, pso: samples > 1 ? psoMSAA : psoNoMSAA, mode: mode, targetW: targetW, targetH: targetH, elapsed: elapsed, density: density, palette: palette, hiDef: hiDef, clockText: clockText)
         enc.endEncoding()
         cmdBuf.commit()
         cmdBuf.waitUntilCompleted()
@@ -942,21 +1117,23 @@ private final class MetalEngine: @unchecked Sendable {
         u.lightPos = SIMD4<Float>(10, 15, 14, 0.26)
         u.light2Pos = SIMD4<Float>(-12, -5, 9, 0.92)
 
+        let useCandy = (cycle % 3) == 2
         let lastPipeIdx = (visCount < pipeItems.count && pipeItems[visCount - 1].kind == .pipe) ? (visCount - 1) : -1
         for i in 0..<visCount {
             let it = pipeItems[i]
-            let col = palPipes[it.colorIdx % palPipes.count]
+            let col = useCandy ? SIMD3<Float>(1, 1, 1) : palPipes[it.colorIdx % palPipes.count]
+            let pipeTex: MTLTexture? = useCandy ? candyPipeTex : nil
             switch it.kind {
             case .pipe:
                 let m = (i == lastPipeIdx) ? (it.model * M4.scale(1, tipFrac, 1)) : it.model
-                drawMesh(enc, cylMesh, uniforms: &u, model: m, color: col, shininess: 88, spec: 0.92, ambient: 0.26)
+                drawMesh(enc, cylMesh, uniforms: &u, model: m, color: col, shininess: 88, spec: 0.92, ambient: 0.26, tex: pipeTex)
             case .flange:
-                drawMesh(enc, flangeMesh, uniforms: &u, model: it.model, color: col, shininess: 88, spec: 0.92, ambient: 0.26)
+                drawMesh(enc, flangeMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.92, 0.78, 0.24) : col, shininess: 88, spec: 0.92, ambient: 0.26)
             case .ball:
-                drawMesh(enc, sphereMesh, uniforms: &u, model: it.model, color: col, shininess: 104, spec: 0.95, ambient: 0.26)
+                drawMesh(enc, sphereMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 104, spec: 0.95, ambient: 0.26)
             case .teapot:
                 let m = M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: it.rot, rz: 0, sx: 0.95, sy: 0.95, sz: 0.95)
-                drawMesh(enc, teapotMesh, uniforms: &u, model: m, color: col, shininess: 118, spec: 1.0, ambient: 0.28)
+                drawMesh(enc, teapotMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.95, 0.80, 0.22) : col, shininess: 118, spec: 1.0, ambient: 0.28)
             }
         }
     }
@@ -1074,9 +1251,121 @@ private final class MetalEngine: @unchecked Sendable {
             ctx.fillEllipse(in: CGRect(x: sf * 0.64, y: sf * 0.40, width: sf * 0.12, height: sf * 0.14))
             ctx.setFillColor(RetroHDMath.cgRGB255(18, 18, 22))
             ctx.fillEllipse(in: CGRect(x: sf * 0.78, y: sf * 0.55, width: sf * 0.05, height: sf * 0.05))
+        }),
+        // Theme 1: Win95 Marble Temple (veined white-blue marble walls, dark emerald tile floor, ivory coffered ceiling)
+        let marbleWall = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(228, 232, 238))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            for i in 0..<18 {
+                let y0 = CGFloat(i) / 18.0 * sf
+                ctx.setStrokeColor(RetroHDMath.cgRGB255(138, 152, 174, 0.42))
+                ctx.setLineWidth(max(1, sf / 64))
+                ctx.move(to: CGPoint(x: 0, y: y0))
+                ctx.addCurve(to: CGPoint(x: sf, y: (y0 + sf * 0.28).truncatingRemainder(dividingBy: sf)),
+                             control1: CGPoint(x: sf * 0.35, y: y0 + sin(Double(i)) * sf * 0.14),
+                             control2: CGPoint(x: sf * 0.70, y: y0 - cos(Double(i)) * sf * 0.14))
+                ctx.strokePath()
+            }
+            ctx.setStrokeColor(RetroHDMath.cgRGB255(168, 174, 184))
+            ctx.setLineWidth(max(1, sf / 48))
+            ctx.stroke(CGRect(x: 0, y: 0, width: sf, height: sf * 0.5))
+            ctx.stroke(CGRect(x: 0, y: sf * 0.5, width: sf, height: sf * 0.5))
+        }),
+        let marbleFloor = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S), n = 4, cell = sf / CGFloat(n)
+            for r in 0..<n {
+                for c in 0..<n {
+                    ctx.setFillColor(((r + c) & 1) == 0 ? RetroHDMath.cgRGB255(28, 86, 74) : RetroHDMath.cgRGB255(214, 212, 198))
+                    ctx.fill(CGRect(x: CGFloat(c) * cell, y: CGFloat(r) * cell, width: cell, height: cell))
+                }
+            }
+        }),
+        let marbleCeil = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(216, 208, 188))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            ctx.setStrokeColor(RetroHDMath.cgRGB255(156, 142, 114))
+            ctx.setLineWidth(max(2, sf / 24))
+            ctx.stroke(CGRect(x: sf * 0.08, y: sf * 0.08, width: sf * 0.84, height: sf * 0.84))
+        }),
+        // Theme 2: Win95 Psychedelic Swirl (classic rainbow procedural fractal look)
+        let psychWall = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let step = max(1, S / 32)
+            for y in stride(from: 0, to: S, by: step) {
+                for x in stride(from: 0, to: S, by: step) {
+                    let fx = Double(x) / Double(S) * .pi * 2
+                    let fy = Double(y) / Double(S) * .pi * 2
+                    let v = sin(fx * 2 + cos(fy * 2)) + cos(fy * 3 - sin(fx))
+                    ctx.setFillColor(RetroHDMath.cgHSLA(v * 95 + 210, 0.88, 0.48))
+                    ctx.fill(CGRect(x: x, y: y, width: step, height: step))
+                }
+            }
+        }),
+        let psychFloor = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S), n = 8, cell = sf / CGFloat(n)
+            for r in 0..<n {
+                for c in 0..<n {
+                    ctx.setFillColor(((r + c) & 1) == 0 ? RetroHDMath.cgRGB255(68, 22, 122) : RetroHDMath.cgRGB255(18, 142, 168))
+                    ctx.fill(CGRect(x: CGFloat(c) * cell, y: CGFloat(r) * cell, width: cell, height: cell))
+                }
+            }
+        }),
+        let psychCeil = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(18, 12, 42))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            for k in 0..<6 {
+                let rad = sf * (0.46 - CGFloat(k) * 0.07)
+                ctx.setStrokeColor(RetroHDMath.cgHSLA(Double(k) * 58 + 180, 0.9, 0.6))
+                ctx.setLineWidth(max(1.5, sf / 42))
+                ctx.strokeEllipse(in: CGRect(x: sf * 0.5 - rad, y: sf * 0.5 - rad, width: rad * 2, height: rad * 2))
+            }
+        }),
+        // Theme 3: Stone Dungeon (medieval granite blocks, slate flagstone floor, timber beam ceiling)
+        let stoneWall = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(44, 48, 54))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            var r = RetroRNG(seed: 199509)
+            let rows = 5, cols = 3, bh = sf / CGFloat(rows), bw = sf / CGFloat(cols)
+            for row in 0..<rows {
+                let off = (row % 2 == 1) ? bw * 0.5 : 0
+                for col in -1...cols {
+                    let g = Int(98 + r.nextUnit() * 44)
+                    ctx.setFillColor(RetroHDMath.cgRGB255(g, g + 3, g + 8))
+                    ctx.fill(CGRect(x: CGFloat(col) * bw + off + 2, y: CGFloat(row) * bh + 2, width: bw - 4, height: bh - 4))
+                }
+            }
+        }),
+        let stoneFloor = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(36, 40, 44))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            var r = RetroRNG(seed: 199510)
+            let n = 4, cell = sf / CGFloat(n)
+            for row in 0..<n {
+                for col in 0..<n {
+                    let g = Int(66 + r.nextUnit() * 30)
+                    ctx.setFillColor(RetroHDMath.cgRGB255(g, g + 4, g + 2))
+                    ctx.fill(CGRect(x: CGFloat(col) * cell + 2, y: CGFloat(row) * cell + 2, width: cell - 4, height: cell - 4))
+                }
+            }
+        }),
+        let stoneCeil = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
+            let sf = CGFloat(S)
+            ctx.setFillColor(RetroHDMath.cgRGB255(78, 54, 34))
+            ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            ctx.setFillColor(RetroHDMath.cgRGB255(52, 34, 20))
+            for b in 0..<4 { ctx.fill(CGRect(x: 0, y: CGFloat(b) * sf * 0.25, width: sf, height: sf * 0.08)) }
         }) else { return nil }
 
-        let set = MazeTexSet(brick: brick, floor: floor, ceiling: ceiling, poster: poster, startTex: startTex, smileyTex: smileyTex, ratTex: ratTex)
+        let set = MazeTexSet(
+            walls: [brick, marbleWall, psychWall, stoneWall],
+            floors: [floor, marbleFloor, psychFloor, stoneFloor],
+            ceilings: [ceiling, marbleCeil, psychCeil, stoneCeil],
+            poster: poster, startTex: startTex, smileyTex: smileyTex, ratTex: ratTex
+        )
         if hiDef { mazeTexHD = set } else { mazeTexRetro = set }
         return set
     }
@@ -1246,12 +1535,13 @@ private final class MetalEngine: @unchecked Sendable {
         u.fogParams = hiDef ? SIMD4<Float>(0.06, 0.05, 0.05, 0.14) : SIMD4<Float>(0, 0, 0, 0)
 
         let unlit = !hiDef
-        drawMesh(enc, mz.walls, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 18, spec: 0.10, ambient: 0.44, tex: texSet.brick, unlitTex: unlit)
+        let themeIdx = Int(floor((t * 2.15) / max(1, mz.totalDur))) & 3
+        drawMesh(enc, mz.walls, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 18, spec: 0.10, ambient: 0.44, tex: texSet.walls[themeIdx], unlitTex: unlit)
         if let posters = mz.posters {
             drawMesh(enc, posters, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 36, spec: 0.25, ambient: 0.48, tex: texSet.poster, unlitTex: unlit)
         }
-        drawMesh(enc, mz.floor, uniforms: &u, model: M4.identity, color: SIMD3(0.98, 0.96, 0.94), shininess: 32, spec: 0.22, ambient: 0.44, tex: texSet.floor, unlitTex: unlit)
-        drawMesh(enc, mz.ceiling, uniforms: &u, model: M4.identity, color: SIMD3(0.96, 0.98, 1.0), shininess: 12, spec: 0.08, ambient: 0.54, tex: texSet.ceiling, unlitTex: unlit)
+        drawMesh(enc, mz.floor, uniforms: &u, model: M4.identity, color: SIMD3(0.98, 0.96, 0.94), shininess: 32, spec: 0.22, ambient: 0.44, tex: texSet.floors[themeIdx], unlitTex: unlit)
+        drawMesh(enc, mz.ceiling, uniforms: &u, model: M4.identity, color: SIMD3(0.96, 0.98, 1.0), shininess: 12, spec: 0.08, ambient: 0.54, tex: texSet.ceilings[themeIdx], unlitTex: unlit)
 
         let billYaw = -ang - .pi * 0.5
         func drawBill(_ bx: Float, _ by: Float, _ bz: Float, _ sx: Float, _ sy: Float, _ tex: MTLTexture, keepUpright: Bool) {

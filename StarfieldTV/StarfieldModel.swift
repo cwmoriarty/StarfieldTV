@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum ScreensaverPack: String, CaseIterable, Identifiable {
+    case featured = "Featured (32)"
     case all = "All (176)"
     case core = "Core (5)"
     case win95GL = "Win95 3D (5)"
@@ -12,10 +13,21 @@ enum ScreensaverPack: String, CaseIterable, Identifiable {
     case retro8Bit = "8/16-Bit (28)"
     case demoscene = "Demoscene (6)"
 
+    static let featuredModes: [ScreensaverMode] = [
+        .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D,
+        .fishTank, .adToasters, .sierraCastaway, .osxFlurry,
+        .sgiGears, .sgiAtlantis, .beosTeapot, .sgiHypercube, .sgiElectroPaint,
+        .x11Sproingies, .x11GLPlanet, .x11Rubik, .x11Moebius, .x11Superquadrics,
+        .nextSwirl, .nextPolyhedra,
+        .starfield, .warpDrive, .mystify, .fireworks, .citySkyline, .raindropsGlass,
+        .plus95Space, .plus95Nature, .osxBeach, .osxForest, .demoElevated
+    ]
+
     var id: String { rawValue }
 
     var modes: [ScreensaverMode] {
         switch self {
+        case .featured: Self.featuredModes
         case .all: ScreensaverMode.allCases
         default: ScreensaverMode.allCases.filter { $0.pack == self }
         }
@@ -440,6 +452,42 @@ enum AutoCycleInterval: String, CaseIterable, Identifiable {
     }
 }
 
+enum AmbientSoundMode: String, CaseIterable, Identifiable {
+    case off = "Off"
+    case ambient = "Ambient"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> AmbientSoundMode {
+        self == .off ? .ambient : .off
+    }
+}
+
+enum SleepTimerOption: String, CaseIterable, Identifiable {
+    case off = "Off"
+    case fifteenMinutes = "15 min"
+    case thirtyMinutes = "30 min"
+    case sixtyMinutes = "60 min"
+
+    var id: String { rawValue }
+
+    var seconds: Int? {
+        switch self {
+        case .off: nil
+        case .fifteenMinutes: 900
+        case .thirtyMinutes: 1800
+        case .sixtyMinutes: 3600
+        }
+    }
+
+    func stepped(by delta: Int) -> SleepTimerOption {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        let offset = ((index + delta) % all.count + all.count) % all.count
+        return all[offset]
+    }
+}
+
 struct PaletteRGB: Equatable {
     let r: Double
     let g: Double
@@ -756,15 +804,17 @@ struct MystifyVertex: Equatable {
 }
 
 struct SettingsSnapshot: Equatable {
-    var pack: ScreensaverPack = .all
-    var mode: ScreensaverMode = .starfield
+    var pack: ScreensaverPack = .featured
+    var mode: ScreensaverMode = .pipes3D
     var renderMode: RenderMode = .hiDef
     var speed: StarSpeed = .normal
     var density: StarDensity = .normal
     var palette: DisplayPalette = .ega
     var scanlines = false
+    var sound: AmbientSoundMode = .off
     var clockFormat: ClockFormat = .off
     var autoCycle: AutoCycleInterval = .off
+    var sleepTimer: SleepTimerOption = .off
     var paused = false
 }
 

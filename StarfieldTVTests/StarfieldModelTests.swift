@@ -5,6 +5,8 @@ import SwiftUI
 final class StarfieldModelTests: XCTestCase {
     func testModeAndPaletteCyclicStepping() {
         XCTAssertEqual(ScreensaverMode.allCases.count, 176)
+        XCTAssertEqual(ScreensaverPack.featured.modes.count, 32)
+        XCTAssertEqual(ScreensaverPack.all.modes.count, 176)
         XCTAssertEqual(ScreensaverPack.core.modes.count, 5)
         XCTAssertEqual(ScreensaverPack.win95GL.modes.count, 5)
         XCTAssertEqual(ScreensaverPack.classics.modes.count, 50)
@@ -14,6 +16,12 @@ final class StarfieldModelTests: XCTestCase {
         XCTAssertEqual(ScreensaverPack.workstation.modes.count, 21)
         XCTAssertEqual(ScreensaverPack.retro8Bit.modes.count, 28)
         XCTAssertEqual(ScreensaverPack.demoscene.modes.count, 6)
+
+        XCTAssertEqual(AmbientSoundMode.off.stepped(by: 1), .ambient)
+        XCTAssertEqual(AmbientSoundMode.ambient.stepped(by: 1), .off)
+        XCTAssertEqual(SleepTimerOption.off.stepped(by: 1), .fifteenMinutes)
+        XCTAssertEqual(SleepTimerOption.sixtyMinutes.stepped(by: 1), .off)
+        XCTAssertEqual(SleepTimerOption.thirtyMinutes.seconds, 1800)
 
         XCTAssertEqual(ScreensaverMode.starfield.stepped(by: -1, in: .core), .win95FlyingWindows)
         XCTAssertEqual(ScreensaverMode.win95FlyingWindows.stepped(by: 1, in: .core), .starfield)
@@ -122,15 +130,17 @@ final class StarfieldModelTests: XCTestCase {
             RetroClockOverlay(format: .twelveHour, palette: .ega)
             HStack {
                 SetupPanel(
-                    pack: .constant(.all),
+                    pack: .constant(.featured),
                     mode: .constant(.mystify),
                     renderMode: .constant(.hiDef),
                     speed: .constant(.normal),
                     density: .constant(.high),
                     palette: .constant(.ega),
                     scanlines: .constant(true),
+                    sound: .constant(.off),
                     clockFormat: .constant(.twelveHour),
                     autoCycle: .constant(.fiveMinutes),
+                    sleepTimer: .constant(.off),
                     paused: .constant(false),
                     onReset: {},
                     onCancel: {},
@@ -174,7 +184,8 @@ final class StarfieldModelTests: XCTestCase {
                 palette: .ega,
                 scanlines: false,
                 clockFormat: .twelveHour,
-                renderMode: .hiDef
+                renderMode: .hiDef,
+                directMetalPresentation: false
             )
             .frame(width: 480, height: 270)
             let renderer = ImageRenderer(content: view)
@@ -232,7 +243,8 @@ final class StarfieldModelTests: XCTestCase {
                 palette: .ega,
                 scanlines: false,
                 clockFormat: .off,
-                renderMode: .original
+                renderMode: .original,
+                directMetalPresentation: false
             )
             .frame(width: 480, height: 270)
             let renderer = ImageRenderer(content: origView)

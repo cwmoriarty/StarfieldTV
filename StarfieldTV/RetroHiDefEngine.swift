@@ -636,13 +636,80 @@ enum RetroHiDefEngine {
                 }
             }
 
-            // Articulated shaded Johnny Castaway
-            let jx = ix - irx * 0.05 + CGFloat(sin(t * 0.55)) * irx * 0.24
-            let jy = iy + iry * 0.06
+            // Multi-Act Sierra Island Story State Machine (4 comedic acts + subtle dusk/sunset cycle)
+            let actIdx = Int(floor(t / 12.0)) & 3
+            let actFrac = (t / 12.0).truncatingRemainder(dividingBy: 1.0)
+            let duskAmt = max(0.0, sin(t * 0.14 - 0.5)) * 0.42
+            if duskAmt > 0.02 {
+                // Warm sunset-to-twilight atmosphere wash across upper sky
+                if let dg = RetroHDMath.makeLinearGradient([
+                    (0.0, RetroHDMath.cgRGB255(18, 22, 66, duskAmt)),
+                    (0.55, RetroHDMath.cgRGB255(188, 78, 42, duskAmt * 0.72)),
+                    (1.0, RetroHDMath.cgRGB255(16, 20, 48, duskAmt * 0.45))
+                ]) {
+                    cg.drawLinearGradient(dg, start: .zero, end: CGPoint(x: 0, y: horizon * 1.15), options: [])
+                }
+                if duskAmt > 0.18 {
+                    cg.setFillColor(RetroHDMath.cgRGBA(1, 0.98, 0.90, (duskAmt - 0.18) * 2.5))
+                    for st in 0..<18 {
+                        let stx = w * CGFloat(RetroHDMath.hash2(st, 91))
+                        let sty = horizon * CGFloat(0.06 + RetroHDMath.hash2(st, 37) * 0.48)
+                        cg.fillEllipse(in: CGRect(x: stx, y: sty, width: max(1.5, u * 0.003), height: max(1.5, u * 0.003)))
+                    }
+                }
+            }
+
+            // Act 1 prop: Distant cargo steamer chugging across the horizon with smoke puffs
+            if actIdx == 1 {
+                let shipX = w * CGFloat(0.06 + actFrac * 0.88)
+                let shipY = horizon - u * 0.006
+                let sw = u * 0.095, sh = u * 0.024
+                cg.setFillColor(RetroHDMath.cgRGB255(142, 34, 28))
+                cg.fill(CGRect(x: shipX - sw * 0.5, y: shipY - sh * 0.55, width: sw, height: sh * 0.55))
+                cg.setFillColor(RetroHDMath.cgRGB255(234, 236, 240))
+                cg.fill(CGRect(x: shipX - sw * 0.24, y: shipY - sh * 1.18, width: sw * 0.48, height: sh * 0.65))
+                cg.setFillColor(RetroHDMath.cgRGB255(36, 40, 48))
+                cg.fill(CGRect(x: shipX - sw * 0.06, y: shipY - sh * 1.65, width: sw * 0.14, height: sh * 0.50))
+                for p in 0..<4 {
+                    let pp = (t * 0.8 + Double(p) * 0.25).truncatingRemainder(dividingBy: 1.0)
+                    let px = shipX - CGFloat(pp) * u * 0.08
+                    let py = shipY - sh * 1.8 - CGFloat(pp) * u * 0.05
+                    let pr = u * CGFloat(0.006 + pp * 0.015)
+                    cg.setFillColor(RetroHDMath.cgRGBA(0.22, 0.24, 0.28, (1.0 - pp) * 0.45))
+                    cg.fillEllipse(in: CGRect(x: px - pr, y: py - pr, width: pr * 2, height: pr * 2))
+                }
+            }
+
+            // Act 2 prop: Corked message-in-a-bottle bobbing in on the turquoise surf
+            if actIdx == 2 {
+                let bProg = min(1.0, actFrac * 1.25)
+                let bx = ix - irx * CGFloat(1.38 - bProg * 0.45)
+                let by = iy + iry * 0.55 + CGFloat(sin(t * 3.8)) * u * 0.008
+                cg.saveGState()
+                cg.translateBy(x: bx, y: by); cg.rotate(by: -0.35 + sin(t * 2.6) * 0.14)
+                cg.setFillColor(RetroHDMath.cgRGBA(0.42, 0.86, 0.72, 0.75))
+                cg.fill(CGRect(x: -u * 0.016, y: -u * 0.007, width: u * 0.026, height: u * 0.014))
+                cg.fill(CGRect(x: u * 0.010, y: -u * 0.0035, width: u * 0.010, height: u * 0.007))
+                cg.setFillColor(RetroHDMath.cgRGB255(238, 224, 178))
+                cg.fill(CGRect(x: -u * 0.011, y: -u * 0.0035, width: u * 0.016, height: u * 0.007))
+                cg.setFillColor(RetroHDMath.cgRGB255(138, 86, 42))
+                cg.fill(CGRect(x: u * 0.019, y: -u * 0.004, width: u * 0.005, height: u * 0.008))
+                cg.restoreGState()
+            }
+
+            // Articulated shaded Johnny Castaway (positioned & posed by active island act!)
+            let jx: CGFloat = switch actIdx {
+            case 0: ix - irx * 0.58 // Standing on shoreline fishing
+            case 1: ix + CGFloat(sin(t * 2.2)) * irx * 0.18 // Jumping & waving at passing steamer
+            case 2: ix - irx * 0.52 // Watching message bottle wash up
+            default: fx - u * 0.048 // Sitting by the warm campfire roasting dinner
+            }
+            let jumpOffset: CGFloat = actIdx == 1 ? abs(CGFloat(sin(t * 7.5))) * u * 0.024 : 0
+            let jy = iy + iry * 0.06 - jumpOffset
             let jh = u * 0.072
             cg.setFillColor(RetroHDMath.cgRGB255(38, 28, 12, 0.32))
-            cg.fillEllipse(in: CGRect(x: jx - jh * 0.26, y: jy + jh * 0.06, width: jh * 0.52, height: jh * 0.16))
-            let step = CGFloat(sin(t * 4.5)) * jh * 0.12
+            cg.fillEllipse(in: CGRect(x: jx - jh * 0.26, y: jy + jumpOffset + jh * 0.06, width: jh * 0.52, height: jh * 0.16))
+            let step = (actIdx == 1 ? CGFloat(sin(t * 7.5)) : CGFloat(sin(t * 2.2)) * 0.35) * jh * 0.12
             cg.setStrokeColor(RetroHDMath.cgRGB255(212, 152, 106))
             cg.setLineWidth(max(2, jh * 0.095))
             cg.setLineCap(.round)
@@ -654,16 +721,38 @@ enum RetroHiDefEngine {
             cg.setFillColor(RetroHDMath.cgRGB255(200, 60, 52))
             cg.addPath(CGPath(roundedRect: CGRect(x: jx - jh * 0.15, y: jy - jh * 0.66, width: jh * 0.30, height: jh * 0.36), cornerWidth: jh * 0.06, cornerHeight: jh * 0.06, transform: nil))
             cg.fillPath()
-            let wave = CGFloat(sin(t * 6.0) * 0.45)
+            let wave = CGFloat(sin(t * (actIdx == 1 ? 11.0 : 4.5)) * (actIdx == 1 ? 0.95 : 0.35))
             cg.setStrokeColor(RetroHDMath.cgRGB255(224, 162, 114))
-            cg.move(to: CGPoint(x: jx - jh * 0.14, y: jy - jh * 0.58)); cg.addLine(to: CGPoint(x: jx - jh * 0.34, y: jy - jh * (0.82 + wave * 0.2)))
-            cg.move(to: CGPoint(x: jx + jh * 0.14, y: jy - jh * 0.58)); cg.addLine(to: CGPoint(x: jx + jh * 0.34, y: jy - jh * (0.78 - wave * 0.2)))
+            cg.move(to: CGPoint(x: jx - jh * 0.14, y: jy - jh * 0.58)); cg.addLine(to: CGPoint(x: jx - jh * 0.34, y: jy - jh * (actIdx == 1 ? 1.05 + wave * 0.22 : 0.72 + wave * 0.15)))
+            cg.move(to: CGPoint(x: jx + jh * 0.14, y: jy - jh * 0.58)); cg.addLine(to: CGPoint(x: jx + jh * 0.34, y: jy - jh * (actIdx == 1 ? 1.02 - wave * 0.22 : 0.70 - wave * 0.15)))
             cg.strokePath()
             cg.setFillColor(RetroHDMath.cgRGB255(232, 172, 122))
             cg.fillEllipse(in: CGRect(x: jx - jh * 0.15, y: jy - jh * 0.95, width: jh * 0.30, height: jh * 0.30))
             cg.setFillColor(RetroHDMath.cgRGB255(224, 180, 68))
             cg.addArc(center: CGPoint(x: jx, y: jy - jh * 0.84), radius: jh * 0.15, startAngle: .pi, endAngle: 0, clockwise: false)
             cg.fillPath()
+
+            // Act 0 prop: Bamboo fishing rod + taut line + bobbing red-white float / caught old boot!
+            if actIdx == 0 {
+                let handPt = CGPoint(x: jx - jh * 0.30, y: jy - jh * 0.68)
+                let tipPt = CGPoint(x: jx - jh * 1.42, y: jy - jh * 1.38 + CGFloat(sin(t * 3.2)) * jh * 0.08)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(168, 126, 54)); cg.setLineWidth(max(1.5, jh * 0.036))
+                cg.move(to: handPt); cg.addQuadCurve(to: tipPt, control: CGPoint(x: jx - jh * 0.92, y: jy - jh * 1.32)); cg.strokePath()
+                let bobX = tipPt.x - jh * 0.22
+                let bobY = iy + iry * 0.58 + CGFloat(sin(t * 4.8)) * u * 0.008
+                cg.setStrokeColor(RetroHDMath.cgRGBA(0.92, 0.96, 1.0, 0.70)); cg.setLineWidth(1.0)
+                cg.move(to: tipPt); cg.addLine(to: CGPoint(x: bobX, y: bobY)); cg.strokePath()
+                cg.setFillColor(RetroHDMath.cgRGB255(236, 48, 42))
+                cg.fillEllipse(in: CGRect(x: bobX - u * 0.007, y: bobY - u * 0.007, width: u * 0.014, height: u * 0.014))
+                cg.setFillColor(RetroHDMath.cgRGB255(250, 250, 248))
+                cg.fillEllipse(in: CGRect(x: bobX - u * 0.005, y: bobY, width: u * 0.010, height: u * 0.007))
+            } else if actIdx == 3 {
+                // Act 3 prop: Roasting stick over campfire!
+                cg.setStrokeColor(RetroHDMath.cgRGB255(120, 78, 38)); cg.setLineWidth(max(1.4, jh * 0.032))
+                cg.move(to: CGPoint(x: jx + jh * 0.30, y: jy - jh * 0.62)); cg.addLine(to: CGPoint(x: fx, y: fy - u * 0.020)); cg.strokePath()
+                cg.setFillColor(RetroHDMath.cgRGB255(242, 232, 206))
+                cg.fillEllipse(in: CGRect(x: fx - u * 0.006, y: fy - u * 0.026, width: u * 0.012, height: u * 0.009))
+            }
 
             // Soaring seagulls
             cg.setStrokeColor(RetroHDMath.cgRGB255(28, 42, 66, 0.72))

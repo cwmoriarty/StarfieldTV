@@ -121,8 +121,17 @@ private final class DisplaySleepController {
     }
 }
 
+extension Notification.Name {
+    static let starfieldStepNextMode = Notification.Name("StarfieldStepNextMode")
+}
+
 private struct AutoCycleKey: Equatable {
     let interval: AutoCycleInterval
+    let active: Bool
+}
+
+private struct SleepTimerKey: Equatable {
+    let option: SleepTimerOption
     let active: Bool
 }
 
@@ -130,17 +139,22 @@ struct StarfieldScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @AppStorage("screensaverPack") private var pack: ScreensaverPack = .all
-    @AppStorage("screensaverMode") private var mode: ScreensaverMode = .starfield
+    @AppStorage("screensaverPack") private var pack: ScreensaverPack = .featured
+    @AppStorage("screensaverMode") private var mode: ScreensaverMode = .pipes3D
     @AppStorage("renderMode") private var renderMode: RenderMode = .hiDef
     @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
     @AppStorage("starDensity") private var density: StarDensity = .normal
     @AppStorage("displayPalette") private var palette: DisplayPalette = .ega
     @AppStorage("crtScanlines") private var scanlines = false
+    @AppStorage("ambientSound") private var sound: AmbientSoundMode = .off
     @AppStorage("clockFormat") private var clockFormat: ClockFormat = .off
     @AppStorage("autoCycleInterval") private var autoCycle: AutoCycleInterval = .off
 
     @State private var sleepController = DisplaySleepController()
+    @State private var sleepTimer: SleepTimerOption = .off
+    @State private var sleepFadeOpacity: Double = 0
+    @State private var sleepExpired = false
+    @State private var transitionVeil: Double = 0
     @State private var paused = false
     @State private var showIntro: Bool = {
         #if DEBUG
@@ -162,13 +176,20 @@ struct StarfieldScreen: View {
     @FocusState private var canvasFocused: Bool
 
     private var isSimulationPaused: Bool {
-        paused || scenePhase != .active
+        paused || sleepExpired || scenePhase != .active
     }
 
     private var autoCycleKey: AutoCycleKey {
         AutoCycleKey(
             interval: autoCycle,
-            active: scenePhase == .active && !paused && !showControls && !showIntro
+            active: scenePhase == .active && !paused && !sleepExpired && !showControls && !showIntro
+        )
+    }
+
+    private var sleepTimerKey: SleepTimerKey {
+        SleepTimerKey(
+            option: sleepTimer,
+            active: scenePhase == .active && !paused && !sleepExpired
         )
     }
 
@@ -189,6 +210,20 @@ struct StarfieldScreen: View {
             )
             .equatable()
             .ignoresSafeArea()
+
+            if transitionVeil > 0.001 {
+                Color.black
+                    .opacity(transitionVeil)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+
+            if sleepFadeOpacity > 0.001 {
+                Color.black
+                    .opacity(sleepFadeOpacity)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
 
             if clockFormat != .off && !showIntro {
                 #if os(iOS)
@@ -263,8 +298,10 @@ struct StarfieldScreen: View {
                             density: $density,
                             palette: $palette,
                             scanlines: $scanlines,
+                            sound: $sound,
                             clockFormat: $clockFormat,
                             autoCycle: $autoCycle,
+                            sleepTimer: $sleepTimer,
                             paused: $paused,
                             onReset: resetToDefaults,
                             onCancel: cancelSettings,
@@ -283,8 +320,10 @@ struct StarfieldScreen: View {
                         density: $density,
                         palette: $palette,
                         scanlines: $scanlines,
+                        sound: $sound,
                         clockFormat: $clockFormat,
                         autoCycle: $autoCycle,
+                        sleepTimer: $sleepTimer,
                         paused: $paused,
                         onReset: resetToDefaults,
                         onCancel: cancelSettings,
@@ -316,9 +355,19 @@ struct StarfieldScreen: View {
         }
         .onDisappear {
             sleepController.setPreventSleep(false)
+            RetroAmbientAudio.shared.stop()
         }
         .onChange(of: paused) { _, _ in
             updateIdleState()
+        }
+        .onChange(of: sleepExpired) { _, _ in
+            updateIdleState()
+        }
+        .onChange(of: sound) { _, _ in
+            updateAudioState()
+        }
+        .onChange(of: mode) { _, _ in
+            updateAudioState()
         }
         .onChange(of: scenePhase) { _, _ in
             updateIdleState()
@@ -328,6 +377,11 @@ struct StarfieldScreen: View {
                 canvasFocused = true
             }
             updateIdleState()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .starfieldStepNextMode)) { _ in
+            wakeIfSleeping()
+            stepModeWithCrossfade(by: 1)
+            showHUD(mode.rawValue)
         }
         #if os(tvOS) || os(macOS)
         .onMoveCommand { direction in
@@ -398,10 +452,22 @@ struct StarfieldScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(seconds))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    mode = mode.stepped(by: 1, in: pack)
-                }
+                stepModeWithCrossfade(by: 1)
             }
+        }
+        .task(id: sleepTimerKey) {
+            guard sleepTimerKey.active, let totalSeconds = sleepTimerKey.option.seconds else { return }
+            let leadWait = max(0, totalSeconds - 10)
+            if leadWait > 0 {
+                try? await Task.sleep(for: .seconds(leadWait))
+                guard !Task.isCancelled else { return }
+            }
+            withAnimation(.linear(duration: 10.0)) {
+                sleepFadeOpacity = 1.0
+            }
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            sleepExpired = true
         }
         .preferredColorScheme(.dark)
     }
@@ -412,17 +478,45 @@ struct StarfieldScreen: View {
     }
     #endif
 
+    private func wakeIfSleeping() {
+        if sleepExpired || sleepFadeOpacity > 0 {
+            sleepExpired = false
+            sleepTimer = .off
+            withAnimation(.easeOut(duration: 0.2)) {
+                sleepFadeOpacity = 0
+            }
+        }
+    }
+
+    private func stepModeWithCrossfade(by delta: Int) {
+        if reduceMotion {
+            mode = mode.stepped(by: delta, in: pack)
+            return
+        }
+        withAnimation(.easeIn(duration: 0.14)) {
+            transitionVeil = 0.92
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(140))
+            mode = mode.stepped(by: delta, in: pack)
+            withAnimation(.easeOut(duration: 0.22)) {
+                transitionVeil = 0
+            }
+        }
+    }
+
     private func handleCanvasDirection(_ direction: MoveCommandDirection) {
+        wakeIfSleeping()
         if showIntro {
             withAnimation(.easeOut(duration: 0.2)) { showIntro = false }
         }
         switch direction {
         case .left:
-            mode = mode.stepped(by: -1, in: pack)
-            showHUD(mode.rawValue)
+            stepModeWithCrossfade(by: -1)
+            showHUD(mode.stepped(by: -1, in: pack).rawValue)
         case .right:
-            mode = mode.stepped(by: 1, in: pack)
-            showHUD(mode.rawValue)
+            stepModeWithCrossfade(by: 1)
+            showHUD(mode.stepped(by: 1, in: pack).rawValue)
         case .up:
             let next = speed.stepped(by: 1)
             if next != speed { speed = next }
@@ -439,6 +533,7 @@ struct StarfieldScreen: View {
     }
 
     private func togglePlayback() {
+        wakeIfSleeping()
         if showIntro {
             dismissIntro()
         } else {
@@ -458,15 +553,23 @@ struct StarfieldScreen: View {
             density: density,
             palette: palette,
             scanlines: scanlines,
+            sound: sound,
             clockFormat: clockFormat,
             autoCycle: autoCycle,
+            sleepTimer: sleepTimer,
             paused: paused
         )
     }
 
+    private func updateAudioState() {
+        let activeAudio = (scenePhase == .active && !paused && !sleepExpired)
+        RetroAmbientAudio.shared.update(enabled: sound == .ambient, mode: mode, active: activeAudio)
+    }
+
     private func updateIdleState() {
-        let activeUnpaused = (scenePhase == .active && !paused && !showControls)
+        let activeUnpaused = (scenePhase == .active && !paused && !sleepExpired && !showControls)
         sleepController.setPreventSleep(activeUnpaused)
+        updateAudioState()
         #if os(macOS)
         NSCursor.setHiddenUntilMouseMoves(activeUnpaused)
         #endif
@@ -484,21 +587,26 @@ struct StarfieldScreen: View {
     }
 
     private func openSettings() {
+        wakeIfSleeping()
         hudMessage = nil
         saved = currentSnapshot()
         withAnimation(.easeOut(duration: 0.16)) { showControls = true }
     }
 
     private func resetToDefaults() {
-        pack = .all
-        mode = .starfield
+        pack = .featured
+        mode = .pipes3D
         renderMode = .hiDef
         palette = .ega
         speed = .normal
         density = .normal
         scanlines = false
+        sound = .off
         clockFormat = .off
         autoCycle = .off
+        sleepTimer = .off
+        sleepExpired = false
+        sleepFadeOpacity = 0
         paused = false
     }
 
@@ -514,8 +622,10 @@ struct StarfieldScreen: View {
         density = saved.density
         palette = saved.palette
         scanlines = saved.scanlines
+        sound = saved.sound
         clockFormat = saved.clockFormat
         autoCycle = saved.autoCycle
+        sleepTimer = saved.sleepTimer
         paused = saved.paused
         withAnimation(.easeOut(duration: 0.16)) { showControls = false }
     }
@@ -536,15 +646,17 @@ private enum SetupItem: Hashable {
     case speed
     case density
     case scanlines
+    case sound
     case clock
     case autoCycle
+    case sleepTimer
     case motion
     case done
     case cancel
     case reset
 
     static let settingsRows: [SetupItem] = [
-        .render, .palette, .speed, .density, .scanlines, .clock, .autoCycle, .motion
+        .render, .palette, .speed, .density, .scanlines, .sound, .clock, .autoCycle, .sleepTimer, .motion
     ]
 }
 
@@ -556,8 +668,10 @@ struct SetupPanel: View {
     @Binding var density: StarDensity
     @Binding var palette: DisplayPalette
     @Binding var scanlines: Bool
+    @Binding var sound: AmbientSoundMode
     @Binding var clockFormat: ClockFormat
     @Binding var autoCycle: AutoCycleInterval
+    @Binding var sleepTimer: SleepTimerOption
     @Binding var paused: Bool
     let onReset: () -> Void
     let onCancel: () -> Void
@@ -677,11 +791,17 @@ struct SetupPanel: View {
                     stepperRow("Scanlines", value: scanlines ? "On" : "Off", item: .scanlines) { _ in
                         scanlines.toggle()
                     }
+                    stepperRow("Sound", value: sound.rawValue, item: .sound) { delta in
+                        sound = sound.stepped(by: delta)
+                    }
                     stepperRow("Clock", value: clockFormat.rawValue, item: .clock) { delta in
                         clockFormat = clockFormat.stepped(by: delta)
                     }
                     stepperRow("Auto-Cycle", value: autoCycle.rawValue, item: .autoCycle) { delta in
                         autoCycle = autoCycle.stepped(by: delta)
+                    }
+                    stepperRow("Sleep", value: sleepTimer.rawValue, item: .sleepTimer) { delta in
+                        sleepTimer = sleepTimer.stepped(by: delta)
                     }
                     stepperRow("Motion", value: paused ? "Paused" : "Running", item: .motion) { _ in
                         paused.toggle()
@@ -821,8 +941,8 @@ struct SetupPanel: View {
     private func stepPack(by delta: Int) {
         let next = pack.stepped(by: delta)
         pack = next
-        if next != .all && mode.pack != next {
-            mode = next.modes[0]
+        if !next.modes.contains(mode), let first = next.modes.first {
+            mode = first
         }
         if case .modeRow = focus {
             focus = .modeRow(mode)
@@ -849,8 +969,10 @@ struct SetupPanel: View {
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)
         case .scanlines: scanlines.toggle()
+        case .sound: sound = sound.stepped(by: delta)
         case .clock: clockFormat = clockFormat.stepped(by: delta)
         case .autoCycle: autoCycle = autoCycle.stepped(by: delta)
+        case .sleepTimer: sleepTimer = sleepTimer.stepped(by: delta)
         case .motion: paused.toggle()
         default: break
         }

@@ -11,6 +11,7 @@ struct StarfieldView: View, Equatable {
     let scanlines: Bool
     var clockFormat: ClockFormat = .off
     var renderMode: RenderMode = .hiDef
+    var directMetalPresentation: Bool = true
 
     @State private var clock = StarfieldClock()
 
@@ -23,7 +24,8 @@ struct StarfieldView: View, Equatable {
         lhs.palette == rhs.palette &&
         lhs.scanlines == rhs.scanlines &&
         lhs.clockFormat == rhs.clockFormat &&
-        lhs.renderMode == rhs.renderMode
+        lhs.renderMode == rhs.renderMode &&
+        lhs.directMetalPresentation == rhs.directMetalPresentation
     }
 
     private static let scanlineTile = Image(size: CGSize(width: 1, height: 4)) { context in
@@ -115,76 +117,86 @@ struct StarfieldView: View, Equatable {
     }()
 
     var body: some View {
-        TimelineView(.animation(paused: paused)) { timeline in
-            Canvas { context, size in
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
-
-                let tick = clock.advance(
-                    to: timeline.date,
-                    targetSpeed: speed.multiplier,
-                    reduceMotion: reduceMotion,
-                    paused: paused
-                )
-                let progress = tick.elapsed.truncatingRemainder(dividingBy: 1)
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let scaleX = size.width * 0.52
-                let scaleY = size.height * 0.52
-
-                let isHiDef = renderMode == .hiDef
-                let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
-                // Native Apple Metal OpenGL 1.1 fixed-function GPU pipeline for all 17 OpenGL platform savers
-                // (handles both Original 640x360 Gouraud+GL_DITHER and Hi-Def 1280x720 4x MSAA Phong)
-                if RetroMetalGL.draw(
+        Group {
+            if directMetalPresentation && RetroMetalGL.handles(mode) && RetroMetalGL.isAvailable {
+                RetroMetalView(
                     mode: mode,
-                    context: &context,
-                    size: size,
-                    elapsed: tick.elapsed,
+                    speed: speed,
+                    paused: paused,
+                    reduceMotion: reduceMotion,
                     density: density,
                     palette: palette,
-                    hiDef: isHiDef,
-                    clockText: clockText
-                ) {
-                    return
-                }
-                if isHiDef,
-                   RetroHiDefEngine.draw(
-                       mode: mode,
-                       context: &context,
-                       size: size,
-                       elapsed: tick.elapsed,
-                       density: density,
-                       palette: palette
-                   ) {
-                    return
-                }
+                    clockFormat: clockFormat,
+                    renderMode: renderMode
+                )
+            } else {
+                TimelineView(.animation(paused: paused)) { timeline in
+                    Canvas { context, size in
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
 
-                RetroRenderStyle.withHiDef(isHiDef) {
-                    if !isHiDef && Self.usesDirectVectorOriginal(mode) {
-                        let lowW: CGFloat = 320
-                        let lowH: CGFloat = max(180, round(lowW * size.height / max(1, size.width)))
-                        let lowSize = CGSize(width: lowW, height: lowH)
-                        let lowImg = Image(size: lowSize) { offCtx in
-                            offCtx.fill(Path(CGRect(origin: .zero, size: lowSize)), with: .color(.black))
-                            drawLegacyMode(
-                                into: &offCtx,
-                                size: lowSize,
-                                tick: tick,
-                                progress: progress,
-                                date: timeline.date,
-                                hiDef: false
-                            )
-                        }
-                        .interpolation(.none)
-                        context.draw(lowImg, in: CGRect(origin: .zero, size: size))
-                    } else {
-                        drawLegacyMode(
-                            into: &context,
-                            size: size,
-                            tick: tick,
-                            progress: progress,
-                            date: timeline.date,
-                            hiDef: isHiDef
+                        let tick = clock.advance(
+                            to: timeline.date,
+                            targetSpeed: speed.multiplier,
+                            reduceMotion: reduceMotion,
+                            paused: paused
                         )
+                        let progress = tick.elapsed.truncatingRemainder(dividingBy: 1)
+                        let isHiDef = renderMode == .hiDef
+                        let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
+                        // Native Apple Metal OpenGL 1.1 offscreen fallback (used by ImageRenderer snapshot tests)
+                        if RetroMetalGL.draw(
+                            mode: mode,
+                            context: &context,
+                            size: size,
+                            elapsed: tick.elapsed,
+                            density: density,
+                            palette: palette,
+                            hiDef: isHiDef,
+                            clockText: clockText
+                        ) {
+                            return
+                        }
+                        if isHiDef,
+                           RetroHiDefEngine.draw(
+                               mode: mode,
+                               context: &context,
+                               size: size,
+                               elapsed: tick.elapsed,
+                               density: density,
+                               palette: palette
+                           ) {
+                            return
+                        }
+
+                        RetroRenderStyle.withHiDef(isHiDef) {
+                            if !isHiDef && Self.usesDirectVectorOriginal(mode) {
+                                let lowW: CGFloat = 320
+                                let lowH: CGFloat = max(180, round(lowW * size.height / max(1, size.width)))
+                                let lowSize = CGSize(width: lowW, height: lowH)
+                                let lowImg = Image(size: lowSize) { offCtx in
+                                    offCtx.fill(Path(CGRect(origin: .zero, size: lowSize)), with: .color(.black))
+                                    drawLegacyMode(
+                                        into: &offCtx,
+                                        size: lowSize,
+                                        tick: tick,
+                                        progress: progress,
+                                        date: timeline.date,
+                                        hiDef: false
+                                    )
+                                }
+                                .interpolation(.none)
+                                context.draw(lowImg, in: CGRect(origin: .zero, size: size))
+                            } else {
+                                drawLegacyMode(
+                                    into: &context,
+                                    size: size,
+                                    tick: tick,
+                                    progress: progress,
+                                    date: timeline.date,
+                                    hiDef: isHiDef
+                                )
+                            }
+                        }
                     }
                 }
             }
