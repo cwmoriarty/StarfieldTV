@@ -22,7 +22,7 @@ enum RetroMetalGL {
         case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D,
              .sgiGears, .sgiAtlantis, .beosTeapot, .sgiHypercube, .sgiElectroPaint,
              .x11Sproingies, .x11GLPlanet, .x11Rubik, .x11Moebius, .x11Superquadrics,
-             .nextSwirl, .nextPolyhedra:
+             .nextSwirl, .nextPolyhedra, .osxFlurry:
             return true
         default:
             return false
@@ -37,7 +37,8 @@ enum RetroMetalGL {
         density: StarDensity,
         palette: DisplayPalette,
         hiDef: Bool,
-        clockText: String
+        clockText: String,
+        filterMode: RetroFilterMode = .off
     ) {
         guard handles(mode), let engine = MetalEngine.shared else { return }
         engine.renderToView(
@@ -47,7 +48,8 @@ enum RetroMetalGL {
             density: density,
             palette: palette,
             hiDef: hiDef,
-            clockText: clockText
+            clockText: clockText,
+            filterMode: filterMode
         )
     }
 
@@ -60,7 +62,8 @@ enum RetroMetalGL {
         density: StarDensity,
         palette: DisplayPalette,
         hiDef: Bool,
-        clockText: String
+        clockText: String,
+        filterMode: RetroFilterMode = .off
     ) -> Bool {
         guard handles(mode), let engine = MetalEngine.shared else { return false }
         guard let image = engine.render(
@@ -70,11 +73,12 @@ enum RetroMetalGL {
             palette: palette,
             hiDef: hiDef,
             clockText: clockText,
-            aspect: max(0.5, min(2.5, Float(size.width / max(1, size.height))))
+            aspect: max(0.5, min(2.5, Float(size.width / max(1, size.height)))),
+            filterMode: filterMode
         ) else { return false }
 
         context.withCGContext { cg in
-            RetroHDMath.drawImageTopDown(cg, image, in: CGRect(origin: .zero, size: size), smooth: hiDef)
+            RetroHDMath.drawImageTopDown(cg, image, in: CGRect(origin: .zero, size: size), smooth: hiDef || filterMode != .off)
         }
         return true
     }
@@ -107,6 +111,13 @@ private struct GLMesh {
     let vbuf: MTLBuffer
     let ibuf: MTLBuffer
     let indexCount: Int
+}
+
+private struct BlitUniforms {
+    var srcSize: SIMD2<Float>
+    var dstSize: SIMD2<Float>
+    var filterMode: Float // 0=Off, 1=CRT Trinitron, 2=Sharp Bilinear, 3=Scale2x
+    var hiDef: Float
 }
 
 // MARK: - Compact 4x4 Column-Major OpenGL/Metal Matrix Math
@@ -323,13 +334,13 @@ fragment float4 gl11_fragment(
     float4 texel = float4(1.0);
     if (u.material.z > 0.5) {
         texel = tex.sample(samp, in.uv);
-        if (texel.a < 0.35) discard_fragment();
+        if (u.material.y < 0.5 && texel.a < 0.35) discard_fragment();
     }
 
     float3 lit;
     if (u.material.w > 0.5) {
-        // Authentic Win95 ssmaze.scr GL_MODULATE fullbright texture look
-        lit = texel.rgb * u.colorAlpha.rgb;
+        // Authentic Win95 ssmaze.scr GL_MODULATE fullbright texture OR additive GPU Flurry particles
+        lit = texel.rgb * mix(u.colorAlpha.rgb, in.col, u.material.y);
     } else if (u.glMode.z > 0.5) {
         // Exact 1995 OpenGL 1.1 GL_SMOOTH interpolated vertex lighting + GL_SPHERE_MAP
         lit = in.gouraudLit * texel.rgb;
@@ -382,6 +393,13 @@ struct BlitOut {
     float2 uv;
 };
 
+struct BlitUniformsIn {
+    float2 srcSize;
+    float2 dstSize;
+    float filterMode;
+    float hiDef;
+};
+
 vertex BlitOut gl11_blit_vertex(uint vid [[vertex_id]]) {
     float2 pos = float2((vid == 1) ? 3.0 : -1.0, (vid == 2) ? 3.0 : -1.0);
     BlitOut out;
@@ -390,12 +408,65 @@ vertex BlitOut gl11_blit_vertex(uint vid [[vertex_id]]) {
     return out;
 }
 
+static float2 sharpBilinearUV(float2 uv, float2 srcSize, float2 dstSize) {
+    float2 scale = max(float2(1.0), floor(dstSize / max(srcSize, float2(1.0))));
+    float2 texel = uv * srcSize;
+    float2 f = fract(texel);
+    float2 region = clamp((f - 0.5) * scale + 0.5, 0.0, 1.0);
+    return (floor(texel) + region) / srcSize;
+}
+
 fragment float4 gl11_blit_fragment(
     BlitOut in [[stage_in]],
+    constant BlitUniformsIn &bu [[buffer(0)]],
     texture2d<float> tex [[texture(0)]],
-    sampler samp [[sampler(0)]]
+    sampler sampNear [[sampler(0)]],
+    sampler sampLin [[sampler(1)]]
 ) {
-    return tex.sample(samp, in.uv);
+    if (bu.filterMode < 0.5) {
+        return bu.hiDef > 0.5 ? tex.sample(sampLin, in.uv) : tex.sample(sampNear, in.uv);
+    }
+    if (bu.filterMode < 1.5) {
+        // Sony Trinitron Aperture-Grille CRT: beam-bloomed scanlines + RGB triad + subtle bezel vignette
+        float2 suv = sharpBilinearUV(in.uv, bu.srcSize, bu.dstSize);
+        float2 pxStep = 1.0 / max(bu.srcSize, float2(1.0));
+        float3 c = tex.sample(sampLin, suv).rgb;
+        float3 bloom = (tex.sample(sampLin, suv + float2(pxStep.x, 0.0)).rgb
+                      + tex.sample(sampLin, suv - float2(pxStep.x, 0.0)).rgb) * 0.5;
+        c = mix(c, max(c, bloom), 0.24);
+        float lum = dot(c, float3(0.299, 0.587, 0.114));
+        float scanLines = min(bu.srcSize.y, 360.0);
+        float scanWave = 0.5 + 0.5 * cos(in.uv.y * scanLines * 6.2831853);
+        float beam = mix(0.62, 1.08, pow(scanWave, 1.4 - lum * 0.55));
+        int triad = int(floor(in.position.x)) % 3;
+        float3 grille = triad == 0 ? float3(1.07, 0.94, 0.94)
+                      : (triad == 1 ? float3(0.94, 1.07, 0.94) : float3(0.94, 0.94, 1.07));
+        float2 vigV = (in.uv - 0.5) * 2.0;
+        float vig = 1.0 - dot(vigV, vigV) * 0.14;
+        return float4(clamp(c * beam * grille * vig, 0.0, 1.0), 1.0);
+    }
+    if (bu.filterMode < 2.5) {
+        // Retro Emulator Sharp Bilinear upscaling
+        float2 suv = sharpBilinearUV(in.uv, bu.srcSize, bu.dstSize);
+        return tex.sample(sampLin, suv);
+    }
+    // AdvMAME Scale2x (EPX) pixel-edge smoothing on GPU
+    float2 px = 1.0 / max(bu.srcSize, float2(1.0));
+    float2 cell = (floor(in.uv * bu.srcSize) + 0.5) * px;
+    float2 sub = fract(in.uv * bu.srcSize);
+    float3 E = tex.sample(sampNear, cell).rgb;
+    float3 B = tex.sample(sampNear, cell + float2(0.0, -px.y)).rgb;
+    float3 D = tex.sample(sampNear, cell + float2(-px.x, 0.0)).rgb;
+    float3 F = tex.sample(sampNear, cell + float2(px.x, 0.0)).rgb;
+    float3 H = tex.sample(sampNear, cell + float2(0.0, px.y)).rgb;
+    float3 outCol = E;
+    if (distance(B, H) > 0.04 && distance(D, F) > 0.04) {
+        if (sub.x < 0.5 && sub.y < 0.5 && distance(D, B) < 0.04) outCol = D;
+        else if (sub.x >= 0.5 && sub.y < 0.5 && distance(B, F) < 0.04) outCol = F;
+        else if (sub.x < 0.5 && sub.y >= 0.5 && distance(D, H) < 0.04) outCol = D;
+        else if (sub.x >= 0.5 && sub.y >= 0.5 && distance(H, F) < 0.04) outCol = F;
+    }
+    return float4(outCol, 1.0);
 }
 """
 
@@ -410,7 +481,11 @@ private final class MetalEngine: @unchecked Sendable {
     private let psoNoMSAA: MTLRenderPipelineState
     private let psoMSAA: MTLRenderPipelineState
     private let psoDrawableMSAA: MTLRenderPipelineState
+    private let psoAddNoMSAA: MTLRenderPipelineState
+    private let psoAddMSAA: MTLRenderPipelineState
+    private let psoAddDrawableMSAA: MTLRenderPipelineState
     private let psoBlitDrawable: MTLRenderPipelineState
+    private let psoBlitOffscreen: MTLRenderPipelineState
     let msaaSamples: Int
     private let depthState: MTLDepthStencilState
     private let blitDepthState: MTLDepthStencilState
@@ -418,10 +493,12 @@ private final class MetalEngine: @unchecked Sendable {
     private let sampLinear: MTLSamplerState
     private let whiteTex: MTLTexture
     private let candyPipeTex: MTLTexture
+    private let flurryTex: MTLTexture
 
     // Offscreen render targets (recreated only on size/mode change)
     private var rtW = 0, rtH = 0, rtSamples = 1
     private var colorTex: MTLTexture?
+    private var postTex: MTLTexture?
     private var msaaColorTex: MTLTexture?
     private var depthTex: MTLTexture?
     private var readbackBytes: [UInt8] = []
@@ -529,16 +606,16 @@ private final class MetalEngine: @unchecked Sendable {
         self.queue = q
         self.msaaSamples = dev.supportsTextureSampleCount(4) ? 4 : 1
 
-        func makePSO(samples: Int, pixelFormat: MTLPixelFormat) -> MTLRenderPipelineState? {
+        func makePSO(samples: Int, pixelFormat: MTLPixelFormat, additive: Bool = false) -> MTLRenderPipelineState? {
             let desc = MTLRenderPipelineDescriptor()
             desc.vertexFunction = vf
             desc.fragmentFunction = ff
             desc.colorAttachments[0].pixelFormat = pixelFormat
             desc.colorAttachments[0].isBlendingEnabled = true
             desc.colorAttachments[0].sourceRGBBlendFactor = .one
-            desc.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+            desc.colorAttachments[0].destinationRGBBlendFactor = additive ? .one : .oneMinusSourceAlpha
             desc.colorAttachments[0].sourceAlphaBlendFactor = .one
-            desc.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            desc.colorAttachments[0].destinationAlphaBlendFactor = additive ? .one : .oneMinusSourceAlpha
             desc.depthAttachmentPixelFormat = .depth32Float
             desc.rasterSampleCount = samples
             do {
@@ -556,14 +633,28 @@ private final class MetalEngine: @unchecked Sendable {
         blitDesc.depthAttachmentPixelFormat = .depth32Float
         blitDesc.rasterSampleCount = self.msaaSamples
 
+        let blitOffDesc = MTLRenderPipelineDescriptor()
+        blitOffDesc.vertexFunction = bvf
+        blitOffDesc.fragmentFunction = bff
+        blitOffDesc.colorAttachments[0].pixelFormat = .rgba8Unorm
+        blitOffDesc.rasterSampleCount = 1
+
         guard let p1 = makePSO(samples: 1, pixelFormat: .rgba8Unorm),
               let p4 = makePSO(samples: self.msaaSamples, pixelFormat: .rgba8Unorm),
               let pd = makePSO(samples: self.msaaSamples, pixelFormat: .bgra8Unorm),
-              let pb = try? dev.makeRenderPipelineState(descriptor: blitDesc) else { return nil }
+              let pa1 = makePSO(samples: 1, pixelFormat: .rgba8Unorm, additive: true),
+              let pa4 = makePSO(samples: self.msaaSamples, pixelFormat: .rgba8Unorm, additive: true),
+              let pad = makePSO(samples: self.msaaSamples, pixelFormat: .bgra8Unorm, additive: true),
+              let pb = try? dev.makeRenderPipelineState(descriptor: blitDesc),
+              let pbo = try? dev.makeRenderPipelineState(descriptor: blitOffDesc) else { return nil }
         self.psoNoMSAA = p1
         self.psoMSAA = p4
         self.psoDrawableMSAA = pd
+        self.psoAddNoMSAA = pa1
+        self.psoAddMSAA = pa4
+        self.psoAddDrawableMSAA = pad
         self.psoBlitDrawable = pb
+        self.psoBlitOffscreen = pbo
 
         let dDesc = MTLDepthStencilDescriptor()
         dDesc.depthCompareFunction = .lessEqual
@@ -603,12 +694,14 @@ private final class MetalEngine: @unchecked Sendable {
                       ctx.closePath(); ctx.fillPath()
                   }
               }),
+              let fTex = Self.makeFlurrySmokeTexture(device: dev),
               let dv = dev.makeBuffer(length: maxDynVerts * MemoryLayout<GLVertex>.stride, options: .storageModeShared),
               let di = dev.makeBuffer(length: maxDynIdx * MemoryLayout<UInt16>.stride, options: .storageModeShared) else {
             return nil
         }
         self.whiteTex = wTex
         self.candyPipeTex = cTex
+        self.flurryTex = fTex
         self.dynVertBuf = dv
         self.dynIdxBuf = di
 
@@ -679,14 +772,33 @@ private final class MetalEngine: @unchecked Sendable {
         return makeTexture(device: device, width: size, height: size, rgba: bytes)
     }
 
+    private static func makeFlurrySmokeTexture(device: MTLDevice) -> MTLTexture? {
+        let S = 64
+        var rgba = [UInt8](repeating: 0, count: S * S * 4)
+        let half = Double(S) * 0.5
+        for y in 0..<S {
+            for x in 0..<S {
+                let dx = (Double(x) + 0.5 - half) / half
+                let dy = (Double(y) + 0.5 - half) / half
+                let r2 = dx * dx + dy * dy
+                let g = r2 < 1.0 ? exp(-r2 * 4.8) * (1.0 - r2) : 0.0
+                let a = UInt8(RetroHDMath.clamp(g * 255.0, 0, 255))
+                let idx = (y * S + x) * 4
+                rgba[idx] = 255; rgba[idx + 1] = 255; rgba[idx + 2] = 255; rgba[idx + 3] = a
+            }
+        }
+        return makeTexture(device: device, width: S, height: S, rgba: rgba)
+    }
+
     private func ensureRenderTarget(width: Int, height: Int, samples: Int) -> Bool {
-        if rtW == width && rtH == height && rtSamples == samples && colorTex != nil && depthTex != nil {
+        if rtW == width && rtH == height && rtSamples == samples && colorTex != nil && postTex != nil && depthTex != nil {
             return true
         }
         let cDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
         cDesc.storageMode = .shared
         cDesc.usage = [.renderTarget, .shaderRead]
-        guard let cTex = device.makeTexture(descriptor: cDesc) else { return false }
+        guard let cTex = device.makeTexture(descriptor: cDesc),
+              let pTex = device.makeTexture(descriptor: cDesc) else { return false }
 
         var mTex: MTLTexture? = nil
         if samples > 1 {
@@ -706,6 +818,7 @@ private final class MetalEngine: @unchecked Sendable {
         guard let dTex = device.makeTexture(descriptor: dDesc) else { return false }
 
         colorTex = cTex
+        postTex = pTex
         msaaColorTex = mTex
         depthTex = dTex
         rtW = width; rtH = height; rtSamples = samples
@@ -745,6 +858,7 @@ private final class MetalEngine: @unchecked Sendable {
     private func encodeScene(
         _ enc: MTLRenderCommandEncoder,
         pso: MTLRenderPipelineState,
+        addPso: MTLRenderPipelineState,
         mode: ScreensaverMode,
         targetW: Int,
         targetH: Int,
@@ -799,6 +913,7 @@ private final class MetalEngine: @unchecked Sendable {
         case .x11Superquadrics: renderSuperquadrics(enc, &u, t: t)
         case .nextSwirl: renderNextCube(enc, &u, t: t)
         case .nextPolyhedra: renderNextPolyhedra(enc, &u, t: t)
+        case .osxFlurry: renderFlurry(enc, &u, addPso: addPso, t: t, aspect: aspect, density: density, hiDef: hiDef)
         default: break
         }
     }
@@ -810,7 +925,8 @@ private final class MetalEngine: @unchecked Sendable {
         density: StarDensity,
         palette: DisplayPalette,
         hiDef: Bool,
-        clockText: String
+        clockText: String,
+        filterMode: RetroFilterMode = .off
     ) {
         lock.lock()
         defer { lock.unlock() }
@@ -827,27 +943,34 @@ private final class MetalEngine: @unchecked Sendable {
             ? MTLClearColor(red: 0.0, green: 0.36, blue: 0.64, alpha: 1.0)
             : MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
 
-        if hiDef {
-            // Direct native-resolution 4x MSAA render to CAMetalDrawable (zero CPU readback, zero stalls)
+        if hiDef && filterMode == .off {
+            // Direct native-resolution 4x MSAA render to CAMetalDrawable (zero CPU readback, zero blit)
             passDesc.colorAttachments[0].clearColor = clearCol
             passDesc.colorAttachments[0].loadAction = .clear
             passDesc.depthAttachment.clearDepth = 1.0
             passDesc.depthAttachment.loadAction = .clear
             guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else { return }
-            encodeScene(enc, pso: psoDrawableMSAA, mode: mode, targetW: dw, targetH: dh, elapsed: elapsed, density: density, palette: palette, hiDef: true, clockText: clockText)
+            encodeScene(enc, pso: psoDrawableMSAA, addPso: psoAddDrawableMSAA, mode: mode, targetW: dw, targetH: dh, elapsed: elapsed, density: density, palette: palette, hiDef: true, clockText: clockText)
             enc.endEncoding()
         } else {
-            // Pass 1: Authentic 640x360 non-MSAA Gouraud + GL_DITHER + GL_NEAREST into offscreen texture
+            // Pass 1: Render into offscreen target (640x360 1x Original or 1280x720 4x Hi-Def with GPU CRT/AA filter)
             let aspect = max(0.5, min(2.5, Float(dw) / Float(dh)))
-            let retroW = 640
-            let retroH = max(180, Int(round(Float(retroW) / aspect)) & ~1)
-            guard ensureRenderTarget(width: retroW, height: retroH, samples: 1),
+            let srcW = hiDef ? 1280 : 640
+            let srcH = max(180, Int(round(Float(srcW) / aspect)) & ~1)
+            let samples = hiDef ? msaaSamples : 1
+            guard ensureRenderTarget(width: srcW, height: srcH, samples: samples),
                   let cTex = colorTex, let dTex = depthTex else { return }
 
             let offRP = MTLRenderPassDescriptor()
-            offRP.colorAttachments[0].texture = cTex
+            if samples > 1, let mTex = msaaColorTex {
+                offRP.colorAttachments[0].texture = mTex
+                offRP.colorAttachments[0].resolveTexture = cTex
+                offRP.colorAttachments[0].storeAction = .multisampleResolve
+            } else {
+                offRP.colorAttachments[0].texture = cTex
+                offRP.colorAttachments[0].storeAction = .store
+            }
             offRP.colorAttachments[0].loadAction = .clear
-            offRP.colorAttachments[0].storeAction = .store
             offRP.colorAttachments[0].clearColor = clearCol
             offRP.depthAttachment.texture = dTex
             offRP.depthAttachment.loadAction = .clear
@@ -855,19 +978,39 @@ private final class MetalEngine: @unchecked Sendable {
             offRP.depthAttachment.clearDepth = 1.0
 
             if let offEnc = cmdBuf.makeRenderCommandEncoder(descriptor: offRP) {
-                encodeScene(offEnc, pso: psoNoMSAA, mode: mode, targetW: retroW, targetH: retroH, elapsed: elapsed, density: density, palette: palette, hiDef: false, clockText: clockText)
+                encodeScene(
+                    offEnc,
+                    pso: samples > 1 ? psoMSAA : psoNoMSAA,
+                    addPso: samples > 1 ? psoAddMSAA : psoAddNoMSAA,
+                    mode: mode,
+                    targetW: srcW,
+                    targetH: srcH,
+                    elapsed: elapsed,
+                    density: density,
+                    palette: palette,
+                    hiDef: hiDef,
+                    clockText: clockText
+                )
                 offEnc.endEncoding()
             }
 
-            // Pass 2: GPU nearest-neighbor blit straight onto MTKView swapchain drawable (zero CPU copy)
+            // Pass 2: GPU filter/upscale blit straight onto MTKView swapchain drawable (CRT Trinitron / Sharp Bilinear / Scale2x / Nearest)
             passDesc.colorAttachments[0].loadAction = .dontCare
             passDesc.depthAttachment.loadAction = .dontCare
             if let blitEnc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) {
+                var bu = BlitUniforms(
+                    srcSize: SIMD2<Float>(Float(srcW), Float(srcH)),
+                    dstSize: SIMD2<Float>(Float(dw), Float(dh)),
+                    filterMode: filterMode.shaderCode,
+                    hiDef: hiDef ? 1 : 0
+                )
                 blitEnc.setRenderPipelineState(psoBlitDrawable)
                 blitEnc.setDepthStencilState(blitDepthState)
                 blitEnc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(dw), height: Double(dh), znear: 0, zfar: 1))
+                blitEnc.setFragmentBytes(&bu, length: MemoryLayout<BlitUniforms>.stride, index: 0)
                 blitEnc.setFragmentTexture(cTex, index: 0)
                 blitEnc.setFragmentSamplerState(sampNearest, index: 0)
+                blitEnc.setFragmentSamplerState(sampLinear, index: 1)
                 blitEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 blitEnc.endEncoding()
             }
@@ -884,7 +1027,8 @@ private final class MetalEngine: @unchecked Sendable {
         palette: DisplayPalette,
         hiDef: Bool,
         clockText: String,
-        aspect: Float
+        aspect: Float,
+        filterMode: RetroFilterMode = .off
     ) -> CGImage? {
         lock.lock()
         defer { lock.unlock() }
@@ -893,7 +1037,7 @@ private final class MetalEngine: @unchecked Sendable {
         let targetH = max(180, Int(round(Float(targetW) / aspect)) & ~1)
         let samples = hiDef ? msaaSamples : 1
         guard ensureRenderTarget(width: targetW, height: targetH, samples: samples),
-              let cTex = colorTex, let dTex = depthTex,
+              let cTex = colorTex, let pTex = postTex, let dTex = depthTex,
               let cmdBuf = queue.makeCommandBuffer() else { return nil }
 
         let rp = MTLRenderPassDescriptor()
@@ -916,13 +1060,51 @@ private final class MetalEngine: @unchecked Sendable {
         rp.depthAttachment.clearDepth = 1.0
 
         guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: rp) else { return nil }
-        encodeScene(enc, pso: samples > 1 ? psoMSAA : psoNoMSAA, mode: mode, targetW: targetW, targetH: targetH, elapsed: elapsed, density: density, palette: palette, hiDef: hiDef, clockText: clockText)
+        encodeScene(
+            enc,
+            pso: samples > 1 ? psoMSAA : psoNoMSAA,
+            addPso: samples > 1 ? psoAddMSAA : psoAddNoMSAA,
+            mode: mode,
+            targetW: targetW,
+            targetH: targetH,
+            elapsed: elapsed,
+            density: density,
+            palette: palette,
+            hiDef: hiDef,
+            clockText: clockText
+        )
         enc.endEncoding()
+
+        var outTex = cTex
+        if filterMode != .off {
+            let postRP = MTLRenderPassDescriptor()
+            postRP.colorAttachments[0].texture = pTex
+            postRP.colorAttachments[0].loadAction = .dontCare
+            postRP.colorAttachments[0].storeAction = .store
+            if let bEnc = cmdBuf.makeRenderCommandEncoder(descriptor: postRP) {
+                var bu = BlitUniforms(
+                    srcSize: SIMD2<Float>(Float(targetW), Float(targetH)),
+                    dstSize: SIMD2<Float>(Float(targetW), Float(targetH)),
+                    filterMode: filterMode.shaderCode,
+                    hiDef: hiDef ? 1 : 0
+                )
+                bEnc.setRenderPipelineState(psoBlitOffscreen)
+                bEnc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(targetW), height: Double(targetH), znear: 0, zfar: 1))
+                bEnc.setFragmentBytes(&bu, length: MemoryLayout<BlitUniforms>.stride, index: 0)
+                bEnc.setFragmentTexture(cTex, index: 0)
+                bEnc.setFragmentSamplerState(sampNearest, index: 0)
+                bEnc.setFragmentSamplerState(sampLinear, index: 1)
+                bEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                bEnc.endEncoding()
+                outTex = pTex
+            }
+        }
+
         cmdBuf.commit()
         cmdBuf.waitUntilCompleted()
         guard cmdBuf.status == .completed else { return nil }
 
-        cTex.getBytes(&readbackBytes, bytesPerRow: targetW * 4, from: MTLRegionMake2D(0, 0, targetW, targetH), mipmapLevel: 0)
+        outTex.getBytes(&readbackBytes, bytesPerRow: targetW * 4, from: MTLRegionMake2D(0, 0, targetW, targetH), mipmapLevel: 0)
         let data = Data(readbackBytes)
         guard let provider = CGDataProvider(data: data as CFData) else { return nil }
         return CGImage(
@@ -935,7 +1117,7 @@ private final class MetalEngine: @unchecked Sendable {
             bitmapInfo: RetroHDMath.bitmapInfo,
             provider: provider,
             decode: nil,
-            shouldInterpolate: hiDef,
+            shouldInterpolate: hiDef || filterMode != .off,
             intent: .defaultIntent
         )
     }
@@ -2232,6 +2414,128 @@ private final class MetalEngine: @unchecked Sendable {
         } else {
             drawMesh(enc, icosaMesh, uniforms: &u, model: M4.trs(bx, by, 0, rx: t * 1.05, ry: t * 1.38, rz: t * 0.48, sx: 4.6, sy: 4.6, sz: 4.6), color: SIMD3(0.32, 0.78, 0.96), shininess: 112, spec: 0.96, ambient: 0.28, chrome: true)
         }
+    }
+
+    // 18. Official Mac OS X 10.2 Jaguar Flurry (Calum Robinson BSD Particle Physics on Metal GPU):
+    // Central wandering star + 5 orbiting sparks + ~650 velocity-stretched additive smoke quads.
+    private func renderFlurry(
+        _ enc: MTLRenderCommandEncoder,
+        _ u: inout GLUniforms,
+        addPso: MTLRenderPipelineState,
+        t: Float,
+        aspect: Float,
+        density: StarDensity,
+        hiDef: Bool
+    ) {
+        let eye = SIMD3<Float>(0, 0, 6.0)
+        u.view = M4.lookAt(eye: eye, center: .zero, up: SIMD3(0, 1, 0))
+        u.camPos = SIMD4<Float>(eye, 0)
+
+        let ft = t * 1.45
+        let aspectScale = min(1.85, aspect * 1.05)
+        func starAt(_ tau: Float) -> SIMD3<Float> {
+            let rot = tau * 0.34
+            return SIMD3<Float>(
+                (sin(rot * 1.13) * 0.92 + cos(rot * 0.67) * 0.56) * aspectScale,
+                cos(rot * 0.97) * 0.72 + sin(rot * 1.61) * 0.34,
+                sin(rot * 0.79) * 0.60
+            )
+        }
+        func sparkAt(_ s: Int, _ tau: Float) -> SIMD3<Float> {
+            let st = starAt(tau)
+            let fs = Float(s)
+            let f1: Float = 1.0 + fs * 0.27
+            let f2: Float = 0.76 + fs * 0.21
+            let ph: Float = fs * 1.256637
+            let rad: Float = 1.28 + 0.52 * sin(tau * 0.58 + ph * 1.3)
+            return SIMD3<Float>(
+                st.x * 0.55 + cos(tau * f1 + ph) * rad * 1.32,
+                st.y * 0.55 + sin(tau * f2 - ph * 0.8) * rad * 0.86,
+                st.z + sin(tau * (f1 * 0.618) + ph) * 0.72
+            )
+        }
+        func hsv(_ h: Float, _ sat: Float, _ v: Float) -> SIMD3<Float> {
+            let hh = ((h.truncatingRemainder(dividingBy: 1.0) + 1.0).truncatingRemainder(dividingBy: 1.0)) * 6.0
+            let i = Int(floor(hh)), f = hh - Float(i)
+            let p = v * (1 - sat), q = v * (1 - f * sat), tt = v * (1 - (1 - f) * sat)
+            switch i {
+            case 0: return SIMD3(v, tt, p)
+            case 1: return SIMD3(q, v, p)
+            case 2: return SIMD3(p, v, tt)
+            case 3: return SIMD3(p, q, v)
+            case 4: return SIMD3(tt, p, v)
+            default: return SIMD3(v, p, q)
+            }
+        }
+
+        let perStream = density == .low ? 110 : (density == .high ? 200 : 160)
+        let trailSpan: Float = 3.85
+        dynVerts.removeAll(keepingCapacity: true)
+        dynIdx.removeAll(keepingCapacity: true)
+
+        for s in 0..<5 {
+            let hueBase = ft * 0.048 + Float(s) * 0.16
+            let spinSign: Float = (s & 1) == 0 ? 1.0 : -1.0
+            for k in 0..<perStream {
+                let age = (Float(k) + 0.5) / Float(perStream)
+                let tauEmit = ft - age * trailSpan
+                let sp0 = sparkAt(s, tauEmit)
+                let sp1 = sparkAt(s, tauEmit - 0.045)
+                let stNow = starAt(ft - age * 0.65)
+
+                let vel = (sp0 - sp1) * SIMD3<Float>(14.0, 14.0, 10.0)
+                let swirlAng = age * 2.1 * spinSign + Float(s) * 0.65
+                let cs = cos(swirlAng), sn = sin(swirlAng)
+                let sxv = vel.x * cs - vel.y * sn
+                let syv = vel.x * sn + vel.y * cs
+                let grav = age * age * 0.24
+
+                let px = sp0.x + sxv * age * 0.22 + (stNow.x - sp0.x) * grav
+                let py = sp0.y + syv * age * 0.22 + (stNow.y - sp0.y) * grav
+                let pz = sp0.z + vel.z * age * 0.14 + (stNow.z - sp0.z) * grav
+
+                let tLen = max(1e-4, hypot(vel.x, vel.y))
+                let tx = vel.x / tLen, ty = vel.y / tLen
+                let nx = -ty, ny = tx
+
+                let baseRad: Float = (hiDef ? 0.095 : 0.115) * (0.55 + age * 1.65)
+                let stretch = baseRad * (2.4 + min(2.6, tLen * 0.42))
+                let width = baseRad * 0.92
+                let env = pow(1.0 - age, 0.85) * min(1.0, age * 9.0)
+                let intensity = env * (hiDef ? 0.13 : 0.17)
+                let col = hsv(hueBase - age * 0.34, 0.92, 1.0) * intensity
+
+                let b = UInt16(dynVerts.count)
+                dynVerts.append(GLVertex(px: px - tx * stretch - nx * width, py: py - ty * stretch - ny * width, pz: pz, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: col.x, g: col.y, b: col.z))
+                dynVerts.append(GLVertex(px: px + tx * stretch - nx * width, py: py + ty * stretch - ny * width, pz: pz, nx: 0, ny: 0, nz: 1, u: 1, v: 0, r: col.x, g: col.y, b: col.z))
+                dynVerts.append(GLVertex(px: px + tx * stretch + nx * width, py: py + ty * stretch + ny * width, pz: pz, nx: 0, ny: 0, nz: 1, u: 1, v: 1, r: col.x, g: col.y, b: col.z))
+                dynVerts.append(GLVertex(px: px - tx * stretch + nx * width, py: py - ty * stretch + ny * width, pz: pz, nx: 0, ny: 0, nz: 1, u: 0, v: 1, r: col.x, g: col.y, b: col.z))
+                dynIdx.append(contentsOf: [b, b + 1, b + 2, b, b + 2, b + 3])
+            }
+        }
+
+        let vc = min(dynVerts.count, maxDynVerts)
+        let ic = min(dynIdx.count, maxDynIdx)
+        guard vc > 0, ic > 0 else { return }
+        dynVerts.withUnsafeBytes { raw in
+            if let src = raw.baseAddress { memcpy(dynVertBuf.contents(), src, vc * MemoryLayout<GLVertex>.stride) }
+        }
+        dynIdx.withUnsafeBytes { raw in
+            if let src = raw.baseAddress { memcpy(dynIdxBuf.contents(), src, ic * MemoryLayout<UInt16>.stride) }
+        }
+
+        enc.setRenderPipelineState(addPso)
+        enc.setDepthStencilState(blitDepthState)
+        u.model = M4.identity
+        u.colorAlpha = SIMD4<Float>(1, 1, 1, 1)
+        u.material = SIMD4<Float>(1, 1, 1, 1) // vertColor=1, useTex=1, unlitTex=1
+        u.glMode.x = 0
+        enc.setVertexBuffer(dynVertBuf, offset: 0, index: 0)
+        enc.setVertexBytes(&u, length: MemoryLayout<GLUniforms>.stride, index: 1)
+        enc.setFragmentBytes(&u, length: MemoryLayout<GLUniforms>.stride, index: 1)
+        enc.setFragmentTexture(flurryTex, index: 0)
+        enc.setFragmentSamplerState(sampLinear, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: ic, indexType: .uint16, indexBuffer: dynIdxBuf, indexBufferOffset: 0)
     }
 
     // MARK: - Procedural Static Geometry Builders

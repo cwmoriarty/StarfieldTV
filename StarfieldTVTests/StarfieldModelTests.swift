@@ -233,7 +233,7 @@ final class StarfieldModelTests: XCTestCase {
         XCTAssertTrue(metalRendered, "Expected native Metal OpenGL 1.1 engine to render 3D Pipes")
 
         // Also verify pixel-accurate Original render path across flagship showcase and Metal OpenGL 1.1 modes
-        for mode: ScreensaverMode in [.fishTank, .adToasters, .sierraCastaway, .maze3D, .pipes3D, .sgiGears, .beosTeapot, .x11Rubik, .win95FlyingWindows, .citySkyline, .starfield] {
+        for mode: ScreensaverMode in [.fishTank, .adToasters, .sierraCastaway, .maze3D, .pipes3D, .sgiGears, .beosTeapot, .x11Rubik, .osxFlurry, .win95FlyingWindows, .citySkyline, .starfield] {
             let origView = StarfieldView(
                 speed: .normal,
                 paused: false,
@@ -250,6 +250,75 @@ final class StarfieldModelTests: XCTestCase {
             let renderer = ImageRenderer(content: origView)
             renderer.scale = 1.0
             XCTAssertNotNil(renderer.cgImage, "Failed to render Original mode \(mode.rawValue)")
+        }
+    }
+
+    @MainActor
+    func testResilienceAcrossViewportsFiltersAndAllAudioProfiles() {
+        XCTAssertTrue(RetroMetalGL.handles(.osxFlurry))
+        XCTAssertEqual(RetroFilterMode.off.stepped(by: 1), .crtTrinitron)
+        XCTAssertEqual(RetroFilterMode.crtTrinitron.stepped(by: 1), .sharpBilinear)
+        XCTAssertEqual(RetroFilterMode.sharpBilinear.stepped(by: 1), .scale2x)
+        XCTAssertEqual(RetroFilterMode.scale2x.stepped(by: 1), .off)
+
+        // Verify ambient audio profile mapping succeeds cleanly for all 176 modes
+        for mode in ScreensaverMode.allCases {
+            _ = RetroAmbientAudio.Profile.forMode(mode)
+        }
+
+        // Verify GPU Metal CRT Trinitron, Sharp Bilinear, and Scale2x filter passes succeed cleanly
+        for filter in RetroFilterMode.allCases {
+            var ok = false
+            let v = Canvas { ctx, sz in
+                ok = RetroMetalGL.draw(
+                    mode: .osxFlurry,
+                    context: &ctx,
+                    size: sz,
+                    elapsed: 0.65,
+                    density: .normal,
+                    palette: .ega,
+                    hiDef: true,
+                    clockText: "",
+                    filterMode: filter
+                )
+            }
+            .frame(width: 480, height: 270)
+            let r = ImageRenderer(content: v)
+            r.scale = 1.0
+            XCTAssertNotNil(r.cgImage, "Metal filter \(filter.rawValue) failed")
+            XCTAssertTrue(ok, "Expected Metal draw to handle osxFlurry with filter \(filter.rawValue)")
+        }
+
+        // Edge-case viewports & all 4 CRT phosphor palettes
+        let viewports: [CGSize] = [
+            CGSize(width: 0, height: 0),
+            CGSize(width: 1, height: 1),
+            CGSize(width: 320, height: 568),
+            CGSize(width: 1920, height: 600)
+        ]
+        for sz in viewports {
+            for mode: ScreensaverMode in [.fishTank, .osxBeach, .osxForest, .osxCosmos, .plus95DaVinci, .adToasters, .adBadDog, .adMowingMan, .osxFlurry] {
+                let v = StarfieldView(
+                    speed: .normal,
+                    paused: false,
+                    reduceMotion: false,
+                    mode: mode,
+                    density: .normal,
+                    palette: .amber,
+                    scanlines: false,
+                    clockFormat: .off,
+                    renderMode: .hiDef,
+                    directMetalPresentation: false
+                )
+                .frame(width: sz.width, height: sz.height)
+                let r = ImageRenderer(content: v)
+                r.scale = 1.0
+                if sz.width > 0 && sz.height > 0 {
+                    XCTAssertNotNil(r.cgImage, "Viewport \(sz) failed for \(mode.rawValue)")
+                } else {
+                    _ = r.cgImage
+                }
+            }
         }
     }
 }

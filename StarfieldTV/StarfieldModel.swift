@@ -305,6 +305,31 @@ enum RenderMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum RetroFilterMode: String, CaseIterable, Identifiable {
+    case off = "Off"
+    case crtTrinitron = "CRT Trinitron"
+    case sharpBilinear = "Sharp Bilinear"
+    case scale2x = "Scale2x"
+
+    var id: String { rawValue }
+
+    var shaderCode: Float {
+        switch self {
+        case .off: 0
+        case .crtTrinitron: 1
+        case .sharpBilinear: 2
+        case .scale2x: 3
+        }
+    }
+
+    func stepped(by delta: Int) -> RetroFilterMode {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        let offset = ((index + delta) % all.count + all.count) % all.count
+        return all[offset]
+    }
+}
+
 enum StarSpeed: String, CaseIterable, Identifiable {
     case slow = "0.5×"
     case normal = "1.0×"
@@ -807,6 +832,7 @@ struct SettingsSnapshot: Equatable {
     var pack: ScreensaverPack = .featured
     var mode: ScreensaverMode = .pipes3D
     var renderMode: RenderMode = .hiDef
+    var filterMode: RetroFilterMode = .off
     var speed: StarSpeed = .normal
     var density: StarDensity = .normal
     var palette: DisplayPalette = .ega

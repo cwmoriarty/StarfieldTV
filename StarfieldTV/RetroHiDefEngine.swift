@@ -1,5 +1,10 @@
 import CoreGraphics
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Commercial-grade native CoreGraphics Hi-Def showcase renderers for StarfieldTV (tvOS, iOS, macOS).
 /// Active ONLY when global `RenderMode` is `.hiDef`. `RenderMode.original` runs the vintage pixel-accurate modules untouched.
@@ -151,7 +156,33 @@ enum RetroHiDefEngine {
     nonisolated(unsafe) private static var osxForestBgImg: CGImage?
     nonisolated(unsafe) private static var osxCosmosBgImg: CGImage?
     nonisolated(unsafe) private static var davinciBgImg: CGImage?
+    nonisolated(unsafe) private static var davinciUsesPlate = false
     nonisolated(unsafe) private static var elevatedBgImg: CGImage?
+
+    private static func loadBundledPlate(_ name: String) -> CGImage? {
+        #if canImport(UIKit)
+        if let img = UIImage(named: name)?.cgImage { return img }
+        #elseif canImport(AppKit)
+        if let ns = NSImage(named: NSImage.Name(name)),
+           let cg = ns.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            return cg
+        }
+        #endif
+        return nil
+    }
+
+    private static func drawCoverPlate(_ cg: CGContext, _ img: CGImage, in rect: CGRect) {
+        let iw = CGFloat(max(1, img.width))
+        let ih = CGFloat(max(1, img.height))
+        let scale = max(rect.width / iw, rect.height / ih)
+        let dw = iw * scale
+        let dh = ih * scale
+        let dst = CGRect(x: rect.minX + (rect.width - dw) * 0.5, y: rect.minY + (rect.height - dh) * 0.5, width: dw, height: dh)
+        cg.saveGState()
+        cg.clip(to: rect)
+        RetroHDMath.drawImageTopDown(cg, img, in: dst, smooth: true)
+        cg.restoreGState()
+    }
     nonisolated(unsafe) private static var earthWords = [UInt32](repeating: 0, count: 180 * 180)
     nonisolated(unsafe) private static var sixtiesWords = [UInt32](repeating: 0, count: 150 * 84)
     nonisolated(unsafe) private static var fireWords = [UInt32](repeating: 0, count: 160 * 90)
@@ -266,8 +297,22 @@ enum RetroHiDefEngine {
             cg.setFillColor(RetroHDMath.cgRGB255(22, 13, 10))
             cg.addPath(CGPath(roundedRect: CGRect(x: bx + bw * 0.18, y: sy, width: bw * 0.64, height: bh * 0.065), cornerWidth: sz * 0.03, cornerHeight: sz * 0.03, transform: nil))
             cg.fillPath()
-            cg.setFillColor(RetroHDMath.cgRGB255(255, 118, 28, 0.72))
-            cg.fill(CGRect(x: bx + bw * 0.23, y: sy + bh * 0.02, width: bw * 0.54, height: bh * 0.022))
+            cg.setFillColor(RetroHDMath.cgRGB255(255, 132, 32, 0.72))
+            cg.fill(CGRect(x: bx + bw * 0.21, y: sy - bh * 0.015, width: bw * 0.58, height: bh * 0.055))
+            cg.setFillColor(RetroHDMath.cgRGB255(255, 224, 128, 0.88))
+            cg.fill(CGRect(x: bx + bw * 0.25, y: sy + bh * 0.020, width: bw * 0.50, height: max(1.2, bh * 0.018)))
+        }
+
+        if let sheen = RetroHDMath.makeLinearGradient([
+            (0.0, RetroHDMath.cgRGBA(1, 1, 1, 0.0)),
+            (0.32, RetroHDMath.cgRGBA(1, 1, 1, 0.48)),
+            (0.60, RetroHDMath.cgRGB255(180, 212, 248, 0.18)),
+            (1.0, RetroHDMath.cgRGBA(1, 1, 1, 0.0))
+        ]) {
+            cg.saveGState()
+            cg.clip(to: CGRect(x: bx + bw * 0.05, y: by + bh * 0.42, width: bw * 0.90, height: bh * 0.14))
+            cg.drawLinearGradient(sheen, start: CGPoint(x: bx, y: by + bh * 0.38), end: CGPoint(x: bx + bw, y: by + bh * 0.58), options: [])
+            cg.restoreGState()
         }
 
         cg.setFillColor(RetroHDMath.cgRGB255(28, 32, 40))
@@ -276,6 +321,8 @@ enum RetroHiDefEngine {
         cg.setFillColor(RetroHDMath.cgRGB255(16, 20, 28))
         cg.addPath(CGPath(roundedRect: CGRect(x: bx - bw * 0.08, y: by + bh * 0.44, width: bw * 0.16, height: bh * 0.12), cornerWidth: sz * 0.05, cornerHeight: sz * 0.05, transform: nil))
         cg.fillPath()
+        cg.setFillColor(RetroHDMath.cgRGBA(1, 1, 1, 0.55))
+        cg.fill(CGRect(x: bx - bw * 0.06, y: by + bh * 0.46, width: bw * 0.11, height: max(1.0, bh * 0.025)))
 
         cg.saveGState()
         cg.translateBy(x: sz * 0.02, y: -sz * 0.05)
@@ -301,12 +348,27 @@ enum RetroHiDefEngine {
         cg.scaleBy(x: 0.86, y: 0.88)
         cg.addPath(p)
         cg.clip()
-        let c0 = darkness > 0.6 ? RetroHDMath.cgRGB255(214, 148, 66) : RetroHDMath.cgRGB255(244, 201, 107)
-        let c1 = darkness > 0.6 ? RetroHDMath.cgRGB255(168, 98, 36) : RetroHDMath.cgRGB255(212, 148, 62)
+        let c0: CGColor
+        let c1: CGColor
+        if darkness > 0.68 {
+            c0 = RetroHDMath.cgRGB255(186, 114, 40); c1 = RetroHDMath.cgRGB255(130, 69, 22)
+        } else if darkness > 0.48 {
+            c0 = RetroHDMath.cgRGB255(226, 166, 76); c1 = RetroHDMath.cgRGB255(182, 108, 40)
+        } else {
+            c0 = RetroHDMath.cgRGB255(250, 224, 142); c1 = RetroHDMath.cgRGB255(219, 160, 74)
+        }
         if let g = RetroHDMath.makeLinearGradient([(0.0, c0), (0.65, c1), (1.0, RetroHDMath.cgRGB255(124, 66, 24))]) {
             cg.drawRadialGradient(g, startCenter: CGPoint(x: -w * 0.08, y: -h * 0.08), startRadius: w * 0.05, endCenter: .zero, endRadius: w * 0.72, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
         cg.restoreGState()
+
+        cg.setFillColor(RetroHDMath.cgRGB255(74, 38, 12, 0.24))
+        for k in 0..<7 {
+            let px = CGFloat(Double((k * 37) % 11) / 11.0 - 0.5) * w * 0.55
+            let py = CGFloat(Double((k * 53) % 11) / 11.0 - 0.5) * h * 0.52
+            let pr = max(0.8, w * 0.025)
+            cg.fillEllipse(in: CGRect(x: px - pr, y: py - pr, width: pr * 2, height: pr * 2))
+        }
 
         cg.setFillColor(RetroHDMath.cgRGB255(255, 224, 92, 0.42))
         cg.fillEllipse(in: CGRect(x: -w * 0.22, y: -h * 0.16, width: w * 0.48, height: h * 0.36))
@@ -2169,6 +2231,10 @@ enum RetroHiDefEngine {
         cacheLock.lock()
         if let img = osxBeachBgImg { cacheLock.unlock(); return img }
         cacheLock.unlock()
+        if let plate = loadBundledPlate("PlateBeach") {
+            cacheLock.lock(); osxBeachBgImg = plate; cacheLock.unlock()
+            return plate
+        }
 
         let rw = 540, rh = 304
         var words = [UInt32](repeating: 0, count: rw * rh)
@@ -2238,27 +2304,40 @@ enum RetroHiDefEngine {
         let bg = getOsxBeachBg()
         ctx.withCGContext { cg in
             cg.setShouldAntialias(true)
-            let zoom = CGFloat(1.06 + sin(t * 0.25) * 0.04)
+            let zoom = CGFloat(1.07 + sin(t * 0.25) * 0.04)
             let panX = CGFloat(sin(t * 0.18)) * w * 0.03
-            let panY = CGFloat(cos(t * 0.16)) * h * 0.02
+            let panY = CGFloat(cos(t * 0.16)) * h * 0.018
             cg.saveGState()
             cg.translateBy(x: w * 0.5 + panX, y: h * 0.5 + panY)
             cg.scaleBy(x: zoom, y: zoom)
             if let bg {
-                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+                drawCoverPlate(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h))
             }
             cg.setBlendMode(.screen)
             var gr = RetroRNG(seed: 0xBEAC_4202)
-            for i in 0..<85 {
-                let f = pow(gr.nextUnit(), 1.4)
-                let gx = w * CGFloat(0.28 + (gr.nextUnit() - 0.5) * 0.34)
-                let gy = -h * 0.06 + CGFloat(f) * h * 0.24
+            for i in 0..<95 {
+                let f = pow(gr.nextUnit(), 1.45)
+                let gx = w * CGFloat(0.18 + (gr.nextUnit() - 0.5) * 0.42)
+                let gy = -h * 0.02 + CGFloat(f) * h * 0.25
                 let tw = max(0.0, sin(t * (3.2 + Double(i % 4)) + Double(i) * 1.9))
                 if tw < 0.35 { continue }
-                cg.setFillColor(RetroHDMath.cgRGB255(255, 248, 214, tw * tw * 0.58))
-                let rx = u * CGFloat(0.005 + f * 0.015), ry = max(0.7, CGFloat(f) * 1.4)
+                cg.setFillColor(RetroHDMath.cgRGB255(255, 244, 198, tw * tw * 0.62))
+                let rx = u * CGFloat(0.005 + f * 0.016), ry = max(0.7, CGFloat(f) * 1.4)
                 cg.fillEllipse(in: CGRect(x: gx - rx, y: gy - ry, width: rx * 2, height: ry * 2))
             }
+            cg.setBlendMode(.normal)
+            cg.setStrokeColor(RetroHDMath.cgRGB255(44, 48, 62, 0.56))
+            cg.setLineWidth(max(1.1, u * 0.0022))
+            for b in 0..<3 {
+                let rawB = (t * 0.024 + Double(b) * 0.31).truncatingRemainder(dividingBy: 1.24)
+                let bx = CGFloat((rawB < 0 ? rawB + 1.24 : rawB) - 0.62) * w
+                let by = -h * CGFloat(0.16 + Double(b) * 0.065) + CGFloat(sin(t * 1.6 + Double(b) * 2.1)) * h * 0.015
+                let flap = CGFloat(sin(t * 5.2 + Double(b) * 1.8)) * u * 0.009
+                cg.move(to: CGPoint(x: bx - u * 0.015, y: by - flap))
+                cg.addQuadCurve(to: CGPoint(x: bx, y: by), control: CGPoint(x: bx - u * 0.006, y: by - u * 0.006))
+                cg.addQuadCurve(to: CGPoint(x: bx + u * 0.015, y: by - flap), control: CGPoint(x: bx + u * 0.006, y: by - u * 0.006))
+            }
+            cg.strokePath()
             cg.restoreGState()
             RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
         }
@@ -2270,6 +2349,10 @@ enum RetroHiDefEngine {
         cacheLock.lock()
         if let img = osxForestBgImg { cacheLock.unlock(); return img }
         cacheLock.unlock()
+        if let plate = loadBundledPlate("PlateForest") {
+            cacheLock.lock(); osxForestBgImg = plate; cacheLock.unlock()
+            return plate
+        }
 
         let rw = 540, rh = 304
         guard let cg = RetroHDMath.makeBitmapContext(width: rw, height: rh) else { return nil }
@@ -2390,7 +2473,7 @@ enum RetroHiDefEngine {
             cg.translateBy(x: w * 0.5 + panX, y: h * 0.5)
             cg.scaleBy(x: zoom, y: zoom)
             if let bg {
-                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+                drawCoverPlate(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h))
             }
             cg.restoreGState()
 
@@ -2443,6 +2526,10 @@ enum RetroHiDefEngine {
         cacheLock.lock()
         if let img = osxCosmosBgImg { cacheLock.unlock(); return img }
         cacheLock.unlock()
+        if let plate = loadBundledPlate("PlateCosmos") {
+            cacheLock.lock(); osxCosmosBgImg = plate; cacheLock.unlock()
+            return plate
+        }
 
         let rw = 480, rh = 270
         var words = [UInt32](repeating: 0, count: rw * rh)
@@ -2487,16 +2574,39 @@ enum RetroHiDefEngine {
     }
 
     private static func drawOsxCosmos(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
-        let t = elapsed * 4.5, w = size.width, h = size.height
+        let t = elapsed * 4.5, w = size.width, h = size.height, u = min(w, h)
         let bg = getOsxCosmosBg()
         ctx.withCGContext { cg in
-            let zoom = CGFloat(1.08 + sin(t * 0.25) * 0.06)
+            let zoom = CGFloat(1.08 + sin(t * 0.25) * 0.05)
+            let panX = CGFloat(sin(t * 0.14)) * w * 0.025
+            let panY = CGFloat(cos(t * 0.12)) * h * 0.018
             cg.saveGState()
-            cg.translateBy(x: w * 0.5, y: h * 0.5)
-            cg.rotate(by: CGFloat(t * 0.04))
+            cg.translateBy(x: w * 0.5 + panX, y: h * 0.5 + panY)
             cg.scaleBy(x: zoom, y: zoom)
             if let bg {
-                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h), smooth: true)
+                drawCoverPlate(cg, bg, in: CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h))
+            }
+            cg.restoreGState()
+
+            cg.saveGState(); cg.setBlendMode(.screen)
+            var sr = RetroRNG(seed: 0xC053_0599)
+            for i in 0..<36 {
+                let rawX = (sr.nextUnit() + t * 0.004 * Double(1 + (i % 3))).truncatingRemainder(dividingBy: 1.0)
+                let sx = CGFloat(rawX < 0 ? rawX + 1.0 : rawX) * w
+                let sy = CGFloat(sr.nextUnit()) * h
+                let tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (2.6 + Double(i % 5) * 0.7) + Double(i) * 2.1), 2.0)
+                let rad = max(0.8, u * CGFloat(0.0014 + Double(i % 3) * 0.0008))
+                cg.setFillColor(RetroHDMath.cgRGB255(235, 246, 255, tw * 0.85))
+                cg.fillEllipse(in: CGRect(x: sx - rad, y: sy - rad, width: rad * 2, height: rad * 2))
+            }
+            let mCycle = (t * 0.18).truncatingRemainder(dividingBy: 1.0)
+            if mCycle < 0.14 {
+                let mf = mCycle / 0.14
+                let mx = w * CGFloat(0.18 + mf * 0.38), my = h * CGFloat(0.14 + mf * 0.22)
+                cg.setStrokeColor(RetroHDMath.cgRGB255(255, 252, 240, sin(mf * .pi) * 0.85))
+                cg.setLineWidth(max(1.2, u * 0.0028))
+                cg.move(to: CGPoint(x: mx, y: my)); cg.addLine(to: CGPoint(x: mx - u * 0.11, y: my - u * 0.064))
+                cg.strokePath()
             }
             cg.restoreGState()
             RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
@@ -2774,6 +2884,10 @@ enum RetroHiDefEngine {
         cacheLock.lock()
         if let img = davinciBgImg { cacheLock.unlock(); return img }
         cacheLock.unlock()
+        if let plate = loadBundledPlate("PlateDaVinci") {
+            cacheLock.lock(); davinciBgImg = plate; davinciUsesPlate = true; cacheLock.unlock()
+            return plate
+        }
 
         let rw = 480, rh = 270
         var words = [UInt32](repeating: 0, count: rw * rh)
@@ -2800,9 +2914,42 @@ enum RetroHiDefEngine {
     private static func drawPlusDaVinci(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
         let t = elapsed * 7.0, w = size.width, h = size.height, u = min(w, h)
         let bg = getDaVinciBg()
+        let isPlate = davinciUsesPlate
         ctx.withCGContext { cg in
             cg.setShouldAntialias(true)
-            if let bg { RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(origin: .zero, size: size), smooth: true) }
+            if let bg {
+                if isPlate {
+                    drawCoverPlate(cg, bg, in: CGRect(origin: .zero, size: size))
+                    let cx = w * 0.398, cy = h * 0.50, rad = u * 0.31
+                    let flap = CGFloat(sin(t * 1.8) * 0.22)
+                    for side: CGFloat in [-1, 1] {
+                        cg.saveGState(); cg.translateBy(x: cx, y: cy - rad * 0.02); cg.scaleBy(x: side, y: 1); cg.rotate(by: flap)
+                        cg.setStrokeColor(RetroHDMath.cgRGB255(56, 30, 12, 0.84)); cg.setLineWidth(max(1.8, u * 0.0032))
+                        cg.move(to: .zero); cg.addQuadCurve(to: CGPoint(x: rad * 0.90, y: -rad * 0.06), control: CGPoint(x: rad * 0.46, y: -rad * 0.32)); cg.strokePath()
+                        cg.setLineWidth(max(1.0, u * 0.0018))
+                        for rib in 1...5 {
+                            let f = CGFloat(rib) / 5.0
+                            cg.move(to: CGPoint(x: rad * 0.46 * f, y: -rad * 0.15 * f))
+                            cg.addLine(to: CGPoint(x: rad * (0.26 + f * 0.60), y: rad * (0.30 - f * 0.12)))
+                        }
+                        cg.strokePath(); cg.restoreGState()
+                    }
+                    cg.saveGState(); cg.setBlendMode(.screen)
+                    for i in 0..<18 {
+                        let rawX = (Double(i) * 0.173 + t * 0.012 + sin(t * 0.7 + Double(i)) * 0.02).truncatingRemainder(dividingBy: 1.0)
+                        let rawY = (Double(i) * 0.291 - t * 0.008).truncatingRemainder(dividingBy: 1.0)
+                        let dx = CGFloat(rawX < 0 ? rawX + 1.0 : rawX) * w
+                        let dy = CGFloat(rawY < 0 ? rawY + 1.0 : rawY) * h
+                        let r = max(1.1, u * 0.0024)
+                        cg.setFillColor(RetroHDMath.cgRGB255(255, 224, 152, 0.14 + 0.14 * sin(t * 1.9 + Double(i) * 2.3)))
+                        cg.fillEllipse(in: CGRect(x: dx - r, y: dy - r, width: r * 2, height: r * 2))
+                    }
+                    cg.restoreGState()
+                    RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
+                    return
+                }
+                RetroHDMath.drawImageTopDown(cg, bg, in: CGRect(origin: .zero, size: size), smooth: true)
+            }
             cg.setStrokeColor(RetroHDMath.cgRGB255(92, 58, 28, 0.16)); cg.setLineWidth(1.0)
             for i in 1..<16 {
                 let ly = (CGFloat(i) / 16.0) * h
@@ -3190,6 +3337,15 @@ enum RetroHiDefEngine {
             let dy = h * CGFloat(0.62 + sin(cycle * .pi * 4.0) * 0.09)
             let hop = CGFloat(abs(sin(t * 7.5))) * u * 0.024
             let sz = u * 0.118
+
+            cg.setFillColor(RetroHDMath.cgRGB255(62, 38, 16, 0.32))
+            for p in 1...7 {
+                let rawP = (cycle - Double(p) * 0.028).truncatingRemainder(dividingBy: 1.0)
+                let pCycle = rawP < 0 ? rawP + 1.0 : rawP
+                let px = w * CGFloat(0.18 + sin(pCycle * .pi * 2.0) * 0.28 + 0.30)
+                let py = h * CGFloat(0.62 + sin(pCycle * .pi * 4.0) * 0.09) + sz * 0.44 + (p % 2 == 0 ? 3.0 : -3.0)
+                cg.fillEllipse(in: CGRect(x: px - u * 0.009, y: py - u * 0.0055, width: u * 0.018, height: u * 0.011))
+            }
 
             cg.setFillColor(RetroHDMath.cgRGB255(18, 42, 12, 0.36))
             cg.fillEllipse(in: CGRect(x: dx - sz * 0.70, y: dy + sz * 0.30, width: sz * 1.40, height: sz * 0.36))

@@ -142,6 +142,7 @@ struct StarfieldScreen: View {
     @AppStorage("screensaverPack") private var pack: ScreensaverPack = .featured
     @AppStorage("screensaverMode") private var mode: ScreensaverMode = .pipes3D
     @AppStorage("renderMode") private var renderMode: RenderMode = .hiDef
+    @AppStorage("retroFilterMode") private var filterMode: RetroFilterMode = .off
     @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
     @AppStorage("starDensity") private var density: StarDensity = .normal
     @AppStorage("displayPalette") private var palette: DisplayPalette = .ega
@@ -206,7 +207,8 @@ struct StarfieldScreen: View {
                 palette: palette,
                 scanlines: scanlines,
                 clockFormat: clockFormat,
-                renderMode: renderMode
+                renderMode: renderMode,
+                filterMode: filterMode
             )
             .equatable()
             .ignoresSafeArea()
@@ -294,6 +296,7 @@ struct StarfieldScreen: View {
                             pack: $pack,
                             mode: $mode,
                             renderMode: $renderMode,
+                            filterMode: $filterMode,
                             speed: $speed,
                             density: $density,
                             palette: $palette,
@@ -316,6 +319,7 @@ struct StarfieldScreen: View {
                         pack: $pack,
                         mode: $mode,
                         renderMode: $renderMode,
+                        filterMode: $filterMode,
                         speed: $speed,
                         density: $density,
                         palette: $palette,
@@ -346,6 +350,10 @@ struct StarfieldScreen: View {
             }
         }
         .onAppear {
+            if scanlines && filterMode == .off {
+                filterMode = .crtTrinitron
+                scanlines = false
+            }
             #if DEBUG
             if showControls {
                 saved = currentSnapshot()
@@ -549,6 +557,7 @@ struct StarfieldScreen: View {
             pack: pack,
             mode: mode,
             renderMode: renderMode,
+            filterMode: filterMode,
             speed: speed,
             density: density,
             palette: palette,
@@ -597,6 +606,7 @@ struct StarfieldScreen: View {
         pack = .featured
         mode = .pipes3D
         renderMode = .hiDef
+        filterMode = .off
         palette = .ega
         speed = .normal
         density = .normal
@@ -618,6 +628,7 @@ struct StarfieldScreen: View {
         pack = saved.pack
         mode = saved.mode
         renderMode = saved.renderMode
+        filterMode = saved.filterMode
         speed = saved.speed
         density = saved.density
         palette = saved.palette
@@ -664,6 +675,7 @@ struct SetupPanel: View {
     @Binding var pack: ScreensaverPack
     @Binding var mode: ScreensaverMode
     @Binding var renderMode: RenderMode
+    var filterMode: Binding<RetroFilterMode> = .constant(.off)
     @Binding var speed: StarSpeed
     @Binding var density: StarDensity
     @Binding var palette: DisplayPalette
@@ -788,8 +800,9 @@ struct SetupPanel: View {
                     stepperRow("Density", value: density.rawValue, item: .density) { delta in
                         density = density.stepped(by: delta)
                     }
-                    stepperRow("Scanlines", value: scanlines ? "On" : "Off", item: .scanlines) { _ in
-                        scanlines.toggle()
+                    stepperRow("Filter", value: filterMode.wrappedValue.rawValue, item: .scanlines) { delta in
+                        filterMode.wrappedValue = filterMode.wrappedValue.stepped(by: delta)
+                        scanlines = filterMode.wrappedValue == .crtTrinitron
                     }
                     stepperRow("Sound", value: sound.rawValue, item: .sound) { delta in
                         sound = sound.stepped(by: delta)
@@ -968,7 +981,9 @@ struct SetupPanel: View {
         case .palette: palette = palette.stepped(by: delta)
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)
-        case .scanlines: scanlines.toggle()
+        case .scanlines:
+            filterMode.wrappedValue = filterMode.wrappedValue.stepped(by: delta)
+            scanlines = filterMode.wrappedValue == .crtTrinitron
         case .sound: sound = sound.stepped(by: delta)
         case .clock: clockFormat = clockFormat.stepped(by: delta)
         case .autoCycle: autoCycle = autoCycle.stepped(by: delta)

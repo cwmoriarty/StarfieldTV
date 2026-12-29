@@ -11,9 +11,14 @@ struct StarfieldView: View, Equatable {
     let scanlines: Bool
     var clockFormat: ClockFormat = .off
     var renderMode: RenderMode = .hiDef
+    var filterMode: RetroFilterMode = .off
     var directMetalPresentation: Bool = true
 
     @State private var clock = StarfieldClock()
+
+    private var effectiveFilter: RetroFilterMode {
+        (filterMode == .off && scanlines) ? .crtTrinitron : filterMode
+    }
 
     static func == (lhs: StarfieldView, rhs: StarfieldView) -> Bool {
         lhs.speed == rhs.speed &&
@@ -25,6 +30,7 @@ struct StarfieldView: View, Equatable {
         lhs.scanlines == rhs.scanlines &&
         lhs.clockFormat == rhs.clockFormat &&
         lhs.renderMode == rhs.renderMode &&
+        lhs.filterMode == rhs.filterMode &&
         lhs.directMetalPresentation == rhs.directMetalPresentation
     }
 
@@ -117,8 +123,10 @@ struct StarfieldView: View, Equatable {
     }()
 
     var body: some View {
+        let usesMetalDirect = directMetalPresentation && RetroMetalGL.handles(mode) && RetroMetalGL.isAvailable
+        let activeFilter = effectiveFilter
         Group {
-            if directMetalPresentation && RetroMetalGL.handles(mode) && RetroMetalGL.isAvailable {
+            if usesMetalDirect {
                 RetroMetalView(
                     mode: mode,
                     speed: speed,
@@ -127,7 +135,8 @@ struct StarfieldView: View, Equatable {
                     density: density,
                     palette: palette,
                     clockFormat: clockFormat,
-                    renderMode: renderMode
+                    renderMode: renderMode,
+                    filterMode: activeFilter
                 )
             } else {
                 TimelineView(.animation(paused: paused)) { timeline in
@@ -152,7 +161,8 @@ struct StarfieldView: View, Equatable {
                             density: density,
                             palette: palette,
                             hiDef: isHiDef,
-                            clockText: clockText
+                            clockText: clockText,
+                            filterMode: activeFilter
                         ) {
                             return
                         }
@@ -202,7 +212,7 @@ struct StarfieldView: View, Equatable {
             }
         }
         .overlay {
-            if scanlines {
+            if !usesMetalDirect && !RetroMetalGL.handles(mode) && activeFilter == .crtTrinitron {
                 Self.scanlineTile
                     .resizable(resizingMode: .tile)
                     .allowsHitTesting(false)
