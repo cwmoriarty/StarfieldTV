@@ -191,9 +191,14 @@ struct StarfieldScreen: View {
             .ignoresSafeArea()
 
             if clockFormat != .off && !showIntro {
+                #if os(iOS)
+                RetroClockOverlay(format: clockFormat, palette: palette)
+                    .transition(.opacity)
+                #else
                 RetroClockOverlay(format: clockFormat, palette: palette)
                     .ignoresSafeArea()
                     .transition(.opacity)
+                #endif
             }
 
             if !showControls {
@@ -460,12 +465,10 @@ struct StarfieldScreen: View {
     }
 
     private func updateIdleState() {
-        let activeUnpaused = (scenePhase == .active && !paused)
+        let activeUnpaused = (scenePhase == .active && !paused && !showControls)
         sleepController.setPreventSleep(activeUnpaused)
         #if os(macOS)
-        if activeUnpaused && !showControls {
-            NSCursor.setHiddenUntilMouseMoves(true)
-        }
+        NSCursor.setHiddenUntilMouseMoves(activeUnpaused)
         #endif
     }
 

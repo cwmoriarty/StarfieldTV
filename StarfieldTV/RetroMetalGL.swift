@@ -554,6 +554,15 @@ private final class MetalEngine: @unchecked Sendable {
         self.dynIdx.reserveCapacity(24576)
     }
 
+    private static func tryMakeMesh(_ device: MTLDevice, verts: [GLVertex], indices: [UInt16]) -> GLMesh? {
+        guard !verts.isEmpty, !indices.isEmpty,
+              let vb = device.makeBuffer(bytes: verts, length: verts.count * MemoryLayout<GLVertex>.stride, options: .storageModeShared),
+              let ib = device.makeBuffer(bytes: indices, length: indices.count * MemoryLayout<UInt16>.stride, options: .storageModeShared) else {
+            return nil
+        }
+        return GLMesh(vbuf: vb, ibuf: ib, indexCount: indices.count)
+    }
+
     private static func makeMesh(_ device: MTLDevice, verts: [GLVertex], indices: [UInt16]) -> GLMesh {
         let vb = device.makeBuffer(bytes: verts, length: max(1, verts.count) * MemoryLayout<GLVertex>.stride, options: .storageModeShared)!
         let ib = device.makeBuffer(bytes: indices, length: max(1, indices.count) * MemoryLayout<UInt16>.stride, options: .storageModeShared)!
@@ -736,6 +745,7 @@ private final class MetalEngine: @unchecked Sendable {
         enc.endEncoding()
         cmdBuf.commit()
         cmdBuf.waitUntilCompleted()
+        guard cmdBuf.status == .completed else { return nil }
 
         cTex.getBytes(&readbackBytes, bytesPerRow: targetW * 4, from: MTLRegionMake2D(0, 0, targetW, targetH), mipmapLevel: 0)
         let data = Data(readbackBytes)
@@ -1539,7 +1549,10 @@ private final class MetalEngine: @unchecked Sendable {
                 addQuad(SIMD3(cx - h, cy - h, -depth), SIMD3(cx + h, cy - h, -depth), SIMD3(cx + h, cy - h, depth), SIMD3(cx - h, cy - h, depth), SIMD3(0, -1, 0))
             }
         }
-        let mesh = Self.makeMesh(device, verts: verts, indices: idx)
+        if glyphCache.count >= 96 {
+            glyphCache.removeAll(keepingCapacity: true)
+        }
+        let mesh = Self.tryMakeMesh(device, verts: verts, indices: idx)
         let entry: (GLMesh?, Float) = (mesh, unit * 6.0)
         glyphCache[ch] = entry
         return entry
