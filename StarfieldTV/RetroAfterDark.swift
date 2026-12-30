@@ -26,7 +26,7 @@ enum RetroAfterDark {
         }
     }
 
-    // Authentic multi-frame pixel-art sprites for Berkeley Systems Flying Toasters
+    // Authentic multi-frame pixel-art sprites for Berkeley Systems Flying Toasters (3/4 top-left chrome + red knob + wide feathered wings)
     private static let toasterFrames: [[String]] = [
         // Frame 0: wings up
         [
@@ -40,8 +40,8 @@ enum RetroAfterDark {
             "..KWSWSWWSWWWKK.........",
             "..KWWWWWWWWWWGK.........",
             ".KWWWWCCWWWWGGK.........",
-            ".KWWWWWCCWWWGGK..WWWW...",
-            ".KWWWWWWCCWWGGK.WWWWWW..",
+            "RRKWWWWCCWWWGGK..WWWW...",
+            "RKKWWWWWCCWWGGK.WWWWWW..",
             ".KGGGGGGGGGGGGKWWWWGGW..",
             ".KGGGGGGGGGGGGKWWGGGWW..",
             "..KKKKKKKKKKKKK.GGWWW...",
@@ -58,8 +58,8 @@ enum RetroAfterDark {
             "..KWSWSWWSWWWKKWWWWWWW..",
             "..KWWWWWWWWWWGKWWGGGGW..",
             ".KWWWWCCWWWWGGKWWWWWW...",
-            ".KWWWWWCCWWWGGK..WWWW...",
-            ".KWWWWWWCCWWGGK.........",
+            "RRKWWWWCCWWWGGK..WWWW...",
+            "RKKWWWWWCCWWGGK.........",
             ".KGGGGGGGGGGGGK.........",
             ".KGGGGGGGGGGGGK.........",
             "..KKKKKKKKKKKKK.........",
@@ -77,8 +77,8 @@ enum RetroAfterDark {
             "..KWSWSWWSWWWKK.........",
             "..KWWWWWWWWWWGK.........",
             ".KWWWWCCWWWWGGKWW.......",
-            ".KWWWWWCCWWWGGKWWWW.....",
-            ".KWWWWWWCCWWGGKWWGGW....",
+            "RRKWWWWCCWWWGGKWWWW.....",
+            "RKKWWWWWCCWWGGKWWGGW....",
             ".KGGGGGGGGGGGGKWWWWWW...",
             ".KGGGGGGGGGGGGK.WWWWGG..",
             "..KKKKKKKKKKKKK..WWWWW..",
@@ -101,26 +101,19 @@ enum RetroAfterDark {
         "..BBBBBBBB.."
     ]
 
-    // 1. Flying Toasters (After Dark, 1989 — shaded chrome pixel-art toasters + flapping wings + buttered toast)
+    // 1. Flying Toasters (After Dark, 1989 — pure pitch-black void, shaded chrome pixel-art toasters, flapping white wings & buttered toast)
     private static func drawFlyingToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         buf.clear(RetroPixelBuffer.black)
 
-        // Subtle distant twinkling stars behind the toasters
-        var srng = RetroRNG(seed: 0xAF7E_57A8)
-        for i in 0..<45 {
-            let sx = srng.nextInt(bw), sy = srng.nextInt(bh)
-            let tw = 80 + Int(80.0 * (0.5 + 0.5 * sin(t * 9.0 + Double(i))))
-            buf.setPixel(sx, sy, RetroPixelBuffer.tint(tw, tw, min(255, tw + 35), palette: pal))
-        }
-
         let toasterColors: [Character: UInt32] = [
-            "K": RetroPixelBuffer.tint(46, 52, 68, palette: pal),
-            "W": RetroPixelBuffer.tint(240, 245, 255, palette: pal),
-            "G": RetroPixelBuffer.tint(150, 162, 182, palette: pal),
-            "C": RetroPixelBuffer.tint(115, 200, 245, palette: pal),
-            "S": RetroPixelBuffer.tint(255, 130, 30, palette: pal)
+            "K": RetroPixelBuffer.tint(38, 42, 54, palette: pal),
+            "W": RetroPixelBuffer.tint(248, 250, 255, palette: pal),
+            "G": RetroPixelBuffer.tint(158, 168, 186, palette: pal),
+            "C": RetroPixelBuffer.tint(198, 224, 248, palette: pal),
+            "S": RetroPixelBuffer.tint(255, 136, 36, palette: pal),
+            "R": RetroPixelBuffer.tint(172, 46, 32, palette: pal)
         ]
         let toastColors: [Character: UInt32] = [
             "B": RetroPixelBuffer.tint(138, 76, 26, palette: pal),
@@ -129,17 +122,17 @@ enum RetroAfterDark {
             "Y": RetroPixelBuffer.tint(255, 238, 120, palette: pal)
         ]
 
-        let count = density == .low ? 8 : (density == .normal ? 13 : 19)
+        let count = density == .low ? 7 : (density == .normal ? 11 : 16)
         var rng = RetroRNG(seed: 0xAF7E_AD89)
         for i in 0..<count {
             let isToast = (i % 3 == 2)
             let x0 = rng.nextUnit()
             let y0 = rng.nextUnit()
-            let spd = 0.55 + rng.nextUnit() * 0.48
+            let spd = 0.55 + rng.nextUnit() * 0.45
             let prog = (t * spd * 1.4 + x0).truncatingRemainder(dividingBy: 1.0)
             let px = Int((1.12 - prog * 1.28) * Double(bw))
             let py = Int(((y0 + prog * 0.72).truncatingRemainder(dividingBy: 1.22) - 0.10) * Double(bh))
-            let scale = (i % 4 == 0) ? 2 : 1
+            let scale = (i % 3 == 0) ? 2 : 1
             if isToast {
                 buf.drawSprite(toastSprite, colors: toastColors, x: px, y: py, scale: scale)
             } else {
@@ -151,120 +144,102 @@ enum RetroAfterDark {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 2. Johnny Castaway (Sierra, 1992 — pixel-art desert island, palm, hut, campfire, shark fin & animated Johnny)
+    // 2. Johnny Castaway (Sierra, 1992 — matched to real EGA/VGA capture: bright cyan sky, deep royal-indigo rolling ocean, golden sandbar, tall palm & swimming Johnny!)
     private static func drawJohnnyCastaway(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        let horizon = 104
+        let horizon = 98
 
-        // Dithered tropical sky transitioning gently from bright azure to golden dusk
-        let dusk = 0.5 - 0.5 * cos(t * 1.1)
-        let skyTop = (Int(32 + dusk * 44), Int(112 - dusk * 44), Int(214 - dusk * 80))
-        let skyBot = (Int(132 + dusk * 110), Int(196 - dusk * 60), Int(242 - dusk * 130))
-        buf.fillVerticalGradient(y0: 0, y1: horizon, top: skyTop, bottom: skyBot, dither: true, palette: pal)
+        // Iconic 1992 Sierra bright cyan-turquoise tropical sky
+        buf.fillVerticalGradient(y0: 0, y1: horizon, top: (0, 206, 240), bottom: (86, 242, 255), dither: true, palette: pal)
 
-        // Tropical sun with warm glow
-        let sunX = 258, sunY = 34 + Int(dusk * 48)
-        buf.drawGlowDisk(sunX, sunY, radius: 26, r: 255, g: Int(210 - dusk * 70), b: 80, palette: pal)
-        buf.fillCircle(sunX, sunY, 10, RetroPixelBuffer.tint(255, 244, 175, palette: pal))
-
-        // Pixel-art shaded cumulus clouds
-        for c in 0..<4 {
-            let cx = Int((t * 1.4 + Double(c) * 0.27).truncatingRemainder(dividingBy: 1.25) * Double(bw)) - 32
-            let cy = 22 + (c % 2) * 18
-            let cloudW = RetroPixelBuffer.tint(248, 248, 252, palette: pal)
-            let cloudS = RetroPixelBuffer.tint(188, 206, 228, palette: pal)
-            buf.fillEllipse(cx, cy + 3, 22, 7, cloudS)
-            buf.fillEllipse(cx - 8, cy, 14, 7, cloudW)
-            buf.fillEllipse(cx + 6, cy - 1, 16, 8, cloudW)
+        // Crisp white cumulus pixel clouds
+        for c in 0..<3 {
+            let cx = Int((t * 1.2 + Double(c) * 0.34).truncatingRemainder(dividingBy: 1.25) * Double(bw)) - 32
+            let cy = 20 + (c % 2) * 16
+            let cloudW = RetroPixelBuffer.tint(252, 252, 255, palette: pal)
+            let cloudS = RetroPixelBuffer.tint(188, 236, 248, palette: pal)
+            buf.fillEllipse(cx, cy + 3, 22, 6, cloudS)
+            buf.fillEllipse(cx - 8, cy, 14, 6, cloudW)
+            buf.fillEllipse(cx + 6, cy - 1, 16, 7, cloudW)
             buf.fillEllipse(cx + 16, cy + 2, 10, 5, cloudW)
         }
 
         // Gliding distant seagulls
-        let gullCol = RetroPixelBuffer.tint(44, 52, 68, palette: pal)
-        for g in 0..<3 {
-            let gx = Int((t * 3.0 + Double(g) * 0.31).truncatingRemainder(dividingBy: 1.1) * Double(bw)) - 10
-            let gy = 38 + g * 11 + Int(sin(t * 10.0 + Double(g)) * 4.0)
+        let gullCol = RetroPixelBuffer.tint(38, 48, 66, palette: pal)
+        for g in 0..<2 {
+            let gx = Int((t * 2.8 + Double(g) * 0.45).truncatingRemainder(dividingBy: 1.1) * Double(bw)) - 10
+            let gy = 34 + g * 12 + Int(sin(t * 10.0 + Double(g)) * 3.0)
             let wing = Int(sin(t * 28.0 + Double(g) * 1.7) * 3.0)
             buf.drawLine(gx - 5, gy - wing, gx, gy, gullCol)
             buf.drawLine(gx, gy, gx + 5, gy - wing, gullCol)
         }
 
-        // Deep ocean gradient + shimmering animated whitecap wavelets
+        // Deep royal-indigo rolling ocean waves + bright cyan horizon surf
         buf.fillVerticalGradient(
             y0: horizon, y1: bh,
-            top: (12, 72, 164), bottom: (6, 36, 98),
+            top: (34, 80, 228), bottom: (22, 32, 200),
             dither: true, palette: pal
         )
-        for r in 0..<12 {
-            let wy = horizon + 4 + r * 6
-            let phase = sin(t * 8.0 + Double(r) * 1.3)
-            let wx = ((r * 73 + Int(t * 22.0)) % (bw + 40)) - 20
-            let len = 14 + (r % 4) * 6
-            buf.fillRect(wx + Int(phase * 6), wy, len, 1, RetroPixelBuffer.tint(160, 224, 255, palette: pal))
+        buf.fillRect(0, horizon, bw, 2, RetroPixelBuffer.tint(132, 246, 255, palette: pal))
+        for r in 0..<10 {
+            let wy = horizon + 5 + r * 8
+            let waveCol = r % 2 == 0
+                ? RetroPixelBuffer.tint(46, 114, 242, palette: pal)
+                : RetroPixelBuffer.tint(16, 24, 156, palette: pal)
+            for s in 0..<5 {
+                let wx = ((s * 68 + r * 29 + Int(t * (18.0 + Double(r % 3) * 6.0))) % (bw + 40)) - 20
+                buf.fillRect(wx, wy, 18 + (s % 3) * 7, 2, waveCol)
+            }
         }
 
-        // Circling shark fin on the left ocean
-        let finX = 54 + Int(cos(t * 3.2) * 30.0)
-        let finY = 128 + Int(sin(t * 3.2) * 8.0)
-        let finCol = RetroPixelBuffer.tint(68, 84, 104, palette: pal)
+        // Circling shark fin on the far left ocean
+        let finX = 48 + Int(cos(t * 3.0) * 24.0)
+        let finY = 122 + Int(sin(t * 3.0) * 6.0)
+        let finCol = RetroPixelBuffer.tint(56, 70, 92, palette: pal)
         for dy in 0..<7 {
             buf.fillRect(finX - dy / 2, finY - 7 + dy, dy + 1, 1, finCol)
         }
-        buf.fillRect(finX - 6, finY, 13, 1, RetroPixelBuffer.tint(195, 236, 255, palette: pal))
+        buf.fillRect(finX - 6, finY, 13, 1, RetroPixelBuffer.tint(195, 246, 255, palette: pal))
 
-        // Sandy tropical island with wet shore rim & warm shaded dune
-        let islandCX = 164, islandCY = 134
-        buf.fillEllipse(islandCX, islandCY + 3, 66, 17, RetroPixelBuffer.tint(182, 146, 82, palette: pal))
-        buf.fillEllipse(islandCX, islandCY, 62, 15, RetroPixelBuffer.tint(238, 206, 128, palette: pal))
-        buf.fillEllipse(islandCX - 8, islandCY - 3, 44, 9, RetroPixelBuffer.tint(248, 224, 154, palette: pal))
+        // Compact golden-yellow sandbar island positioned right-of-center (matching g2ZLxtqJuKE)
+        let islandCX = 176, islandCY = 132
+        buf.fillEllipse(islandCX, islandCY + 3, 58, 14, RetroPixelBuffer.tint(208, 174, 34, palette: pal))
+        buf.fillEllipse(islandCX, islandCY, 54, 12, RetroPixelBuffer.tint(244, 220, 72, palette: pal))
+        buf.fillEllipse(islandCX - 6, islandCY - 2, 38, 7, RetroPixelBuffer.tint(252, 236, 118, palette: pal))
+        buf.fillRect(islandCX - 54, islandCY + 10, 108, 2, RetroPixelBuffer.tint(168, 248, 255, palette: pal))
 
-        // Small wooden lean-to shelter on the right side of the island
+        // Small wooden lean-to shelter on right side of island
         let hutCol = RetroPixelBuffer.tint(124, 78, 38, palette: pal)
-        let thatch = RetroPixelBuffer.tint(194, 156, 76, palette: pal)
-        buf.fillRect(190, 114, 2, 16, hutCol)
-        buf.fillRect(212, 118, 2, 12, hutCol)
-        for i in 0..<14 {
-            buf.drawLine(186 + i * 2, 112 + i / 3, 216, 118 + i / 5, i % 2 == 0 ? thatch : hutCol)
+        let thatch = RetroPixelBuffer.tint(198, 162, 74, palette: pal)
+        buf.fillRect(198, 114, 2, 15, hutCol)
+        buf.fillRect(218, 118, 2, 11, hutCol)
+        for i in 0..<12 {
+            buf.drawLine(194 + i * 2, 112 + i / 3, 222, 118 + i / 5, i % 2 == 0 ? thatch : hutCol)
         }
 
-        // Flickering campfire + rising smoke puffs
-        let fireFlick = Int(t * 42.0) % 3
-        buf.fillRect(175, 128, 7, 2, RetroPixelBuffer.tint(92, 54, 26, palette: pal))
-        buf.fillRect(177, 124 - fireFlick, 3, 4 + fireFlick, RetroPixelBuffer.tint(255, 132, 24, palette: pal))
-        buf.fillRect(178, 125, 1, 3, RetroPixelBuffer.tint(255, 242, 110, palette: pal))
-        for s in 0..<4 {
-            let prog = (t * 3.0 + Double(s) * 0.25).truncatingRemainder(dividingBy: 1.0)
-            let sx = 178 + Int(sin(t * 7.0 + Double(s)) * 5.0 + prog * 8.0)
-            let sy = 122 - Int(prog * 28.0)
-            buf.blendAlpha(sx, sy, RetroPixelBuffer.tint(220, 224, 232, palette: pal), alpha: Int((1.0 - prog) * 150))
-            buf.blendAlpha(sx + 1, sy, RetroPixelBuffer.tint(220, 224, 232, palette: pal), alpha: Int((1.0 - prog) * 120))
-        }
-
-        // Curved segmented coconut palm tree
-        let sway = sin(t * 4.5) * 4.0
-        var px = 142.0, py = 126.0
-        for seg in 0..<12 {
-            let f = Double(seg) / 11.0
-            let nx = 142.0 - sin(f * 1.4) * 14.0 + sway * f
-            let ny = 126.0 - f * 48.0
+        // Tall curved segmented coconut palm tree
+        let sway = sin(t * 4.5) * 3.5
+        var px = 156.0, py = 124.0
+        for seg in 0..<14 {
+            let f = Double(seg) / 13.0
+            let nx = 156.0 - sin(f * 1.45) * 16.0 + sway * f
+            let ny = 124.0 - f * 58.0
             let col = (seg % 2 == 0)
-                ? RetroPixelBuffer.tint(138, 86, 44, palette: pal)
-                : RetroPixelBuffer.tint(112, 68, 34, palette: pal)
+                ? RetroPixelBuffer.tint(148, 88, 38, palette: pal)
+                : RetroPixelBuffer.tint(112, 62, 22, palette: pal)
             buf.fillRect(Int(nx) - 2, Int(ny) - 2, 5, 5, col)
             px = nx; py = ny
         }
-        // Coconuts
-        let coco = RetroPixelBuffer.tint(86, 52, 22, palette: pal)
+        let coco = RetroPixelBuffer.tint(86, 48, 18, palette: pal)
         buf.fillCircle(Int(px) - 2, Int(py) + 3, 2, coco)
         buf.fillCircle(Int(px) + 3, Int(py) + 3, 2, coco)
-        // Lush arched pixel palm fronds
-        let frondAngles = [-2.6, -2.0, -1.2, -0.5, 0.2, 0.7]
+        let frondAngles = [-2.65, -2.05, -1.25, -0.50, 0.22, 0.68]
         for (fi, ang) in frondAngles.enumerated() {
             let fCol = (fi % 2 == 0)
-                ? RetroPixelBuffer.tint(46, 152, 54, palette: pal)
-                : RetroPixelBuffer.tint(72, 186, 68, palette: pal)
-            for step in 1...18 {
+                ? RetroPixelBuffer.tint(34, 168, 52, palette: pal)
+                : RetroPixelBuffer.tint(20, 124, 38, palette: pal)
+            for step in 1...20 {
                 let d = Double(step) * 1.35
                 let fx = Int(px + cos(ang) * d + sway * 0.25)
                 let fy = Int(py + sin(ang) * d * 0.7 + d * d * 0.025)
@@ -273,28 +248,41 @@ enum RetroAfterDark {
             }
         }
 
-        // Articulated pixel-art Johnny Castaway pacing & waving
-        let jx = 156 + Int(sin(t * 2.4) * 16.0)
-        let jy = 114
-        let waveUp = sin(t * 14.0) > 0
-        let johnny: [String] = [
-            "..HHH...",
-            "..SSS...",
-            "..BBB...",
-            waveUp ? "S.RRR.S." : "..RRR...",
-            ".SRRRRS.",
-            "..WWWW..",
-            "..W..W..",
-            "..S..S.."
-        ]
-        let jColors: [Character: UInt32] = [
-            "H": RetroPixelBuffer.tint(224, 178, 62, palette: pal),
-            "S": RetroPixelBuffer.tint(244, 186, 140, palette: pal),
-            "B": RetroPixelBuffer.tint(164, 108, 46, palette: pal),
-            "R": RetroPixelBuffer.tint(212, 62, 54, palette: pal),
-            "W": RetroPixelBuffer.tint(238, 238, 242, palette: pal)
-        ]
-        buf.drawSprite(johnny, colors: jColors, x: jx, y: jy, scale: 2)
+        // 4-act Sierra gag cycle: pacing/waving, fishing, campfire, AND swimming in the royal-blue ocean!
+        let act = Int(t * 1.8) % 4
+        if act == 3 {
+            let sx = 92 + Int(sin(t * 6.0) * 24.0)
+            let sy = 144 + Int(sin(t * 18.0) * 2.0)
+            buf.fillRect(sx - 4, sy - 6, 8, 6, RetroPixelBuffer.tint(244, 192, 144, palette: pal))
+            buf.fillRect(sx - 4, sy - 8, 8, 2, RetroPixelBuffer.tint(224, 168, 52, palette: pal))
+            let armOff = sin(t * 28.0) > 0 ? -7 : 5
+            buf.fillRect(sx + armOff, sy - 5, 5, 3, RetroPixelBuffer.tint(244, 192, 144, palette: pal))
+            buf.fillRect(sx - 10, sy, 20, 2, RetroPixelBuffer.tint(248, 252, 255, palette: pal))
+            buf.fillRect(sx - 6, sy - 2, 2, 2, RetroPixelBuffer.tint(248, 252, 255, palette: pal))
+            buf.fillRect(sx + 5, sy - 2, 2, 2, RetroPixelBuffer.tint(248, 252, 255, palette: pal))
+        } else {
+            let jx = 166 + Int(sin(t * 2.4) * 14.0)
+            let jy = 112
+            let waveUp = sin(t * 14.0) > 0
+            let johnny: [String] = [
+                "..HHH...",
+                "..SSS...",
+                "..BBB...",
+                waveUp ? "S.RRR.S." : "..RRR...",
+                ".SRRRRS.",
+                "..WWWW..",
+                "..W..W..",
+                "..S..S.."
+            ]
+            let jColors: [Character: UInt32] = [
+                "H": RetroPixelBuffer.tint(224, 178, 62, palette: pal),
+                "S": RetroPixelBuffer.tint(244, 186, 140, palette: pal),
+                "B": RetroPixelBuffer.tint(164, 108, 46, palette: pal),
+                "R": RetroPixelBuffer.tint(212, 62, 54, palette: pal),
+                "W": RetroPixelBuffer.tint(238, 238, 242, palette: pal)
+            ]
+            buf.drawSprite(johnny, colors: jColors, x: jx, y: jy, scale: 2)
+        }
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 

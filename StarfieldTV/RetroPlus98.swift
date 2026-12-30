@@ -177,20 +177,24 @@ enum RetroPlus98 {
         buf.blit(into: &ctx, size: size, smooth: true)
     }
 
-    // 4. Plus! 95: Mystery (Stormy Victorian haunted mansion, lightning bolt, flying bats & mist)
+    // 4. Plus! 95: Mystery (Matched to real Plus! 95 capture: pure pitch-black night, centered Victorian mansard mansion, yellow toggling windows, crooked bare trees & crescent moon!)
     private static func drawMystery(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         let flash = sin(t * 27.0) > 0.93 ? 75 : 0
-        buf.fillVerticalGradient(
-            y0: 0, y1: bh,
-            top: (10 + flash, 8 + flash, 28 + flash),
-            bottom: (24 + flash / 2, 18 + flash / 2, 48 + flash / 2),
-            dither: true, palette: pal
-        )
-        // Full moon with eerie halo
-        buf.drawGlowDisk(252, 36, radius: 34, r: 120, g: 130, b: 170, palette: pal)
-        buf.fillCircle(252, 36, 16, RetroPixelBuffer.tint(238, 234, 206, palette: pal))
+        if flash > 0 {
+            buf.fillVerticalGradient(
+                y0: 0, y1: bh,
+                top: (75, 86, 138),
+                bottom: (30, 34, 62),
+                dither: true, palette: pal
+            )
+        } else {
+            buf.clear(RetroPixelBuffer.black)
+        }
+        // Pale crescent/half moon near top-right
+        buf.fillCircle(232, 34, 15, RetroPixelBuffer.tint(236, 232, 198, palette: pal))
+        buf.fillCircle(238, 32, 14, flash > 0 ? RetroPixelBuffer.tint(68, 78, 126, palette: pal) : RetroPixelBuffer.black)
         // Lightning bolt during flash
         if flash > 0 {
             var lx = 68, ly = 0
@@ -202,36 +206,47 @@ enum RetroPlus98 {
                 lx = nx; ly = ny
             }
         }
-        // Hill & Victorian haunted mansion silhouette
-        buf.fillEllipse(160, 178, 140, 36, RetroPixelBuffer.tint(12, 10, 18, palette: pal))
-        let dark = RetroPixelBuffer.tint(14, 12, 22, palette: pal)
-        buf.fillRect(104, 96, 112, 62, dark)
-        buf.fillRect(142, 66, 36, 34, dark)
-        // Steep gables & spire
+        // Hill & centered Victorian mansard haunted mansion
+        buf.fillEllipse(160, 178, 142, 34, RetroPixelBuffer.tint(18, 16, 24, palette: pal))
+        let facade = RetroPixelBuffer.tint(38, 34, 46, palette: pal)
+        let roof = RetroPixelBuffer.tint(22, 20, 30, palette: pal)
+        buf.fillRect(104, 96, 112, 62, facade)
+        buf.fillRect(142, 66, 36, 34, facade)
         for i in 0..<24 {
-            buf.fillRect(142 + i / 2, 66 - i, 36 - i, 1, dark)
-            buf.fillRect(100 + i, 96 - i, 44 - i * 2, 1, dark)
-            buf.fillRect(176 + i, 96 - i, 44 - i * 2, 1, dark)
+            buf.fillRect(142 + i / 2, 66 - i, 36 - i, 1, roof)
+            buf.fillRect(100 + i, 96 - i, 44 - i * 2, 1, roof)
+            buf.fillRect(176 + i, 96 - i, 44 - i * 2, 1, roof)
         }
-        // Flickering candlelit amber windows
+        // Flickering bright yellow square haunted windows
         for r in 0..<2 {
             for c in 0..<4 {
-                let lit = ((r * 3 + c * 5 + Int(t * 2.5)) % 5) != 0
+                let lit = ((r * 3 + c * 5 + Int(t * 2.5)) % 5) < 3
                 if lit {
-                    let glow = 210 + Int(sin(t * 28.0 + Double(c)) * 35)
-                    buf.fillRect(114 + c * 24, 106 + r * 22, 12, 14, RetroPixelBuffer.tint(glow, glow * 3 / 4, 48, palette: pal))
+                    let glow = 228 + Int(sin(t * 28.0 + Double(c)) * 24)
+                    buf.fillRect(114 + c * 24, 106 + r * 22, 12, 14, RetroPixelBuffer.tint(min(255, glow), min(255, glow * 7 / 8), 58, palette: pal))
+                } else {
+                    buf.fillRect(114 + c * 24, 106 + r * 22, 12, 14, RetroPixelBuffer.tint(14, 12, 20, palette: pal))
                 }
             }
         }
-        buf.fillRect(156, 74, 8, 12, RetroPixelBuffer.tint(255, 200, 64, palette: pal))
+        buf.fillRect(156, 74, 8, 12, RetroPixelBuffer.tint(255, 224, 68, palette: pal))
+        // Crooked bare dead trees framing BOTH left & right sides
+        let treeCol = RetroPixelBuffer.tint(32, 28, 36, palette: pal)
+        for tx in [42, 276] {
+            buf.fillRect(tx - 3, 98, 6, 72, treeCol)
+            for b in 0..<7 {
+                buf.drawLine(tx, 106 + b * 6, tx - 10 - b * 3, 98 + b * 3, treeCol)
+                buf.drawLine(tx, 108 + b * 6, tx + 10 + b * 3, 100 + b * 3, treeCol)
+            }
+        }
         // Flying bats
         let bats = density == .low ? 4 : 7
         for b in 0..<bats {
             let bx = Int((t * 3.5 + Double(b) * 0.17).truncatingRemainder(dividingBy: 1.2) * Double(bw)) - 20
             let by = 24 + (b * 17) % 52 + Int(sin(t * 14.0 + Double(b)) * 5.0)
             let fl = Int(sin(t * 36.0 + Double(b) * 2.0) * 3.0)
-            buf.drawLine(bx - 5, by - fl, bx, by, dark)
-            buf.drawLine(bx, by, bx + 5, by - fl, dark)
+            buf.drawLine(bx - 5, by - fl, bx, by, facade)
+            buf.drawLine(bx, by, bx + 5, by - fl, facade)
         }
         buf.blit(into: &ctx, size: size, smooth: false)
     }
@@ -389,26 +404,62 @@ enum RetroPlus98 {
         buf.blit(into: &ctx, size: size, smooth: false)
     }
 
-    // 8. Plus! 95: Underwater (Deep sea bioluminescent jellyfish & shafts)
+    // 8. Plus! 95: Underwater (Matched to real Plus! 95 capture: pure pitch-black sea, gliding spotted golden-brown stingrays & narrow white bubble columns!)
     private static func drawUnderwater(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.fillVerticalGradient(y0: 0, y1: bh, top: (6, 46, 98), bottom: (2, 14, 34), dither: true, palette: pal)
-        let count = density == .low ? 4 : 6
-        for j in 0..<count {
-            let jx = 46 + j * 48 + Int(sin(t * 3.0 + Double(j) * 1.4) * 14.0)
-            let jy = 46 + (j % 3) * 32 + Int(cos(t * 5.0 + Double(j)) * 12.0)
-            buf.drawGlowDisk(jx, jy, radius: 18, r: 165, g: 85, b: 245, palette: pal)
-            buf.fillEllipse(jx, jy, 12, 8, RetroPixelBuffer.tint(224, 154, 255, palette: pal))
-            for leg in -2...2 {
-                var lx = jx + leg * 4, ly = jy + 6
-                for s in 1...6 {
-                    let nx = jx + leg * 4 + Int(sin(t * 14.0 + Double(s + leg + j)) * 4.0)
-                    let ny = jy + 6 + s * 6
-                    buf.drawLine(lx, ly, nx, ny, RetroPixelBuffer.tint(124, 224, 255, palette: pal))
-                    lx = nx; ly = ny
+        buf.clear(RetroPixelBuffer.black)
+
+        // Narrow rising columns of crisp white bubbles
+        let cols = [70, 154, 248]
+        let bRim = RetroPixelBuffer.tint(224, 244, 255, palette: pal)
+        let bHi = RetroPixelBuffer.tint(255, 255, 255, palette: pal)
+        for (c, colX) in cols.enumerated() {
+            for b in 0..<8 {
+                let p = (t * (1.5 + Double(c) * 0.25) + Double(b) / 8.0 + Double(c) * 0.17).truncatingRemainder(dividingBy: 1.0)
+                let by = Int((1.0 - p) * Double(bh))
+                let bx = colX + Int(sin(t * 12.0 + Double(b) * 1.7 + Double(c)) * 3.0)
+                let r = (b % 3 == 0) ? 2 : 1
+                buf.fillCircle(bx, by, r, bRim)
+                buf.setPixel(bx - (r > 1 ? 1 : 0), by - (r > 1 ? 1 : 0), bHi)
+            }
+        }
+
+        // Gliding spotted golden-brown stingrays flapping smoothly across pure black
+        let count = density == .low ? 2 : (density == .high ? 4 : 3)
+        let bodyCore = RetroPixelBuffer.tint(198, 156, 86, palette: pal)
+        let bodyWing = RetroPixelBuffer.tint(156, 116, 60, palette: pal)
+        let spotCol = RetroPixelBuffer.tint(238, 208, 140, palette: pal)
+        let tailCol = RetroPixelBuffer.tint(138, 108, 62, palette: pal)
+        let bellyCol = RetroPixelBuffer.tint(238, 224, 182, palette: pal)
+
+        for i in 0..<count {
+            let dir = (i % 2 == 0) ? 1 : -1
+            let spd = 0.62 + Double(i) * 0.14
+            let prog = (t * spd + Double(i) * 0.34).truncatingRemainder(dividingBy: 1.36) - 0.18
+            let rx = Int((dir == 1 ? prog : 1.0 - prog) * Double(bw))
+            let ry = Int(Double(bh) * (0.24 + Double(i) * 0.23) + sin(t * 6.0 + Double(i) * 2.1) * 8.0)
+            let flap = sin(t * 16.0 + Double(i) * 2.4)
+
+            // Long whip tail trailing behind
+            for ts in 1...18 {
+                let tx = rx - dir * (14 + ts * 2)
+                let ty = ry + Int(sin(t * 20.0 + Double(ts) * 0.45 + Double(i)) * 2.0)
+                buf.fillRect(tx, ty, 2, 1, tailCol)
+            }
+            // Flapping diamond body + golden dorsal spots
+            for dx in -16...16 {
+                let frac = 1.0 - Double(abs(dx)) / 17.0
+                let halfH = max(1, Int(frac * (11.0 + flap * 4.5)))
+                let x0 = rx + dir * dx
+                let yOff = Int(flap * (1.0 - frac) * 5.0)
+                buf.fillRect(x0, ry + yOff - halfH, 1, halfH * 2, abs(dx) < 6 ? bodyCore : bodyWing)
+                if abs(dx) % 3 == 1 && halfH > 4 {
+                    buf.setPixel(x0, ry + yOff - halfH / 2, spotCol)
+                    buf.setPixel(x0, ry + yOff + halfH / 3, spotCol)
                 }
             }
+            buf.fillRect(rx - 7, ry + 2, 14, 1, bellyCol)
         }
         buf.blit(into: &ctx, size: size, smooth: false)
     }

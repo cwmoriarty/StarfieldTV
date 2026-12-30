@@ -539,7 +539,7 @@ private final class MetalEngine: @unchecked Sendable {
 
     // Cached pipe lattice & 3D extruded glyph meshes
     private var pipeSeedIdx = 0
-    private var pipeHeadCount = 3
+    private var pipeHeadCount = 4
     private var pipeItems: [PipeItem] = []
     private var glyphCache: [Character: (mesh: GLMesh?, adv: Float)] = [:]
 
@@ -705,9 +705,9 @@ private final class MetalEngine: @unchecked Sendable {
         self.dynVertBuf = dv
         self.dynIdxBuf = di
 
-        self.cylMesh = Self.buildCylinder(dev, segs: 20, r: 0.17, len: 0.88, capped: false)
-        self.flangeMesh = Self.buildCylinder(dev, segs: 20, r: 0.25, len: 0.14, capped: true)
-        self.sphereMesh = Self.buildSphere(dev, lat: 15, lon: 22, r: 0.255)
+        self.cylMesh = Self.buildCylinder(dev, segs: 20, r: 0.185, len: 0.88, capped: false)
+        self.flangeMesh = Self.buildCylinder(dev, segs: 20, r: 0.238, len: 0.14, capped: true)
+        self.sphereMesh = Self.buildSphere(dev, lat: 15, lon: 22, r: 0.228)
         self.unitSphereMesh = Self.buildSphere(dev, lat: 24, lon: 32, r: 1.0)
         self.unitCylMesh = Self.buildCylinder(dev, segs: 12, r: 0.045, len: 1.0, capped: false)
         self.unitCubeMesh = Self.buildUnitCube(dev, r: 0.5, faceCols: nil)
@@ -728,7 +728,7 @@ private final class MetalEngine: @unchecked Sendable {
         self.gearBlueMesh = Self.buildGear(dev, innerR: 0.65, outerR: 1.0, width: 0.25, teeth: 10, depth: 0.35)
         self.coilMesh = Self.buildCoil(dev)
         self.mazeWorld = Self.buildMazeWorld(dev)
-        self.pipeItems = Self.generatePipes(seed: 0x3D91_9E57, headCount: 3)
+        self.pipeItems = Self.generatePipes(seed: 0x3D91_9E57, headCount: 4)
         self.dynVerts.reserveCapacity(8192)
         self.dynIdx.reserveCapacity(24576)
     }
@@ -781,7 +781,7 @@ private final class MetalEngine: @unchecked Sendable {
                 let dx = (Double(x) + 0.5 - half) / half
                 let dy = (Double(y) + 0.5 - half) / half
                 let r2 = dx * dx + dy * dy
-                let g = r2 < 1.0 ? exp(-r2 * 4.8) * (1.0 - r2) : 0.0
+                let g = r2 < 1.0 ? exp(-r2 * 3.1) * (1.0 - r2) : 0.0
                 let a = UInt8(RetroHDMath.clamp(g * 255.0, 0, 255))
                 let idx = (y * S + x) * 4
                 rgba[idx] = 255; rgba[idx + 1] = 255; rgba[idx + 2] = 255; rgba[idx + 3] = a
@@ -830,10 +830,10 @@ private final class MetalEngine: @unchecked Sendable {
         switch pal {
         case .ega:
             return (SIMD3<Float>(1, 1, 1), 0, [
-                SIMD3<Float>(0.88, 0.15, 0.14), SIMD3<Float>(0.15, 0.78, 0.22),
-                SIMD3<Float>(0.18, 0.45, 0.92), SIMD3<Float>(0.95, 0.80, 0.14),
-                SIMD3<Float>(0.16, 0.80, 0.82), SIMD3<Float>(0.82, 0.22, 0.78),
-                SIMD3<Float>(0.78, 0.80, 0.84), SIMD3<Float>(0.92, 0.48, 0.14)
+                SIMD3<Float>(0.28, 0.84, 0.44), SIMD3<Float>(0.34, 0.88, 0.90),
+                SIMD3<Float>(0.94, 0.58, 0.22), SIMD3<Float>(0.84, 0.86, 0.90),
+                SIMD3<Float>(0.92, 0.26, 0.28), SIMD3<Float>(0.26, 0.56, 0.95),
+                SIMD3<Float>(0.96, 0.84, 0.26), SIMD3<Float>(0.86, 0.36, 0.82)
             ])
         case .amber:
             return (SIMD3<Float>(1.0, 0.68, 0.14), 1, [
@@ -878,7 +878,7 @@ private final class MetalEngine: @unchecked Sendable {
         let aspect = Float(targetW) / Float(max(1, targetH))
         let isMaze = mode == .maze3D
         var u = GLUniforms(
-            proj: M4.perspective(fovY: isMaze ? 1.12 : 0.76, aspect: aspect, near: 0.08, far: 80.0),
+            proj: M4.perspective(fovY: isMaze ? 1.18 : 0.76, aspect: aspect, near: 0.08, far: 80.0),
             view: M4.identity,
             model: M4.identity,
             colorAlpha: SIMD4<Float>(1, 1, 1, 1),
@@ -1196,7 +1196,7 @@ private final class MetalEngine: @unchecked Sendable {
 
     private static func generatePipes(seed: UInt64, headCount: Int) -> [PipeItem] {
         var r = RetroRNG(seed: seed)
-        let GX = 15, GY = 11, GZ = 11
+        let GX = 16, GY = 12, GZ = 12
         let STEP: Float = 0.88
         var occ = Set<Int>()
         func key(_ x: Int, _ y: Int, _ z: Int) -> Int { (z * GY + y) * GX + x }
@@ -1226,8 +1226,8 @@ private final class MetalEngine: @unchecked Sendable {
         }
 
         var heads: [Head?] = (0..<headCount).map { spawn($0 < 2) }
-        let maxItems = headCount <= 1 ? 260 : (headCount >= 5 ? 540 : 420)
-        for _ in 0..<160 where items.count < maxItems {
+        let maxItems = headCount <= 2 ? 340 : (headCount >= 6 ? 680 : 520)
+        for _ in 0..<190 where items.count < maxItems {
             for h in 0..<heads.count {
                 guard var hd = heads[h] else { continue }
                 let wantStraight = r.nextUnit() < 0.68
@@ -1273,9 +1273,9 @@ private final class MetalEngine: @unchecked Sendable {
     }
 
     private func renderPipes(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, density: StarDensity, palPipes: [SIMD3<Float>]) {
-        let headCount = density == .low ? 1 : (density == .high ? 5 : 3)
-        let growRate: Float = headCount == 1 ? 30.0 : (headCount == 5 ? 54.0 : 42.0)
-        let holdSegs: Float = 46.0
+        let headCount = density == .low ? 2 : (density == .high ? 6 : 4)
+        let growRate: Float = headCount <= 2 ? 36.0 : (headCount >= 6 ? 62.0 : 48.0)
+        let holdSegs: Float = 48.0
         if headCount != pipeHeadCount {
             pipeHeadCount = headCount
             pipeItems = Self.generatePipes(seed: UInt64(0x3D91_9E57 &+ pipeSeedIdx &* 9173), headCount: headCount)
@@ -1287,17 +1287,18 @@ private final class MetalEngine: @unchecked Sendable {
             pipeItems = Self.generatePipes(seed: UInt64(0x3D91_9E57 &+ cycle &* 9173), headCount: headCount)
         }
         let cursor = (t * growRate).truncatingRemainder(dividingBy: max(1, period))
-        let visCount = min(pipeItems.count, 16 + Int(cursor))
+        let visCount = min(pipeItems.count, 20 + Int(cursor))
         let tipFrac = max(0.08, min(1.0, cursor - floor(cursor)))
 
-        let dist = max(12.2, 14.2 / max(0.75, min(1.25, aspect)))
+        let dist = max(10.2, 11.8 / max(0.75, min(1.25, aspect)))
         let camAngles: [Float] = [0.36, -0.38, 0.24, -0.28]
         let yaw = camAngles[cycle & 3]
-        let eye = SIMD3<Float>(sin(yaw) * dist, 2.15, cos(yaw) * dist)
+        let eye = SIMD3<Float>(sin(yaw) * dist, 2.05, cos(yaw) * dist)
         u.view = M4.lookAt(eye: eye, center: .zero, up: SIMD3<Float>(0, 1, 0))
         u.camPos = SIMD4<Float>(eye, 0)
-        u.lightPos = SIMD4<Float>(10, 15, 14, 0.26)
-        u.light2Pos = SIMD4<Float>(-12, -5, 9, 0.92)
+        u.lightPos = SIMD4<Float>(9, 14, 15, 0.24)
+        u.light2Pos = SIMD4<Float>(-11, -4, 10, 0.98)
+        u.fogParams = SIMD4<Float>(0, 0, 0, 0.042)
 
         let useCandy = (cycle % 3) == 2
         let lastPipeIdx = (visCount < pipeItems.count && pipeItems[visCount - 1].kind == .pipe) ? (visCount - 1) : -1
@@ -1308,11 +1309,11 @@ private final class MetalEngine: @unchecked Sendable {
             switch it.kind {
             case .pipe:
                 let m = (i == lastPipeIdx) ? (it.model * M4.scale(1, tipFrac, 1)) : it.model
-                drawMesh(enc, cylMesh, uniforms: &u, model: m, color: col, shininess: 88, spec: 0.92, ambient: 0.26, tex: pipeTex)
+                drawMesh(enc, cylMesh, uniforms: &u, model: m, color: col, shininess: 96, spec: 0.98, ambient: 0.24, tex: pipeTex)
             case .flange:
-                drawMesh(enc, flangeMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.92, 0.78, 0.24) : col, shininess: 88, spec: 0.92, ambient: 0.26)
+                drawMesh(enc, flangeMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.92, 0.78, 0.24) : col, shininess: 96, spec: 0.98, ambient: 0.24)
             case .ball:
-                drawMesh(enc, sphereMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 104, spec: 0.95, ambient: 0.26)
+                drawMesh(enc, sphereMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 108, spec: 0.98, ambient: 0.24)
             case .teapot:
                 let m = M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: it.rot, rz: 0, sx: 0.95, sy: 0.95, sz: 0.95)
                 drawMesh(enc, teapotMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.95, 0.80, 0.22) : col, shininess: 118, spec: 1.0, ambient: 0.28)
@@ -1328,37 +1329,48 @@ private final class MetalEngine: @unchecked Sendable {
         let sz = hiDef ? 256 : 64
         guard let brick = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
             let sf = CGFloat(S)
-            ctx.setFillColor(RetroHDMath.cgRGB255(192, 187, 176))
+            // Authentic ssmaze.scr: 4 tall brick courses, vivid crimson bricks, crisp bright-white mortar
+            ctx.setFillColor(RetroHDMath.cgRGB255(230, 230, 226))
             ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
             var r = RetroRNG(seed: 199501)
-            let rows = 8, cols = 4
+            let rows = 4, cols = 2
             let bh = sf / CGFloat(rows), bw = sf / CGFloat(cols)
+            let m = max(1, sf / 48)
             for row in 0..<rows {
                 let off = (row % 2 == 1) ? bw * 0.5 : 0
                 for col in -1...cols {
                     let v = r.nextUnit()
-                    let x = round(CGFloat(col) * bw + off) + max(1, sf / 64)
-                    let y = round(CGFloat(row) * bh) + max(1, sf / 64)
-                    let ww = round(bw) - max(2, sf / 32), hh = round(bh) - max(2, sf / 32)
-                    ctx.setFillColor(RetroHDMath.cgRGB255(Int(166 + v * 48), Int(42 + v * 28), Int(26 + v * 18)))
+                    let x = round(CGFloat(col) * bw + off) + m
+                    let y = round(CGFloat(row) * bh) + m
+                    let ww = round(bw) - m * 2, hh = round(bh) - m * 2
+                    ctx.setFillColor(RetroHDMath.cgRGB255(Int(182 + v * 36), Int(24 + v * 20), Int(16 + v * 14)))
                     ctx.fill(CGRect(x: x, y: y, width: ww, height: hh))
-                    ctx.setFillColor(RetroHDMath.cgRGB255(255, 180, 140, 0.22))
+                    ctx.setFillColor(RetroHDMath.cgRGB255(255, 130, 96, 0.24))
                     ctx.fill(CGRect(x: x, y: y, width: ww, height: max(1, sf / 64)))
+                    ctx.setFillColor(RetroHDMath.cgRGB255(110, 12, 6, 0.34))
+                    ctx.fill(CGRect(x: x, y: y + hh - max(1, sf / 64), width: ww, height: max(1, sf / 64)))
                 }
             }
         }),
         let floor = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
             let sf = CGFloat(S)
-            ctx.setFillColor(RetroHDMath.cgRGB255(162, 109, 53))
+            // Authentic ssmaze.scr bright golden-ochre wood planks
+            ctx.setFillColor(RetroHDMath.cgRGB255(200, 150, 20))
             ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
             var r = RetroRNG(seed: 199502)
-            let planks = 6, pw = sf / CGFloat(planks)
+            let planks = 4, pw = sf / CGFloat(planks)
             for p in 0..<planks {
                 let x0 = CGFloat(p) * pw
-                let sh = (p % 2 == 0 ? 8 : -8) + Int((r.nextUnit() - 0.5) * 16)
-                ctx.setFillColor(RetroHDMath.cgRGB255(168 + sh, 112 + sh * 7 / 10, 52 + sh * 4 / 10))
+                let sh = (p % 2 == 0 ? 7 : -6) + Int((r.nextUnit() - 0.5) * 14)
+                ctx.setFillColor(RetroHDMath.cgRGB255(204 + sh, 152 + sh * 8 / 10, 22 + sh * 4 / 10))
                 ctx.fill(CGRect(x: x0, y: 0, width: ceil(pw), height: sf))
-                ctx.setFillColor(RetroHDMath.cgRGB255(72, 42, 16, 0.72))
+                let stepY = max(1, S / 64)
+                for y in stride(from: 0, to: S, by: stepY) {
+                    let gr = sin(Double(y) * 0.36 / Double(stepY) + Double(p) * 2.1)
+                    ctx.setFillColor(gr > 0 ? RetroHDMath.cgRGB255(244, 202, 64, 0.28) : RetroHDMath.cgRGB255(148, 102, 8, 0.26))
+                    ctx.fill(CGRect(x: x0 + max(1, sf / 64), y: CGFloat(y), width: max(1, pw - max(2, sf / 32)), height: CGFloat(stepY)))
+                }
+                ctx.setFillColor(RetroHDMath.cgRGB255(138, 92, 8, 0.85))
                 ctx.fill(CGRect(x: x0, y: 0, width: max(1, sf / 64), height: sf))
                 let jointY = CGFloat((p * 29 + 11) % 64) / 64.0 * sf
                 ctx.fill(CGRect(x: x0, y: jointY, width: pw, height: max(1, sf / 64)))
@@ -1366,18 +1378,19 @@ private final class MetalEngine: @unchecked Sendable {
         }),
         let ceiling = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
             let sf = CGFloat(S)
-            ctx.setFillColor(RetroHDMath.cgRGB255(198, 198, 192))
+            // Authentic ssmaze.scr bright light-gray/off-white plaster acoustic tiles
+            ctx.setFillColor(RetroHDMath.cgRGB255(226, 228, 232))
             ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
             var r = RetroRNG(seed: 199503)
-            let dots = hiDef ? 520 : 120
+            let dots = hiDef ? 640 : 180
             for _ in 0..<dots {
                 let x = CGFloat(r.nextUnit()) * sf, y = CGFloat(r.nextUnit()) * sf
                 let d = max(1, sf / 64)
-                ctx.setFillColor(r.nextUnit() > 0.5 ? RetroHDMath.cgRGB255(132, 132, 128, 0.55) : RetroHDMath.cgRGB255(235, 235, 232, 0.55))
+                ctx.setFillColor(r.nextUnit() > 0.42 ? RetroHDMath.cgRGB255(120, 124, 130, 0.36) : RetroHDMath.cgRGB255(255, 255, 255, 0.62))
                 ctx.fill(CGRect(x: x, y: y, width: d, height: d))
             }
-            ctx.setStrokeColor(RetroHDMath.cgRGB255(118, 118, 114))
-            ctx.setLineWidth(max(1.5, sf / 40))
+            ctx.setStrokeColor(RetroHDMath.cgRGB255(146, 148, 154))
+            ctx.setLineWidth(max(1.5, sf / 42))
             ctx.stroke(CGRect(x: 0, y: 0, width: sf, height: sf))
             ctx.move(to: CGPoint(x: sf * 0.5, y: 0)); ctx.addLine(to: CGPoint(x: sf * 0.5, y: sf))
             ctx.move(to: CGPoint(x: 0, y: sf * 0.5)); ctx.addLine(to: CGPoint(x: sf, y: sf * 0.5))
@@ -1385,8 +1398,12 @@ private final class MetalEngine: @unchecked Sendable {
         }),
         let poster = Self.makeCanvasTexture(device: device, size: sz, draw: { ctx, S in
             let sf = CGFloat(S)
-            ctx.setFillColor(RetroHDMath.cgRGB255(168, 52, 34))
+            ctx.setFillColor(RetroHDMath.cgRGB255(230, 230, 226))
             ctx.fill(CGRect(x: 0, y: 0, width: sf, height: sf))
+            ctx.setFillColor(RetroHDMath.cgRGB255(196, 32, 20))
+            for b in 0..<4 {
+                ctx.fill(CGRect(x: 0, y: CGFloat(b) * sf * 0.25 + max(1, sf / 48), width: sf, height: sf * 0.25 - max(2, sf / 24)))
+            }
             ctx.setFillColor(RetroHDMath.cgRGB255(22, 34, 88))
             ctx.fill(CGRect(x: sf * 0.14, y: sf * 0.14, width: sf * 0.72, height: sf * 0.72))
             ctx.setStrokeColor(RetroHDMath.cgRGB255(235, 210, 120))
@@ -1399,13 +1416,30 @@ private final class MetalEngine: @unchecked Sendable {
         }),
         let startTex = Self.makeCanvasTexture(device: device, size: 128, draw: { ctx, S in
             let sf = CGFloat(S)
-            ctx.setFillColor(RetroHDMath.cgRGB255(20, 118, 224))
-            ctx.fill(CGRect(x: sf * 0.08, y: sf * 0.24, width: sf * 0.84, height: sf * 0.52))
-            ctx.setStrokeColor(RetroHDMath.cgRGB255(255, 232, 72))
-            ctx.setLineWidth(5)
-            ctx.stroke(CGRect(x: sf * 0.08, y: sf * 0.24, width: sf * 0.84, height: sf * 0.52))
+            // Classic Win95 ssmaze.scr floating "Start" button with 4-pane color Windows flag
+            ctx.setFillColor(RetroHDMath.cgRGB255(194, 194, 194))
+            ctx.fill(CGRect(x: sf * 0.06, y: sf * 0.28, width: sf * 0.88, height: sf * 0.44))
             ctx.setFillColor(RetroHDMath.cgRGB255(255, 255, 255))
-            ctx.fillEllipse(in: CGRect(x: sf * 0.38, y: sf * 0.36, width: sf * 0.24, height: sf * 0.28))
+            ctx.fill(CGRect(x: sf * 0.06, y: sf * 0.28, width: sf * 0.88, height: 4))
+            ctx.fill(CGRect(x: sf * 0.06, y: sf * 0.28, width: 4, height: sf * 0.44))
+            ctx.setFillColor(RetroHDMath.cgRGB255(58, 58, 58))
+            ctx.fill(CGRect(x: sf * 0.06, y: sf * 0.72 - 4, width: sf * 0.88, height: 4))
+            ctx.fill(CGRect(x: sf * 0.94 - 4, y: sf * 0.28, width: 4, height: sf * 0.44))
+            // 4-pane Windows 95 flag
+            ctx.setFillColor(RetroHDMath.cgRGB255(8, 8, 8))
+            ctx.fill(CGRect(x: sf * 0.13, y: sf * 0.36, width: sf * 0.22, height: sf * 0.28))
+            ctx.setFillColor(RetroHDMath.cgRGB255(232, 34, 20))
+            ctx.fill(CGRect(x: sf * 0.15, y: sf * 0.38, width: sf * 0.08, height: sf * 0.11))
+            ctx.setFillColor(RetroHDMath.cgRGB255(34, 184, 40))
+            ctx.fill(CGRect(x: sf * 0.25, y: sf * 0.38, width: sf * 0.08, height: sf * 0.11))
+            ctx.setFillColor(RetroHDMath.cgRGB255(24, 100, 240))
+            ctx.fill(CGRect(x: sf * 0.15, y: sf * 0.51, width: sf * 0.08, height: sf * 0.11))
+            ctx.setFillColor(RetroHDMath.cgRGB255(244, 204, 20))
+            ctx.fill(CGRect(x: sf * 0.25, y: sf * 0.51, width: sf * 0.08, height: sf * 0.11))
+            // Bold dark "START" glyph bar strokes on right
+            ctx.setFillColor(RetroHDMath.cgRGB255(12, 12, 12))
+            ctx.fill(CGRect(x: sf * 0.42, y: sf * 0.42, width: sf * 0.42, height: sf * 0.06))
+            ctx.fill(CGRect(x: sf * 0.42, y: sf * 0.52, width: sf * 0.34, height: sf * 0.06))
         }),
         let smileyTex = Self.makeCanvasTexture(device: device, size: 128, draw: { ctx, S in
             let sf = CGFloat(S)
@@ -1712,18 +1746,18 @@ private final class MetalEngine: @unchecked Sendable {
         let up = SIMD3<Float>(sin(roll) * -sin(ang), cos(roll), sin(roll) * cos(ang))
         u.view = M4.lookAt(eye: eye, center: target, up: up)
         u.camPos = SIMD4<Float>(eye, 0)
-        u.lightPos = SIMD4<Float>(cx, 0.90, cz, hiDef ? 0.44 : 1.0)
+        u.lightPos = SIMD4<Float>(cx, 0.90, cz, hiDef ? 0.54 : 1.0)
         u.light2Pos = SIMD4<Float>(cx + cos(ang) * 2.4, 0.85, cz + sin(ang) * 2.4, 0.14)
-        u.fogParams = hiDef ? SIMD4<Float>(0.06, 0.05, 0.05, 0.14) : SIMD4<Float>(0, 0, 0, 0)
+        u.fogParams = hiDef ? SIMD4<Float>(0.07, 0.05, 0.04, 0.092) : SIMD4<Float>(0, 0, 0, 0)
 
         let unlit = !hiDef
         let themeIdx = Int(floor((t * 2.15) / max(1, mz.totalDur))) & 3
-        drawMesh(enc, mz.walls, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 18, spec: 0.10, ambient: 0.44, tex: texSet.walls[themeIdx], unlitTex: unlit)
+        drawMesh(enc, mz.walls, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 18, spec: 0.10, ambient: 0.54, tex: texSet.walls[themeIdx], unlitTex: unlit)
         if let posters = mz.posters {
-            drawMesh(enc, posters, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 36, spec: 0.25, ambient: 0.48, tex: texSet.poster, unlitTex: unlit)
+            drawMesh(enc, posters, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 36, spec: 0.25, ambient: 0.56, tex: texSet.poster, unlitTex: unlit)
         }
-        drawMesh(enc, mz.floor, uniforms: &u, model: M4.identity, color: SIMD3(0.98, 0.96, 0.94), shininess: 32, spec: 0.22, ambient: 0.44, tex: texSet.floors[themeIdx], unlitTex: unlit)
-        drawMesh(enc, mz.ceiling, uniforms: &u, model: M4.identity, color: SIMD3(0.96, 0.98, 1.0), shininess: 12, spec: 0.08, ambient: 0.54, tex: texSet.ceilings[themeIdx], unlitTex: unlit)
+        drawMesh(enc, mz.floor, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 32, spec: 0.20, ambient: 0.56, tex: texSet.floors[themeIdx], unlitTex: unlit)
+        drawMesh(enc, mz.ceiling, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 12, spec: 0.08, ambient: 0.64, tex: texSet.ceilings[themeIdx], unlitTex: unlit)
 
         let billYaw = -ang - .pi * 0.5
         func drawBill(_ bx: Float, _ by: Float, _ bz: Float, _ sx: Float, _ sy: Float, _ tex: MTLTexture, keepUpright: Bool) {
@@ -2417,7 +2451,8 @@ private final class MetalEngine: @unchecked Sendable {
     }
 
     // 18. Official Mac OS X 10.2 Jaguar Flurry (Calum Robinson BSD Particle Physics on Metal GPU):
-    // Central wandering star + 5 orbiting sparks + ~650 velocity-stretched additive smoke quads.
+    // All 5 chromatic smoke streams erupt from ONE shared incandescent white-hot central star core
+    // and whip outward into wide velvety blue/cyan/magenta/emerald/orange plumes across pure black!
     private func renderFlurry(
         _ enc: MTLRenderCommandEncoder,
         _ u: inout GLUniforms,
@@ -2431,27 +2466,26 @@ private final class MetalEngine: @unchecked Sendable {
         u.view = M4.lookAt(eye: eye, center: .zero, up: SIMD3(0, 1, 0))
         u.camPos = SIMD4<Float>(eye, 0)
 
-        let ft = t * 1.45
-        let aspectScale = min(1.85, aspect * 1.05)
+        let ft = t * 1.55
+        let aspectScale = min(1.65, aspect * 0.95)
         func starAt(_ tau: Float) -> SIMD3<Float> {
-            let rot = tau * 0.34
+            let rot = tau * 0.30
             return SIMD3<Float>(
-                (sin(rot * 1.13) * 0.92 + cos(rot * 0.67) * 0.56) * aspectScale,
-                cos(rot * 0.97) * 0.72 + sin(rot * 1.61) * 0.34,
-                sin(rot * 0.79) * 0.60
+                (sin(rot * 1.07) * 0.56 + cos(rot * 0.61) * 0.34) * aspectScale,
+                cos(rot * 0.89) * 0.42 + sin(rot * 1.43) * 0.22,
+                sin(rot * 0.71) * 0.38
             )
         }
-        func sparkAt(_ s: Int, _ tau: Float) -> SIMD3<Float> {
-            let st = starAt(tau)
+        func jetDir(_ s: Int, _ tau: Float) -> SIMD3<Float> {
             let fs = Float(s)
-            let f1: Float = 1.0 + fs * 0.27
-            let f2: Float = 0.76 + fs * 0.21
             let ph: Float = fs * 1.256637
-            let rad: Float = 1.28 + 0.52 * sin(tau * 0.58 + ph * 1.3)
+            let a1 = tau * (0.72 + fs * 0.13) + ph
+            let a2 = tau * (0.53 - fs * 0.09) + ph * 1.7
+            let r: Float = 1.0 + 0.34 * sin(tau * 0.65 + ph * 2.1)
             return SIMD3<Float>(
-                st.x * 0.55 + cos(tau * f1 + ph) * rad * 1.32,
-                st.y * 0.55 + sin(tau * f2 - ph * 0.8) * rad * 0.86,
-                st.z + sin(tau * (f1 * 0.618) + ph) * 0.72
+                cos(a1) * cos(a2 * 0.42) * r * aspectScale * 1.38,
+                sin(a1) * r * 1.08 + sin(a2) * 0.28,
+                sin(a2) * 0.65
             )
         }
         func hsv(_ h: Float, _ sat: Float, _ v: Float) -> SIMD3<Float> {
@@ -2468,42 +2502,46 @@ private final class MetalEngine: @unchecked Sendable {
             }
         }
 
-        let perStream = density == .low ? 110 : (density == .high ? 200 : 160)
-        let trailSpan: Float = 3.85
+        let perStream = density == .low ? 140 : (density == .high ? 230 : 185)
+        let trailSpan: Float = 3.25
+        let streamHues: [Float] = [0.60, 0.51, 0.78, 0.38, 0.08]
         dynVerts.removeAll(keepingCapacity: true)
         dynIdx.removeAll(keepingCapacity: true)
 
         for s in 0..<5 {
-            let hueBase = ft * 0.048 + Float(s) * 0.16
+            let hueBase = ft * 0.036 + streamHues[s]
             let spinSign: Float = (s & 1) == 0 ? 1.0 : -1.0
             for k in 0..<perStream {
                 let age = (Float(k) + 0.5) / Float(perStream)
                 let tauEmit = ft - age * trailSpan
-                let sp0 = sparkAt(s, tauEmit)
-                let sp1 = sparkAt(s, tauEmit - 0.045)
-                let stNow = starAt(ft - age * 0.65)
+                let origin = starAt(tauEmit)
+                let d0 = jetDir(s, tauEmit)
+                let d1 = jetDir(s, tauEmit - 0.05)
 
-                let vel = (sp0 - sp1) * SIMD3<Float>(14.0, 14.0, 10.0)
-                let swirlAng = age * 2.1 * spinSign + Float(s) * 0.65
-                let cs = cos(swirlAng), sn = sin(swirlAng)
-                let sxv = vel.x * cs - vel.y * sn
-                let syv = vel.x * sn + vel.y * cs
-                let grav = age * age * 0.24
+                let reach = (1.0 - exp(-age * 2.45)) * 1.48
+                let curl = age * age * 1.55 * spinSign + sin(age * 4.5 + Float(s) * 1.3) * 0.28
+                let cs = cos(curl), sn = sin(curl)
+                let rx = d0.x * cs - d0.y * sn
+                let ry = d0.x * sn + d0.y * cs
+                let px = origin.x + rx * reach
+                let py = origin.y + ry * reach
+                let pz = origin.z + d0.z * reach * 0.7
 
-                let px = sp0.x + sxv * age * 0.22 + (stNow.x - sp0.x) * grav
-                let py = sp0.y + syv * age * 0.22 + (stNow.y - sp0.y) * grav
-                let pz = sp0.z + vel.z * age * 0.14 + (stNow.z - sp0.z) * grav
-
-                let tLen = max(1e-4, hypot(vel.x, vel.y))
-                let tx = vel.x / tLen, ty = vel.y / tLen
+                let vx = (d0.x - d1.x) * 12.0 + rx * 2.4
+                let vy = (d0.y - d1.y) * 12.0 + ry * 2.4
+                let tLen = max(1e-4, hypot(vx, vy))
+                let tx = vx / tLen, ty = vy / tLen
                 let nx = -ty, ny = tx
 
-                let baseRad: Float = (hiDef ? 0.095 : 0.115) * (0.55 + age * 1.65)
-                let stretch = baseRad * (2.4 + min(2.6, tLen * 0.42))
-                let width = baseRad * 0.92
-                let env = pow(1.0 - age, 0.85) * min(1.0, age * 9.0)
-                let intensity = env * (hiDef ? 0.13 : 0.17)
-                let col = hsv(hueBase - age * 0.34, 0.92, 1.0) * intensity
+                let baseRad: Float = (hiDef ? 0.145 : 0.165) * (0.44 + age * 2.05)
+                let stretch = baseRad * (1.85 + min(1.8, tLen * 0.24))
+                let width = baseRad * (1.08 + age * 0.55)
+
+                let coreHot = exp(-age * 11.5)
+                let fadeTail = pow(1.0 - age, 1.08)
+                let intensity = fadeTail * (hiDef ? 0.165 : 0.195) + coreHot * 0.18
+                let sat = max(0.08, 0.94 * (1.0 - coreHot * 0.78))
+                let col = hsv(hueBase - age * 0.18, sat, 1.0) * intensity
 
                 let b = UInt16(dynVerts.count)
                 dynVerts.append(GLVertex(px: px - tx * stretch - nx * width, py: py - ty * stretch - ny * width, pz: pz, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: col.x, g: col.y, b: col.z))

@@ -318,11 +318,12 @@ enum RetroHiDefEngine {
         cg.setFillColor(RetroHDMath.cgRGB255(28, 32, 40))
         cg.addPath(CGPath(roundedRect: CGRect(x: bx + bw * 0.06, y: by + bh * 0.82, width: bw * 0.88, height: bh * 0.16), cornerWidth: sz * 0.06, cornerHeight: sz * 0.06, transform: nil))
         cg.fillPath()
-        cg.setFillColor(RetroHDMath.cgRGB255(16, 20, 28))
-        cg.addPath(CGPath(roundedRect: CGRect(x: bx - bw * 0.08, y: by + bh * 0.44, width: bw * 0.16, height: bh * 0.12), cornerWidth: sz * 0.05, cornerHeight: sz * 0.05, transform: nil))
+        // Classic After Dark red-brown slide lever knob on front-left corner
+        cg.setFillColor(RetroHDMath.cgRGB255(158, 42, 28))
+        cg.addPath(CGPath(roundedRect: CGRect(x: bx - bw * 0.09, y: by + bh * 0.44, width: bw * 0.17, height: bh * 0.13), cornerWidth: sz * 0.05, cornerHeight: sz * 0.05, transform: nil))
         cg.fillPath()
-        cg.setFillColor(RetroHDMath.cgRGBA(1, 1, 1, 0.55))
-        cg.fill(CGRect(x: bx - bw * 0.06, y: by + bh * 0.46, width: bw * 0.11, height: max(1.0, bh * 0.025)))
+        cg.setFillColor(RetroHDMath.cgRGB255(255, 210, 185, 0.55))
+        cg.fill(CGRect(x: bx - bw * 0.07, y: by + bh * 0.46, width: bw * 0.11, height: max(1.0, bh * 0.025)))
 
         cg.saveGState()
         cg.translateBy(x: sz * 0.02, y: -sz * 0.05)
@@ -385,19 +386,12 @@ enum RetroHiDefEngine {
         let dMul = density.scaleFactor
 
         ctx.withCGContext { cg in
-            if let sky = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(2, 5, 17)), (0.6, RetroHDMath.cgRGB255(6, 14, 36)), (1.0, RetroHDMath.cgRGB255(11, 24, 54))]) {
+            // Authentic After Dark pitch-black studio void so mirror chrome & pure white feathered wings pop cleanly
+            if let sky = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(0, 0, 0)), (0.7, RetroHDMath.cgRGB255(1, 2, 6)), (1.0, RetroHDMath.cgRGB255(4, 8, 18))]) {
                 cg.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: h), options: [])
             }
-            var r = RetroRNG(seed: 0xAF7E_57A8)
-            for i in 0..<95 {
-                let sx = CGFloat(r.nextUnit()) * w, sy = CGFloat(r.nextUnit()) * h
-                let tw = 0.25 + 0.75 * (0.5 + 0.5 * sin(t * 2.2 + Double(i) * 1.7))
-                let sr = CGFloat(0.7 + Double(i % 3) * 0.45)
-                cg.setFillColor(RetroHDMath.cgRGB255(218, 234, 255, tw * 0.78))
-                cg.fillEllipse(in: CGRect(x: sx - sr, y: sy - sr, width: sr * 2, height: sr * 2))
-            }
 
-            let count = max(7, min(toasterCast.count, Int(round(Double(toasterCast.count) * dMul))))
+            let count = max(6, min(toasterCast.count, Int(round(Double(toasterCast.count) * dMul * 0.82))))
             for i in 0..<count {
                 let item = toasterCast[i]
                 let rawProg = (t * item.speed + item.x0).truncatingRemainder(dividingBy: 1.32)
@@ -405,13 +399,13 @@ enum RetroHiDefEngine {
                 let px = CGFloat(1.0 - prog) * w
                 let rawY = (item.y0 + prog * 0.68).truncatingRemainder(dividingBy: 1.26)
                 let py = CGFloat((rawY < 0 ? rawY + 1.26 : rawY) - 0.13) * h
-                let sz = u * (0.062 + item.z * 0.064)
+                let sz = u * (0.068 + item.z * 0.068)
                 let bob = CGFloat(sin(t * item.flapFreq + item.flapPhase)) * sz * 0.08
 
                 cg.saveGState()
                 cg.translateBy(x: px, y: py + bob)
                 if item.isToast {
-                    cg.rotate(by: CGFloat(sin(t * 1.8 + item.flapPhase) * 0.16))
+                    cg.rotate(by: CGFloat(sin(t * 1.8 + item.flapPhase) * 0.14 - 0.18))
                     drawToastSlice(cg, sz: sz, darkness: item.darkness)
                 } else {
                     drawToasterBody(cg, sz: sz, flap: CGFloat(sin(t * item.flapFreq + item.flapPhase)))
