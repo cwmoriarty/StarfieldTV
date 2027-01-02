@@ -11,7 +11,6 @@ enum RetroMacOSPPC {
         palette: DisplayPalette
     ) {
         switch mode {
-        case .osxFlurry: drawFlurry(&context, size, elapsed, density, palette)
         case .osxSpectrum: drawSpectrum(&context, size, elapsed, palette)
         case .osxArabesque: drawArabesque(&context, size, elapsed, density, palette)
         case .osxShell: drawShell(&context, size, elapsed, density, palette)
@@ -30,42 +29,7 @@ enum RetroMacOSPPC {
         }
     }
 
-    // 1. OS X: Flurry (10.2 Jaguar — silky additive glowing multi-stream particle ribbons on deep black)
-    private static func drawFlurry(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
-        let bw = 320, bh = 180
-        let buf = RetroBufferPool.acquire(width: bw, height: bh)
-        buf.clear(RetroPixelBuffer.black)
-        let streams = density == .low ? 5 : (density == .normal ? 7 : 9)
-        let tailSteps = density == .low ? 44 : 68
-        let cx = Double(bw) * 0.5, cy = Double(bh) * 0.5
-        let time = t * 12.0
-
-        // Bright pulsing core star
-        let coreX = Int(cx + sin(time * 0.52) * 26.0)
-        let coreY = Int(cy + cos(time * 0.43) * 18.0)
-        buf.drawGlowDisk(coreX, coreY, radius: 18, r: 95, g: 135, b: 225, palette: pal)
-
-        for s in 0..<streams {
-            let ds = Double(s)
-            let hueBase = (ds / Double(streams) * 0.85 + t * 0.35).truncatingRemainder(dividingBy: 1.0)
-            for k in 0..<tailSteps {
-                let f = 1.0 - Double(k) / Double(tailSteps)
-                let st = time - Double(k) * 0.048
-                let spread = (1.0 - f) * 72.0 + 14.0 * sin(st * 0.85 + ds * 1.3)
-                let ang = st * (1.15 + ds * 0.14) + ds * (.pi * 2.0 / Double(streams)) + (1.0 - f) * 1.4
-                let px = Int(cx + sin(st * 0.52) * 26.0 + cos(ang) * spread * 1.55)
-                let py = Int(cy + cos(st * 0.43) * 18.0 + sin(ang) * spread * 1.05)
-                let col = RetroPixelBuffer.hsv(hueBase + (1.0 - f) * 0.18, 0.82, f * 0.95, palette: pal)
-                let (cr, cg, cb) = RetroPixelBuffer.unpackRGB(col)
-                let rad = k < 14 ? 7 : (k < 36 ? 5 : 3)
-                let scale = 0.28 + 0.34 * f
-                buf.drawGlowDisk(px, py, radius: rad, r: Int(Double(cr) * scale), g: Int(Double(cg) * scale), b: Int(Double(cb) * scale), palette: pal)
-            }
-        }
-        buf.blit(into: &ctx, size: size, smooth: true)
-    }
-
-    // 2. OS X: Spectrum (10.4 Tiger — slowly breathing full-screen silk color field)
+    // 1. OS X: Spectrum (10.4 Tiger — slowly breathing full-screen silk color field)
     private static func drawSpectrum(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ pal: DisplayPalette) {
         let bw = 160, bh = 90
         let buf = RetroBufferPool.acquire(width: bw, height: bh)

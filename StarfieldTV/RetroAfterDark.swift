@@ -8,10 +8,11 @@ enum RetroAfterDark {
         size: CGSize,
         elapsed: Double,
         density: StarDensity,
-        palette: DisplayPalette
+        palette: DisplayPalette,
+        toastDarkness: ToastDarknessOption = .medium
     ) {
         switch mode {
-        case .adToasters: drawFlyingToasters(&context, size, elapsed, density, palette)
+        case .adToasters: drawFlyingToasters(&context, size, elapsed, density, palette, toastDarkness)
         case .sierraCastaway: drawJohnnyCastaway(&context, size, elapsed, palette)
         case .adDaredevil: drawDaredevilDan(&context, size, elapsed, palette)
         case .adHardRain: drawHardRain(&context, size, elapsed, density, palette)
@@ -102,7 +103,7 @@ enum RetroAfterDark {
     ]
 
     // 1. Flying Toasters (After Dark, 1989 — pure pitch-black void, shaded chrome pixel-art toasters, flapping white wings & buttered toast)
-    private static func drawFlyingToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+    private static func drawFlyingToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette, _ darkness: ToastDarknessOption) {
         let bw = 320, bh = 180
         let buf = RetroBufferPool.acquire(width: bw, height: bh)
         buf.clear(RetroPixelBuffer.black)
@@ -115,12 +116,32 @@ enum RetroAfterDark {
             "S": RetroPixelBuffer.tint(255, 136, 36, palette: pal),
             "R": RetroPixelBuffer.tint(172, 46, 32, palette: pal)
         ]
-        let toastColors: [Character: UInt32] = [
+        let toastColors: [Character: UInt32] = switch darkness {
+        case .light: [
+            "B": RetroPixelBuffer.tint(176, 114, 48, palette: pal),
+            "T": RetroPixelBuffer.tint(244, 208, 128, palette: pal),
+            "t": RetroPixelBuffer.tint(224, 178, 92, palette: pal),
+            "Y": RetroPixelBuffer.tint(255, 246, 152, palette: pal)
+        ]
+        case .medium: [
             "B": RetroPixelBuffer.tint(138, 76, 26, palette: pal),
             "T": RetroPixelBuffer.tint(224, 168, 86, palette: pal),
             "t": RetroPixelBuffer.tint(198, 136, 58, palette: pal),
             "Y": RetroPixelBuffer.tint(255, 238, 120, palette: pal)
         ]
+        case .dark: [
+            "B": RetroPixelBuffer.tint(92, 46, 14, palette: pal),
+            "T": RetroPixelBuffer.tint(164, 102, 38, palette: pal),
+            "t": RetroPixelBuffer.tint(128, 76, 26, palette: pal),
+            "Y": RetroPixelBuffer.tint(245, 218, 92, palette: pal)
+        ]
+        case .burnt: [
+            "B": RetroPixelBuffer.tint(26, 14, 8, palette: pal),
+            "T": RetroPixelBuffer.tint(58, 34, 18, palette: pal),
+            "t": RetroPixelBuffer.tint(38, 22, 10, palette: pal),
+            "Y": RetroPixelBuffer.tint(212, 184, 72, palette: pal)
+        ]
+        }
 
         let count = density == .low ? 7 : (density == .normal ? 11 : 16)
         var rng = RetroRNG(seed: 0xAF7E_AD89)

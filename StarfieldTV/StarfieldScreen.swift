@@ -142,6 +142,7 @@ struct StarfieldScreen: View {
     @AppStorage("screensaverPack") private var pack: ScreensaverPack = .featured
     @AppStorage("screensaverMode") private var mode: ScreensaverMode = .pipes3D
     @AppStorage("renderMode") private var renderMode: RenderMode = .hiDef
+    @AppStorage("displayAspect") private var displayAspect: DisplayAspect = .fill
     @AppStorage("retroFilterMode") private var filterMode: RetroFilterMode = .off
     @AppStorage("starSpeedPreset") private var speed: StarSpeed = .normal
     @AppStorage("starDensity") private var density: StarDensity = .normal
@@ -150,6 +151,43 @@ struct StarfieldScreen: View {
     @AppStorage("ambientSound") private var sound: AmbientSoundMode = .off
     @AppStorage("clockFormat") private var clockFormat: ClockFormat = .off
     @AppStorage("autoCycleInterval") private var autoCycle: AutoCycleInterval = .off
+    @AppStorage("mazeTheme") private var mazeTheme: MazeThemeOption = .auto
+    @AppStorage("mazeOverlay") private var mazeOverlay = false
+    @AppStorage("pipeJoint") private var pipeJoint: PipeJointOption = .mixed
+    @AppStorage("pipeSurface") private var pipeSurface: PipeSurfaceOption = .auto
+    @AppStorage("toastDarkness") private var toastDarkness: ToastDarknessOption = .medium
+    @AppStorage("textSpin") private var textSpin: TextSpinOption = .auto
+    @AppStorage("textSurface") private var textSurface: TextSurfaceOption = .chrome
+    @AppStorage("flurryPreset") private var flurryPreset: FlurryPresetOption = .classic
+
+    private var saverOptions: SaverOptions {
+        SaverOptions(
+            mazeTheme: mazeTheme,
+            mazeOverlay: mazeOverlay,
+            pipeJoint: pipeJoint,
+            pipeSurface: pipeSurface,
+            toastDarkness: toastDarkness,
+            textSpin: textSpin,
+            textSurface: textSurface,
+            flurryPreset: flurryPreset
+        )
+    }
+
+    private var saverOptionsBinding: Binding<SaverOptions> {
+        Binding(
+            get: { saverOptions },
+            set: { next in
+                mazeTheme = next.mazeTheme
+                mazeOverlay = next.mazeOverlay
+                pipeJoint = next.pipeJoint
+                pipeSurface = next.pipeSurface
+                toastDarkness = next.toastDarkness
+                textSpin = next.textSpin
+                textSurface = next.textSurface
+                flurryPreset = next.flurryPreset
+            }
+        )
+    }
 
     @State private var sleepController = DisplaySleepController()
     @State private var sleepTimer: SleepTimerOption = .off
@@ -208,7 +246,9 @@ struct StarfieldScreen: View {
                 scanlines: scanlines,
                 clockFormat: clockFormat,
                 renderMode: renderMode,
-                filterMode: filterMode
+                displayAspect: displayAspect,
+                filterMode: filterMode,
+                saverOptions: saverOptions
             )
             .equatable()
             .ignoresSafeArea()
@@ -296,7 +336,9 @@ struct StarfieldScreen: View {
                             pack: $pack,
                             mode: $mode,
                             renderMode: $renderMode,
+                            displayAspect: $displayAspect,
                             filterMode: $filterMode,
+                            saverOptions: saverOptionsBinding,
                             speed: $speed,
                             density: $density,
                             palette: $palette,
@@ -319,7 +361,9 @@ struct StarfieldScreen: View {
                         pack: $pack,
                         mode: $mode,
                         renderMode: $renderMode,
+                        displayAspect: $displayAspect,
                         filterMode: $filterMode,
+                        saverOptions: saverOptionsBinding,
                         speed: $speed,
                         density: $density,
                         palette: $palette,
@@ -440,6 +484,18 @@ struct StarfieldScreen: View {
             handleCanvasDirection(.down)
             return .handled
         }
+        .onKeyPress("m") {
+            guard !showControls, mode == .maze3D else { return .ignored }
+            mazeOverlay.toggle()
+            showHUD(mazeOverlay ? "Maze Map On" : "Maze Map Off")
+            return .handled
+        }
+        .onKeyPress("4") {
+            guard !showControls else { return .ignored }
+            displayAspect = displayAspect.stepped(by: 1)
+            showHUD("Aspect \(displayAspect.rawValue)")
+            return .handled
+        }
         #endif
         .task(id: showIntro) {
             guard showIntro else { return }
@@ -557,6 +613,7 @@ struct StarfieldScreen: View {
             pack: pack,
             mode: mode,
             renderMode: renderMode,
+            displayAspect: displayAspect,
             filterMode: filterMode,
             speed: speed,
             density: density,
@@ -566,6 +623,7 @@ struct StarfieldScreen: View {
             clockFormat: clockFormat,
             autoCycle: autoCycle,
             sleepTimer: sleepTimer,
+            saverOptions: saverOptions,
             paused: paused
         )
     }
@@ -606,6 +664,7 @@ struct StarfieldScreen: View {
         pack = .featured
         mode = .pipes3D
         renderMode = .hiDef
+        displayAspect = .fill
         filterMode = .off
         palette = .ega
         speed = .normal
@@ -617,6 +676,14 @@ struct StarfieldScreen: View {
         sleepTimer = .off
         sleepExpired = false
         sleepFadeOpacity = 0
+        mazeTheme = .auto
+        mazeOverlay = false
+        pipeJoint = .mixed
+        pipeSurface = .auto
+        toastDarkness = .medium
+        textSpin = .auto
+        textSurface = .chrome
+        flurryPreset = .classic
         paused = false
     }
 
@@ -628,6 +695,7 @@ struct StarfieldScreen: View {
         pack = saved.pack
         mode = saved.mode
         renderMode = saved.renderMode
+        displayAspect = saved.displayAspect
         filterMode = saved.filterMode
         speed = saved.speed
         density = saved.density
@@ -637,6 +705,14 @@ struct StarfieldScreen: View {
         clockFormat = saved.clockFormat
         autoCycle = saved.autoCycle
         sleepTimer = saved.sleepTimer
+        mazeTheme = saved.saverOptions.mazeTheme
+        mazeOverlay = saved.saverOptions.mazeOverlay
+        pipeJoint = saved.saverOptions.pipeJoint
+        pipeSurface = saved.saverOptions.pipeSurface
+        toastDarkness = saved.saverOptions.toastDarkness
+        textSpin = saved.saverOptions.textSpin
+        textSurface = saved.saverOptions.textSurface
+        flurryPreset = saved.saverOptions.flurryPreset
         paused = saved.paused
         withAnimation(.easeOut(duration: 0.16)) { showControls = false }
     }
@@ -653,10 +729,13 @@ private enum SetupItem: Hashable {
     case pack
     case modeRow(ScreensaverMode)
     case render
+    case aspect
     case palette
     case speed
     case density
     case scanlines
+    case saverOpt1
+    case saverOpt2
     case sound
     case clock
     case autoCycle
@@ -667,7 +746,7 @@ private enum SetupItem: Hashable {
     case reset
 
     static let settingsRows: [SetupItem] = [
-        .render, .palette, .speed, .density, .scanlines, .sound, .clock, .autoCycle, .sleepTimer, .motion
+        .render, .aspect, .palette, .speed, .density, .scanlines, .saverOpt1, .saverOpt2, .sound, .clock, .autoCycle, .sleepTimer, .motion
     ]
 }
 
@@ -675,7 +754,9 @@ struct SetupPanel: View {
     @Binding var pack: ScreensaverPack
     @Binding var mode: ScreensaverMode
     @Binding var renderMode: RenderMode
+    var displayAspect: Binding<DisplayAspect> = .constant(.fill)
     var filterMode: Binding<RetroFilterMode> = .constant(.off)
+    var saverOptions: Binding<SaverOptions> = .constant(SaverOptions())
     @Binding var speed: StarSpeed
     @Binding var density: StarDensity
     @Binding var palette: DisplayPalette
@@ -791,6 +872,9 @@ struct SetupPanel: View {
                     stepperRow("Render", value: renderMode.rawValue, item: .render) { delta in
                         renderMode = renderMode.stepped(by: delta)
                     }
+                    stepperRow("Aspect", value: displayAspect.wrappedValue.rawValue, item: .aspect) { delta in
+                        displayAspect.wrappedValue = displayAspect.wrappedValue.stepped(by: delta)
+                    }
                     stepperRow("Palette", value: palette.rawValue, item: .palette) { delta in
                         palette = palette.stepped(by: delta)
                     }
@@ -803,6 +887,36 @@ struct SetupPanel: View {
                     stepperRow("Filter", value: filterMode.wrappedValue.rawValue, item: .scanlines) { delta in
                         filterMode.wrappedValue = filterMode.wrappedValue.stepped(by: delta)
                         scanlines = filterMode.wrappedValue == .crtTrinitron
+                    }
+                    if mode == .maze3D {
+                        stepperRow("Theme", value: saverOptions.wrappedValue.mazeTheme.rawValue, item: .saverOpt1) { delta in
+                            saverOptions.wrappedValue.mazeTheme = saverOptions.wrappedValue.mazeTheme.stepped(by: delta)
+                        }
+                        stepperRow("Map", value: saverOptions.wrappedValue.mazeOverlay ? "On" : "Off", item: .saverOpt2) { _ in
+                            saverOptions.wrappedValue.mazeOverlay.toggle()
+                        }
+                    } else if mode == .pipes3D {
+                        stepperRow("Joints", value: saverOptions.wrappedValue.pipeJoint.rawValue, item: .saverOpt1) { delta in
+                            saverOptions.wrappedValue.pipeJoint = saverOptions.wrappedValue.pipeJoint.stepped(by: delta)
+                        }
+                        stepperRow("Surface", value: saverOptions.wrappedValue.pipeSurface.rawValue, item: .saverOpt2) { delta in
+                            saverOptions.wrappedValue.pipeSurface = saverOptions.wrappedValue.pipeSurface.stepped(by: delta)
+                        }
+                    } else if mode == .adToasters {
+                        stepperRow("Toast", value: saverOptions.wrappedValue.toastDarkness.rawValue, item: .saverOpt1) { delta in
+                            saverOptions.wrappedValue.toastDarkness = saverOptions.wrappedValue.toastDarkness.stepped(by: delta)
+                        }
+                    } else if mode == .text3D {
+                        stepperRow("Motion", value: saverOptions.wrappedValue.textSpin.rawValue, item: .saverOpt1) { delta in
+                            saverOptions.wrappedValue.textSpin = saverOptions.wrappedValue.textSpin.stepped(by: delta)
+                        }
+                        stepperRow("Surface", value: saverOptions.wrappedValue.textSurface.rawValue, item: .saverOpt2) { delta in
+                            saverOptions.wrappedValue.textSurface = saverOptions.wrappedValue.textSurface.stepped(by: delta)
+                        }
+                    } else if mode == .osxFlurry {
+                        stepperRow("Preset", value: saverOptions.wrappedValue.flurryPreset.rawValue, item: .saverOpt1) { delta in
+                            saverOptions.wrappedValue.flurryPreset = saverOptions.wrappedValue.flurryPreset.stepped(by: delta)
+                        }
                     }
                     stepperRow("Sound", value: sound.rawValue, item: .sound) { delta in
                         sound = sound.stepped(by: delta)
@@ -962,11 +1076,25 @@ struct SetupPanel: View {
         }
     }
 
+    private var visibleSettingsRows: [SetupItem] {
+        var rows: [SetupItem] = [.render, .aspect, .palette, .speed, .density, .scanlines]
+        switch mode {
+        case .maze3D, .pipes3D, .text3D:
+            rows.append(contentsOf: [.saverOpt1, .saverOpt2])
+        case .adToasters, .osxFlurry:
+            rows.append(.saverOpt1)
+        default:
+            break
+        }
+        rows.append(contentsOf: [.sound, .clock, .autoCycle, .sleepTimer, .motion])
+        return rows
+    }
+
     #if os(macOS)
     private func moveMacFocus(by delta: Int) {
-        let order: [SetupItem] = SetupItem.settingsRows + [.done, .cancel, .reset]
+        let order: [SetupItem] = visibleSettingsRows + [.done, .cancel, .reset]
         guard let current = focus, let idx = order.firstIndex(of: current) else {
-            focus = .palette
+            focus = .render
             return
         }
         let next = min(max(idx + delta, 0), order.count - 1)
@@ -978,12 +1106,29 @@ struct SetupPanel: View {
         switch focus {
         case .pack: stepPack(by: delta)
         case .render: renderMode = renderMode.stepped(by: delta)
+        case .aspect: displayAspect.wrappedValue = displayAspect.wrappedValue.stepped(by: delta)
         case .palette: palette = palette.stepped(by: delta)
         case .speed: speed = speed.stepped(by: delta, wrap: true)
         case .density: density = density.stepped(by: delta)
         case .scanlines:
             filterMode.wrappedValue = filterMode.wrappedValue.stepped(by: delta)
             scanlines = filterMode.wrappedValue == .crtTrinitron
+        case .saverOpt1:
+            switch mode {
+            case .maze3D: saverOptions.wrappedValue.mazeTheme = saverOptions.wrappedValue.mazeTheme.stepped(by: delta)
+            case .pipes3D: saverOptions.wrappedValue.pipeJoint = saverOptions.wrappedValue.pipeJoint.stepped(by: delta)
+            case .adToasters: saverOptions.wrappedValue.toastDarkness = saverOptions.wrappedValue.toastDarkness.stepped(by: delta)
+            case .text3D: saverOptions.wrappedValue.textSpin = saverOptions.wrappedValue.textSpin.stepped(by: delta)
+            case .osxFlurry: saverOptions.wrappedValue.flurryPreset = saverOptions.wrappedValue.flurryPreset.stepped(by: delta)
+            default: break
+            }
+        case .saverOpt2:
+            switch mode {
+            case .maze3D: saverOptions.wrappedValue.mazeOverlay.toggle()
+            case .pipes3D: saverOptions.wrappedValue.pipeSurface = saverOptions.wrappedValue.pipeSurface.stepped(by: delta)
+            case .text3D: saverOptions.wrappedValue.textSurface = saverOptions.wrappedValue.textSurface.stepped(by: delta)
+            default: break
+            }
         case .sound: sound = sound.stepped(by: delta)
         case .clock: clockFormat = clockFormat.stepped(by: delta)
         case .autoCycle: autoCycle = autoCycle.stepped(by: delta)

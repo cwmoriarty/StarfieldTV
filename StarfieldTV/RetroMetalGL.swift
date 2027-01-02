@@ -38,7 +38,8 @@ enum RetroMetalGL {
         palette: DisplayPalette,
         hiDef: Bool,
         clockText: String,
-        filterMode: RetroFilterMode = .off
+        filterMode: RetroFilterMode = .off,
+        options: SaverOptions = SaverOptions()
     ) {
         guard handles(mode), let engine = MetalEngine.shared else { return }
         engine.renderToView(
@@ -49,7 +50,8 @@ enum RetroMetalGL {
             palette: palette,
             hiDef: hiDef,
             clockText: clockText,
-            filterMode: filterMode
+            filterMode: filterMode,
+            options: options
         )
     }
 
@@ -63,7 +65,8 @@ enum RetroMetalGL {
         palette: DisplayPalette,
         hiDef: Bool,
         clockText: String,
-        filterMode: RetroFilterMode = .off
+        filterMode: RetroFilterMode = .off,
+        options: SaverOptions = SaverOptions()
     ) -> Bool {
         guard handles(mode), let engine = MetalEngine.shared else { return false }
         guard let image = engine.render(
@@ -74,7 +77,8 @@ enum RetroMetalGL {
             hiDef: hiDef,
             clockText: clockText,
             aspect: max(0.5, min(2.5, Float(size.width / max(1, size.height)))),
-            filterMode: filterMode
+            filterMode: filterMode,
+            options: options
         ) else { return false }
 
         context.withCGContext { cg in
@@ -446,6 +450,27 @@ fragment float4 gl11_blit_fragment(
         return float4(clamp(c * beam * grille * vig, 0.0, 1.0), 1.0);
     }
     if (bu.filterMode < 2.5) {
+        // Authentic 1994 VGA Delta-Dot Shadow Mask CRT
+        float2 suv = sharpBilinearUV(in.uv, bu.srcSize, bu.dstSize);
+        float2 pxStep = 1.0 / max(bu.srcSize, float2(1.0));
+        float3 c = tex.sample(sampLin, suv).rgb;
+        float3 bloom = (tex.sample(sampLin, suv + float2(pxStep.x, 0.0)).rgb
+                      + tex.sample(sampLin, suv - float2(pxStep.x, 0.0)).rgb) * 0.5;
+        c = mix(c, max(c, bloom), 0.22);
+        float lum = dot(c, float3(0.299, 0.587, 0.114));
+        float scanLines = min(bu.srcSize.y, 360.0);
+        float scanWave = 0.5 + 0.5 * cos(in.uv.y * scanLines * 6.2831853);
+        float beam = mix(0.68, 1.08, pow(scanWave, 1.25 - lum * 0.45));
+        float stagger = fmod(floor(in.position.y * 0.5), 2.0) * 1.5;
+        float dotIdx = fmod(floor(in.position.x) + stagger, 3.0);
+        float rowGap = fmod(floor(in.position.y), 2.0) < 1.0 ? 1.03 : 0.92;
+        float3 mask = (dotIdx < 1.0 ? float3(1.10, 0.90, 0.90)
+                    : (dotIdx < 2.0 ? float3(0.90, 1.10, 0.90) : float3(0.90, 0.90, 1.10))) * rowGap;
+        float2 vigV = (in.uv - 0.5) * 2.0;
+        float vig = 1.0 - dot(vigV, vigV) * 0.16;
+        return float4(clamp(c * beam * mask * vig * 1.05, 0.0, 1.0), 1.0);
+    }
+    if (bu.filterMode < 3.5) {
         // Retro Emulator Sharp Bilinear upscaling
         float2 suv = sharpBilinearUV(in.uv, bu.srcSize, bu.dstSize);
         return tex.sample(sampLin, suv);
@@ -561,6 +586,7 @@ private final class MetalEngine: @unchecked Sendable {
     }
 
     private struct MazeWorld {
+        let grid: [[Bool]]
         let walls: GLMesh
         let posters: GLMesh?
         let floor: GLMesh
@@ -866,7 +892,8 @@ private final class MetalEngine: @unchecked Sendable {
         density: StarDensity,
         palette: DisplayPalette,
         hiDef: Bool,
-        clockText: String
+        clockText: String,
+        options: SaverOptions
     ) {
         enc.setRenderPipelineState(pso)
         enc.setDepthStencilState(depthState)
@@ -896,11 +923,11 @@ private final class MetalEngine: @unchecked Sendable {
         enc.setFragmentTexture(whiteTex, index: 0)
 
         switch mode {
-        case .pipes3D: renderPipes(enc, &u, t: t, aspect: aspect, density: density, palPipes: palInfo.pipes)
-        case .maze3D: renderMaze(enc, &u, t: t, hiDef: hiDef)
+        case .pipes3D: renderPipes(enc, &u, t: t, aspect: aspect, density: density, palPipes: palInfo.pipes, options: options)
+        case .maze3D: renderMaze(enc, &u, t: t, aspect: aspect, hiDef: hiDef, options: options)
         case .flowerBox3D: renderFlowerBox(enc, &u, t: t, aspect: aspect, density: density)
         case .flyingObjects3D: renderFlyingObjects(enc, &u, t: t, aspect: aspect)
-        case .text3D: renderText3D(enc, &u, t: t, aspect: aspect, text: clockText.isEmpty ? "OpenGL" : clockText)
+        case .text3D: renderText3D(enc, &u, t: t, aspect: aspect, text: clockText.isEmpty ? "OpenGL" : clockText, options: options)
         case .sgiGears: renderGears(enc, &u, t: t)
         case .sgiAtlantis: renderAtlantis(enc, &u, t: t)
         case .beosTeapot: renderBeOSTeapot(enc, &u, t: t)
@@ -913,7 +940,7 @@ private final class MetalEngine: @unchecked Sendable {
         case .x11Superquadrics: renderSuperquadrics(enc, &u, t: t)
         case .nextSwirl: renderNextCube(enc, &u, t: t)
         case .nextPolyhedra: renderNextPolyhedra(enc, &u, t: t)
-        case .osxFlurry: renderFlurry(enc, &u, addPso: addPso, t: t, aspect: aspect, density: density, hiDef: hiDef)
+        case .osxFlurry: renderFlurry(enc, &u, addPso: addPso, t: t, aspect: aspect, density: density, hiDef: hiDef, options: options)
         default: break
         }
     }
@@ -926,7 +953,8 @@ private final class MetalEngine: @unchecked Sendable {
         palette: DisplayPalette,
         hiDef: Bool,
         clockText: String,
-        filterMode: RetroFilterMode = .off
+        filterMode: RetroFilterMode = .off,
+        options: SaverOptions = SaverOptions()
     ) {
         lock.lock()
         defer { lock.unlock() }
@@ -950,7 +978,7 @@ private final class MetalEngine: @unchecked Sendable {
             passDesc.depthAttachment.clearDepth = 1.0
             passDesc.depthAttachment.loadAction = .clear
             guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else { return }
-            encodeScene(enc, pso: psoDrawableMSAA, addPso: psoAddDrawableMSAA, mode: mode, targetW: dw, targetH: dh, elapsed: elapsed, density: density, palette: palette, hiDef: true, clockText: clockText)
+            encodeScene(enc, pso: psoDrawableMSAA, addPso: psoAddDrawableMSAA, mode: mode, targetW: dw, targetH: dh, elapsed: elapsed, density: density, palette: palette, hiDef: true, clockText: clockText, options: options)
             enc.endEncoding()
         } else {
             // Pass 1: Render into offscreen target (640x360 1x Original or 1280x720 4x Hi-Def with GPU CRT/AA filter)
@@ -989,7 +1017,8 @@ private final class MetalEngine: @unchecked Sendable {
                     density: density,
                     palette: palette,
                     hiDef: hiDef,
-                    clockText: clockText
+                    clockText: clockText,
+                    options: options
                 )
                 offEnc.endEncoding()
             }
@@ -1028,7 +1057,8 @@ private final class MetalEngine: @unchecked Sendable {
         hiDef: Bool,
         clockText: String,
         aspect: Float,
-        filterMode: RetroFilterMode = .off
+        filterMode: RetroFilterMode = .off,
+        options: SaverOptions = SaverOptions()
     ) -> CGImage? {
         lock.lock()
         defer { lock.unlock() }
@@ -1071,7 +1101,8 @@ private final class MetalEngine: @unchecked Sendable {
             density: density,
             palette: palette,
             hiDef: hiDef,
-            clockText: clockText
+            clockText: clockText,
+            options: options
         )
         enc.endEncoding()
 
@@ -1272,7 +1303,7 @@ private final class MetalEngine: @unchecked Sendable {
         return items
     }
 
-    private func renderPipes(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, density: StarDensity, palPipes: [SIMD3<Float>]) {
+    private func renderPipes(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, density: StarDensity, palPipes: [SIMD3<Float>], options: SaverOptions) {
         let headCount = density == .low ? 2 : (density == .high ? 6 : 4)
         let growRate: Float = headCount <= 2 ? 36.0 : (headCount >= 6 ? 62.0 : 48.0)
         let holdSegs: Float = 48.0
@@ -1300,7 +1331,9 @@ private final class MetalEngine: @unchecked Sendable {
         u.light2Pos = SIMD4<Float>(-11, -4, 10, 0.98)
         u.fogParams = SIMD4<Float>(0, 0, 0, 0.042)
 
-        let useCandy = (cycle % 3) == 2
+        let useCandy = (options.pipeSurface == .candy) || (options.pipeSurface == .auto && (cycle % 3) == 2)
+        let jointMode = options.pipeJoint
+        let jointScale: Float = jointMode == .ball ? 1.14 : (jointMode == .elbow ? 0.84 : 1.0)
         let lastPipeIdx = (visCount < pipeItems.count && pipeItems[visCount - 1].kind == .pipe) ? (visCount - 1) : -1
         for i in 0..<visCount {
             let it = pipeItems[i]
@@ -1311,12 +1344,19 @@ private final class MetalEngine: @unchecked Sendable {
                 let m = (i == lastPipeIdx) ? (it.model * M4.scale(1, tipFrac, 1)) : it.model
                 drawMesh(enc, cylMesh, uniforms: &u, model: m, color: col, shininess: 96, spec: 0.98, ambient: 0.24, tex: pipeTex)
             case .flange:
+                guard jointMode == .mixed else { continue }
                 drawMesh(enc, flangeMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.92, 0.78, 0.24) : col, shininess: 96, spec: 0.98, ambient: 0.24)
             case .ball:
-                drawMesh(enc, sphereMesh, uniforms: &u, model: it.model, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 108, spec: 0.98, ambient: 0.24)
+                let m = jointScale == 1.0 ? it.model : M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: 0, rz: 0, sx: jointScale, sy: jointScale, sz: jointScale)
+                drawMesh(enc, sphereMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 108, spec: 0.98, ambient: 0.24)
             case .teapot:
-                let m = M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: it.rot, rz: 0, sx: 0.95, sy: 0.95, sz: 0.95)
-                drawMesh(enc, teapotMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.95, 0.80, 0.22) : col, shininess: 118, spec: 1.0, ambient: 0.28)
+                if jointMode == .mixed {
+                    let m = M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: it.rot, rz: 0, sx: 0.95, sy: 0.95, sz: 0.95)
+                    drawMesh(enc, teapotMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.95, 0.80, 0.22) : col, shininess: 118, spec: 1.0, ambient: 0.28)
+                } else {
+                    let m = M4.trs(it.pos.x, it.pos.y, it.pos.z, rx: 0, ry: 0, rz: 0, sx: jointScale, sy: jointScale, sz: jointScale)
+                    drawMesh(enc, sphereMesh, uniforms: &u, model: m, color: useCandy ? SIMD3(0.90, 0.18, 0.18) : col, shininess: 108, spec: 0.98, ambient: 0.24)
+                }
             }
         }
     }
@@ -1711,6 +1751,7 @@ private final class MetalEngine: @unchecked Sendable {
         let ratPaths = [Array(visited[min(16, visited.count - 1)..<min(28, visited.count)]), Array(visited[min(44, visited.count - 1)..<min(58, visited.count)])].filter { $0.count > 3 }
 
         return MazeWorld(
+            grid: grid,
             walls: makeMesh(device, verts: wV, indices: wI),
             posters: pI.isEmpty ? nil : makeMesh(device, verts: pV, indices: pI),
             floor: makeMesh(device, verts: fV, indices: fI),
@@ -1724,7 +1765,7 @@ private final class MetalEngine: @unchecked Sendable {
         )
     }
 
-    private func renderMaze(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, hiDef: Bool) {
+    private func renderMaze(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, hiDef: Bool, options: SaverOptions) {
         guard let texSet = getMazeTextures(hiDef: hiDef) else { return }
         let mz = mazeWorld
         let localT = (t * 2.15).truncatingRemainder(dividingBy: mz.totalDur)
@@ -1751,7 +1792,7 @@ private final class MetalEngine: @unchecked Sendable {
         u.fogParams = hiDef ? SIMD4<Float>(0.07, 0.05, 0.04, 0.092) : SIMD4<Float>(0, 0, 0, 0)
 
         let unlit = !hiDef
-        let themeIdx = Int(floor((t * 2.15) / max(1, mz.totalDur))) & 3
+        let themeIdx = options.mazeTheme.fixedIndex ?? (Int(floor((t * 2.15) / max(1, mz.totalDur))) & 3)
         drawMesh(enc, mz.walls, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 18, spec: 0.10, ambient: 0.54, tex: texSet.walls[themeIdx], unlitTex: unlit)
         if let posters = mz.posters {
             drawMesh(enc, posters, uniforms: &u, model: M4.identity, color: SIMD3(1, 1, 1), shininess: 36, spec: 0.25, ambient: 0.56, tex: texSet.poster, unlitTex: unlit)
@@ -1786,6 +1827,79 @@ private final class MetalEngine: @unchecked Sendable {
             let m = M4.trs(mk.x, 0.50, mk.z, rx: t * 2.4 + Float(mk.idx), ry: t * 3.6 + Float(mk.idx), rz: 0)
             drawMesh(enc, icosaMesh, uniforms: &u, model: m, color: hiDef ? SIMD3(0.82, 0.88, 0.96) : SIMD3(0.72, 0.75, 0.80), shininess: hiDef ? 128 : 64, spec: hiDef ? 1.0 : 0.75, ambient: 0.34, chrome: hiDef)
         }
+        if options.mazeOverlay {
+            renderMazeOverlay(enc, &u, mz: mz, cx: cx, cz: cz, ang: ang, aspect: aspect)
+        }
+    }
+
+    private func renderMazeOverlay(
+        _ enc: MTLRenderCommandEncoder,
+        _ u: inout GLUniforms,
+        mz: MazeWorld,
+        cx: Float,
+        cz: Float,
+        ang: Float,
+        aspect: Float
+    ) {
+        let N = mz.grid.count
+        guard N > 0 else { return }
+        let nf = Float(N)
+        let mapH: Float = 0.52
+        let mapW: Float = mapH / max(0.6, aspect)
+        let x0: Float = 0.94 - mapW, y0: Float = -0.92
+        let cw = mapW / nf, ch = mapH / nf
+
+        dynVerts.removeAll(keepingCapacity: true)
+        dynIdx.removeAll(keepingCapacity: true)
+
+        func addRect(_ rx: Float, _ ry: Float, _ rw: Float, _ rh: Float, _ r: Float, _ g: Float, _ b: Float) {
+            let base = UInt16(dynVerts.count)
+            dynVerts.append(GLVertex(px: rx, py: ry, pz: 0, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: r, g: g, b: b))
+            dynVerts.append(GLVertex(px: rx + rw, py: ry, pz: 0, nx: 0, ny: 0, nz: 1, u: 1, v: 0, r: r, g: g, b: b))
+            dynVerts.append(GLVertex(px: rx + rw, py: ry + rh, pz: 0, nx: 0, ny: 0, nz: 1, u: 1, v: 1, r: r, g: g, b: b))
+            dynVerts.append(GLVertex(px: rx, py: ry + rh, pz: 0, nx: 0, ny: 0, nz: 1, u: 0, v: 1, r: r, g: g, b: b))
+            dynIdx.append(contentsOf: [base, base + 1, base + 2, base, base + 2, base + 3])
+        }
+
+        addRect(x0 - 0.012, y0 - 0.012, mapW + 0.024, mapH + 0.024, 0.04, 0.07, 0.14)
+        for z in 0..<N {
+            for x in 0..<N where mz.grid[z][x] {
+                addRect(x0 + Float(x) * cw, y0 + Float(N - 1 - z) * ch, cw * 0.96, ch * 0.96, 0.68, 0.72, 0.80)
+            }
+        }
+        addRect(x0 + (mz.startBanner.x - 0.30) * cw, y0 + (nf - mz.startBanner.z - 0.30) * ch, cw * 0.60, ch * 0.60, 0.18, 0.92, 0.28)
+        addRect(x0 + (mz.smiley.x - 0.34) * cw, y0 + (nf - mz.smiley.z - 0.34) * ch, cw * 0.68, ch * 0.68, 1.0, 0.86, 0.12)
+        for mk in mz.markers {
+            addRect(x0 + (mk.x - 0.26) * cw, y0 + (nf - mk.z - 0.26) * ch, cw * 0.52, ch * 0.52, 0.24, 0.86, 1.0)
+        }
+
+        let px = x0 + cx * cw, py = y0 + (nf - cz) * ch
+        let dx = cos(ang), dy = -sin(ang), rx = -dy, ry = dx
+        let base = UInt16(dynVerts.count)
+        dynVerts.append(GLVertex(px: px + dx * cw * 0.58, py: py + dy * ch * 0.58, pz: 0, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: 1.0, g: 0.24, b: 0.18))
+        dynVerts.append(GLVertex(px: px - dx * cw * 0.36 + rx * cw * 0.34, py: py - dy * ch * 0.36 + ry * ch * 0.34, pz: 0, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: 1.0, g: 0.24, b: 0.18))
+        dynVerts.append(GLVertex(px: px - dx * cw * 0.36 - rx * cw * 0.34, py: py - dy * ch * 0.36 - ry * ch * 0.34, pz: 0, nx: 0, ny: 0, nz: 1, u: 0, v: 0, r: 1.0, g: 0.24, b: 0.18))
+        dynIdx.append(contentsOf: [base, base + 1, base + 2])
+
+        let vc = min(dynVerts.count, maxDynVerts), ic = min(dynIdx.count, maxDynIdx)
+        guard vc > 0, ic > 0 else { return }
+        dynVerts.withUnsafeBytes { if let src = $0.baseAddress { memcpy(dynVertBuf.contents(), src, vc * MemoryLayout<GLVertex>.stride) } }
+        dynIdx.withUnsafeBytes { if let src = $0.baseAddress { memcpy(dynIdxBuf.contents(), src, ic * MemoryLayout<UInt16>.stride) } }
+
+        let savedProj = u.proj, savedView = u.view, savedFog = u.fogParams
+        u.proj = M4.identity; u.view = M4.identity; u.model = M4.identity
+        u.fogParams = SIMD4<Float>(0, 0, 0, 0)
+        u.colorAlpha = SIMD4<Float>(1, 1, 1, 0.78)
+        u.material = SIMD4<Float>(1, 1, 0, 1) // vertColor=1, useTex=0, unlitTex=1
+        u.glMode.x = 0
+        enc.setDepthStencilState(blitDepthState)
+        enc.setVertexBuffer(dynVertBuf, offset: 0, index: 0)
+        enc.setVertexBytes(&u, length: MemoryLayout<GLUniforms>.stride, index: 1)
+        enc.setFragmentBytes(&u, length: MemoryLayout<GLUniforms>.stride, index: 1)
+        enc.setFragmentTexture(whiteTex, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: ic, indexType: .uint16, indexBuffer: dynIdxBuf, indexBufferOffset: 0)
+        enc.setDepthStencilState(depthState)
+        u.proj = savedProj; u.view = savedView; u.fogParams = savedFog
     }
 
     // MARK: - 3. 3D FlowerBox (ssflwbox.scr — All 5 Official Morphing Solids)
@@ -2064,7 +2178,7 @@ private final class MetalEngine: @unchecked Sendable {
         return entry
     }
 
-    private func renderText3D(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, text: String) {
+    private func renderText3D(_ enc: MTLRenderCommandEncoder, _ u: inout GLUniforms, t: Float, aspect: Float, text: String, options: SaverOptions) {
         let str = String(text.prefix(14))
         let entries = str.map { getGlyphMesh($0) }
         let totalAdv = entries.reduce(Float(0)) { $0 + $1.adv }
@@ -2078,20 +2192,22 @@ private final class MetalEngine: @unchecked Sendable {
 
         let bx = (Self.tri(t * 0.24) * 2 - 1) * 0.65 * min(1.4, aspect)
         let by = (Self.tri(t * 0.19 + 0.4) * 2 - 1) * 0.55
-        let style = Int(t / 12.0) % 4
+        let style = options.textSpin.fixedStyle ?? (Int(t / 12.0) % 4)
         let (rx, ry, rz): (Float, Float, Float) = switch style {
         case 0: (sin(t * 0.92) * 0.24, sin(t * 1.45) * 0.68, cos(t * 0.64) * 0.08)
         case 1: (0.18, t * 1.45, 0)
         case 2: (sin(t * 1.8) * 0.45, cos(t * 1.8) * 0.45, sin(t * 1.2) * 0.24)
         default: (t * 0.95, t * 1.25, t * 0.55)
         }
+        let isChrome = options.textSurface != .solid
+        let col = isChrome ? SIMD3<Float>(0.88, 0.76, 0.44) : SIMD3<Float>(0.24, 0.68, 0.96)
         let baseM = M4.trs(bx, by, 0, rx: rx, ry: ry, rz: rz, sx: spanScale, sy: spanScale, sz: spanScale)
         var curX = -totalAdv * 0.5
         for e in entries {
             let gx = curX + e.adv * 0.5
             curX += e.adv
             guard let m = e.mesh else { continue }
-            drawMesh(enc, m, uniforms: &u, model: baseM * M4.translate(gx, 0, 0), color: SIMD3(0.88, 0.76, 0.44), shininess: 132, spec: 1.0, ambient: 0.28, chrome: true)
+            drawMesh(enc, m, uniforms: &u, model: baseM * M4.translate(gx, 0, 0), color: col, shininess: isChrome ? 132 : 76, spec: isChrome ? 1.0 : 0.75, ambient: 0.28, chrome: isChrome)
         }
     }
 
@@ -2460,7 +2576,8 @@ private final class MetalEngine: @unchecked Sendable {
         t: Float,
         aspect: Float,
         density: StarDensity,
-        hiDef: Bool
+        hiDef: Bool,
+        options: SaverOptions
     ) {
         let eye = SIMD3<Float>(0, 0, 6.0)
         u.view = M4.lookAt(eye: eye, center: .zero, up: SIMD3(0, 1, 0))
@@ -2504,12 +2621,19 @@ private final class MetalEngine: @unchecked Sendable {
 
         let perStream = density == .low ? 140 : (density == .high ? 230 : 185)
         let trailSpan: Float = 3.25
-        let streamHues: [Float] = [0.60, 0.51, 0.78, 0.38, 0.08]
+        let streamHues: [Float] = switch options.flurryPreset {
+        case .classic: [0.60, 0.51, 0.78, 0.38, 0.08]
+        case .fire: [0.02, 0.06, 0.11, 0.98, 0.09]
+        case .water: [0.54, 0.58, 0.63, 0.48, 0.67]
+        case .psychedelic: [0.84, 0.16, 0.46, 0.68, 0.96]
+        case .rgb: [0.00, 0.33, 0.66, 0.00, 0.66]
+        }
+        let hueDrift: Float = options.flurryPreset == .psychedelic ? ft * 0.14 : (options.flurryPreset == .classic ? ft * 0.036 : ft * 0.012)
         dynVerts.removeAll(keepingCapacity: true)
         dynIdx.removeAll(keepingCapacity: true)
 
         for s in 0..<5 {
-            let hueBase = ft * 0.036 + streamHues[s]
+            let hueBase = hueDrift + streamHues[s]
             let spinSign: Float = (s & 1) == 0 ? 1.0 : -1.0
             for k in 0..<perStream {
                 let age = (Float(k) + 0.5) / Float(perStream)

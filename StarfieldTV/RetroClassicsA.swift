@@ -42,29 +42,37 @@ enum RetroClassicsA {
     }
 
     // 1. Bézier (Windows 98)
+    // 1. Beziers (Authentic Win95 bezier.scr: 4 bouncing control points forming a crisp discrete ring-buffer cubic Bezier ribbon)
     private static func drawBezier(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ density: StarDensity, _ pal: DisplayPalette) {
         let w = size.width, h = size.height
         let trails = pal.mystifyTrails
-        let count = density == .low ? 12 : (density == .normal ? 20 : 30)
-        for g in 0..<2 {
-            let phase = Double(g) * 1.9
-            let cSet = trails[g % trails.count]
-            for i in 0..<count {
-                let st = t * 1.8 - Double(i) * 0.045 + phase
-                func pt(_ k: Double) -> CGPoint {
-                    CGPoint(
-                        x: StarSimulation.triangleBounce(sin(st * (1.1 + k * 0.37) + k) * 0.5 + st * (0.28 + k * 0.09)) * (w - 40) + 20,
-                        y: StarSimulation.triangleBounce(cos(st * (0.9 + k * 0.43) + k * 1.7) * 0.5 + st * (0.31 - k * 0.07)) * (h - 40) + 20
-                    )
-                }
-                var p = Path()
-                p.move(to: pt(0.2))
-                p.addCurve(to: pt(2.4), control1: pt(0.9), control2: pt(1.7))
-                let f = 1.0 - Double(i) / Double(count)
-                let col = i < 3 ? cSet.lead : (i < count / 2 ? cSet.mid : cSet.tail)
-                ctx.stroke(p, with: .color(col.opacity(0.25 + 0.75 * f)), lineWidth: i < 2 ? 2.6 : 1.4)
+        let curves = density == .low ? 12 : (density == .normal ? 18 : 26)
+        let inset: CGFloat = 14
+        let uw = max(1, w - inset * 2), uh = max(1, h - inset * 2)
+        // 4 deterministic linear bouncing control points (exact Win95 bezier.scr elastic wall reflection)
+        let vels: [(Double, Double, Double, Double)] = [
+            (0.18, 0.42, 0.62, 0.51),
+            (1.12, 0.85, -0.54, 0.68),
+            (0.64, 1.44, 0.71, -0.47),
+            (1.68, 0.28, -0.49, -0.63)
+        ]
+        var ring = Path()
+        for i in 0..<curves {
+            let st = t * 2.2 - Double(i) * 0.026
+            func cp(_ k: Int) -> CGPoint {
+                let v = vels[k]
+                return CGPoint(
+                    x: inset + StarSimulation.triangleBounce(v.0 + st * v.2) * uw,
+                    y: inset + StarSimulation.triangleBounce(v.1 + st * v.3) * uh
+                )
             }
+            ring.move(to: cp(0))
+            ring.addCurve(to: cp(3), control1: cp(1), control2: cp(2))
         }
+        let strokeCol: Color = pal == .ega
+            ? Color(hue: (t * 0.14).truncatingRemainder(dividingBy: 1.0), saturation: 0.94, brightness: 0.98)
+            : trails[0].lead
+        ctx.stroke(ring, with: .color(strokeCol), lineWidth: RetroRenderStyle.hiDef ? 1.5 : 1.0)
     }
 
     // 2. Marquee (Windows 3.1/95)

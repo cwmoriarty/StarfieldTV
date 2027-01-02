@@ -11,7 +11,9 @@ struct StarfieldView: View, Equatable {
     let scanlines: Bool
     var clockFormat: ClockFormat = .off
     var renderMode: RenderMode = .hiDef
+    var displayAspect: DisplayAspect = .fill
     var filterMode: RetroFilterMode = .off
+    var saverOptions: SaverOptions = SaverOptions()
     var directMetalPresentation: Bool = true
 
     @State private var clock = StarfieldClock()
@@ -30,7 +32,9 @@ struct StarfieldView: View, Equatable {
         lhs.scanlines == rhs.scanlines &&
         lhs.clockFormat == rhs.clockFormat &&
         lhs.renderMode == rhs.renderMode &&
+        lhs.displayAspect == rhs.displayAspect &&
         lhs.filterMode == rhs.filterMode &&
+        lhs.saverOptions == rhs.saverOptions &&
         lhs.directMetalPresentation == rhs.directMetalPresentation
     }
 
@@ -125,99 +129,111 @@ struct StarfieldView: View, Equatable {
     var body: some View {
         let usesMetalDirect = directMetalPresentation && RetroMetalGL.handles(mode) && RetroMetalGL.isAvailable
         let activeFilter = effectiveFilter
-        Group {
-            if usesMetalDirect {
-                RetroMetalView(
-                    mode: mode,
-                    speed: speed,
-                    paused: paused,
-                    reduceMotion: reduceMotion,
-                    density: density,
-                    palette: palette,
-                    clockFormat: clockFormat,
-                    renderMode: renderMode,
-                    filterMode: activeFilter
-                )
-            } else {
-                TimelineView(.animation(paused: paused)) { timeline in
-                    Canvas { context, size in
-                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+        let stage = ZStack {
+            Color.black
+            Group {
+                if usesMetalDirect {
+                    RetroMetalView(
+                        mode: mode,
+                        speed: speed,
+                        paused: paused,
+                        reduceMotion: reduceMotion,
+                        density: density,
+                        palette: palette,
+                        clockFormat: clockFormat,
+                        renderMode: renderMode,
+                        filterMode: activeFilter,
+                        saverOptions: saverOptions
+                    )
+                } else {
+                    GeometryReader { proxy in
+                        TimelineView(.animation(paused: paused)) { timeline in
+                            Canvas { context, size in
+                                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
 
-                        let tick = clock.advance(
-                            to: timeline.date,
-                            targetSpeed: speed.multiplier,
-                            reduceMotion: reduceMotion,
-                            paused: paused
-                        )
-                        let progress = tick.elapsed.truncatingRemainder(dividingBy: 1)
-                        let isHiDef = renderMode == .hiDef
-                        let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
-                        // Native Apple Metal OpenGL 1.1 offscreen fallback (used by ImageRenderer snapshot tests)
-                        if RetroMetalGL.draw(
-                            mode: mode,
-                            context: &context,
-                            size: size,
-                            elapsed: tick.elapsed,
-                            density: density,
-                            palette: palette,
-                            hiDef: isHiDef,
-                            clockText: clockText,
-                            filterMode: activeFilter
-                        ) {
-                            return
-                        }
-                        if isHiDef,
-                           RetroHiDefEngine.draw(
-                               mode: mode,
-                               context: &context,
-                               size: size,
-                               elapsed: tick.elapsed,
-                               density: density,
-                               palette: palette
-                           ) {
-                            return
-                        }
-
-                        RetroRenderStyle.withHiDef(isHiDef) {
-                            if !isHiDef && Self.usesDirectVectorOriginal(mode) {
-                                let lowW: CGFloat = 320
-                                let lowH: CGFloat = max(180, round(lowW * size.height / max(1, size.width)))
-                                let lowSize = CGSize(width: lowW, height: lowH)
-                                let lowImg = Image(size: lowSize) { offCtx in
-                                    offCtx.fill(Path(CGRect(origin: .zero, size: lowSize)), with: .color(.black))
-                                    drawLegacyMode(
-                                        into: &offCtx,
-                                        size: lowSize,
-                                        tick: tick,
-                                        progress: progress,
-                                        date: timeline.date,
-                                        hiDef: false
-                                    )
-                                }
-                                .interpolation(.none)
-                                context.draw(lowImg, in: CGRect(origin: .zero, size: size))
-                            } else {
-                                drawLegacyMode(
-                                    into: &context,
-                                    size: size,
-                                    tick: tick,
-                                    progress: progress,
-                                    date: timeline.date,
-                                    hiDef: isHiDef
+                                let tick = clock.advance(
+                                    to: timeline.date,
+                                    targetSpeed: speed.multiplier,
+                                    reduceMotion: reduceMotion,
+                                    paused: paused
                                 )
+                                let progress = tick.elapsed.truncatingRemainder(dividingBy: 1)
+                                let isHiDef = renderMode == .hiDef
+                                let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: timeline.date)
+                                // Native Apple Metal OpenGL 1.1 offscreen fallback (used by ImageRenderer snapshot tests)
+                                if RetroMetalGL.draw(
+                                    mode: mode,
+                                    context: &context,
+                                    size: size,
+                                    elapsed: tick.elapsed,
+                                    density: density,
+                                    palette: palette,
+                                    hiDef: isHiDef,
+                                    clockText: clockText,
+                                    filterMode: activeFilter,
+                                    options: saverOptions
+                                ) {
+                                    return
+                                }
+                                if isHiDef,
+                                   RetroHiDefEngine.draw(
+                                       mode: mode,
+                                       context: &context,
+                                       size: size,
+                                       elapsed: tick.elapsed,
+                                       density: density,
+                                       palette: palette,
+                                       saverOptions: saverOptions
+                                   ) {
+                                    return
+                                }
+
+                                RetroRenderStyle.withHiDef(isHiDef) {
+                                    if !isHiDef && Self.usesDirectVectorOriginal(mode) {
+                                        let lowW: CGFloat = 320
+                                        let lowH: CGFloat = max(180, round(lowW * size.height / max(1, size.width)))
+                                        let lowSize = CGSize(width: lowW, height: lowH)
+                                        let lowImg = Image(size: lowSize) { offCtx in
+                                            offCtx.fill(Path(CGRect(origin: .zero, size: lowSize)), with: .color(.black))
+                                            drawLegacyMode(
+                                                into: &offCtx,
+                                                size: lowSize,
+                                                tick: tick,
+                                                progress: progress,
+                                                date: timeline.date,
+                                                hiDef: false
+                                            )
+                                        }
+                                        .interpolation(.none)
+                                        context.draw(lowImg, in: CGRect(origin: .zero, size: size))
+                                    } else {
+                                        drawLegacyMode(
+                                            into: &context,
+                                            size: size,
+                                            tick: tick,
+                                            progress: progress,
+                                            date: timeline.date,
+                                            hiDef: isHiDef
+                                        )
+                                    }
+                                }
                             }
                         }
+                        .layerEffect(
+                            ShaderLibrary.bundle(StarfieldBundleToken.bundle).retroPostFX(
+                                .float2(Float(max(1, proxy.size.width)), Float(max(1, proxy.size.height))),
+                                .float(activeFilter.shaderCode),
+                                .float(renderMode == .hiDef ? 1.0 : 0.0)
+                            ),
+                            maxSampleOffset: CGSize(width: 2, height: 2),
+                            isEnabled: !RetroMetalGL.handles(mode) && activeFilter != .off
+                        )
                     }
                 }
             }
+            .aspectRatio(displayAspect == .crt4x3 ? (4.0 / 3.0) : nil, contentMode: .fit)
         }
-        .overlay {
-            if !usesMetalDirect && !RetroMetalGL.handles(mode) && activeFilter == .crtTrinitron {
-                Self.scanlineTile
-                    .resizable(resizingMode: .tile)
-                    .allowsHitTesting(false)
-            }
-        }
+        return stage
     }
 
     /// Direct SwiftUI vector/3D modes that do not already render via `RetroPixelBuffer`
@@ -290,21 +306,12 @@ struct StarfieldView: View, Equatable {
         case .starfield:
             drawStarfield(progress: progress, center: center, scaleX: scaleX, scaleY: scaleY, size: size, into: &context)
 
-        case .pipes3D:
-            Retro3DEngine.drawPipes(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-        case .maze3D:
-            Retro3DEngine.drawMaze(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: hiDef)
-
-        case .flowerBox3D:
-            Retro3DEngine.drawFlowerBox(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-        case .flyingObjects3D:
-            Retro3DEngine.drawFlyingObjects(context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
-
-        case .text3D:
-            let text = clockFormat == .off ? "STARFIELD" : clockFormat.formatted(date: date)
-            Retro3DEngine.drawText3D(context: &context, size: size, elapsed: tick.elapsed, text: text, palette: palette)
+        case .pipes3D, .maze3D, .flowerBox3D, .flyingObjects3D, .text3D,
+             .sgiGears, .sgiAtlantis, .sgiHypercube, .sgiElectroPaint, .nextSwirl,
+             .nextPolyhedra, .beosTeapot, .x11Sproingies, .x11GLPlanet,
+             .x11Rubik, .x11Moebius, .x11Superquadrics, .osxFlurry:
+            // All 18 OpenGL 1.1 / Flurry GPU modes render directly via RetroMetalGL above
+            break
 
         case .bezier, .marquee, .fishTank, .moire, .kaleidoscope, .gameOfLife,
              .plasma, .fireworks, .tunnel3D, .lissajous, .fire, .rain,
@@ -327,18 +334,17 @@ struct StarfieldView: View, Equatable {
              .win98Organic, .win98SciFi:
             RetroPlus98.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
 
-        case .osxFlurry, .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
+        case .osxSpectrum, .osxArabesque, .osxShell, .osxRSS,
              .osxComputerName, .osxWordOfTheDay, .osxITunes, .osxAbstract, .osxCosmos,
              .osxBeach, .osxForest, .osxNaturePatterns, .osxPaperShadow, .osxFloatingApple:
             RetroMacOSPPC.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
 
         case .adToasters, .sierraCastaway, .adDaredevil, .adHardRain, .adStarryNight,
              .adMowingMan, .adSpotlight, .adStringArt, .adLunatic, .adBadDog, .adAquarium:
-            RetroAfterDark.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
+            RetroAfterDark.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, toastDarkness: saverOptions.toastDarkness)
 
         case .x11Boids, .x11Substrate, .x11Truchet, .x11Penrose, .x11Pyro,
-             .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi, .sgiGears,
-             .sgiAtlantis, .sgiHypercube, .nextSwirl, .beosTeapot:
+             .x11Rorschach, .x11Coral, .x11GLMatrix, .x11Voronoi:
             RetroWorkstation.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
 
         case .c64TenPrint, .c64Basic, .c64Rasters, .c64Dycp, .c64Sprites,
@@ -360,11 +366,6 @@ struct StarfieldView: View, Equatable {
              .adHallOfMirrors, .adRay:
             let clockText = clockFormat == .off ? "" : clockFormat.formatted(date: date)
             RetroPlatformComplete.draw(mode: mode, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette, hiDef: hiDef, clockText: clockText)
-
-        case .sgiElectroPaint, .nextPolyhedra, .x11Sproingies, .x11GLPlanet,
-             .x11Rubik, .x11Moebius, .x11Superquadrics:
-            // Handled via native Metal OpenGL 1.1 pipeline above; safe fallback if headless GPU unavailable
-            RetroWorkstation.draw(mode: .sgiGears, context: &context, size: size, elapsed: tick.elapsed, density: density, palette: palette)
         }
     }
 
@@ -507,49 +508,38 @@ struct StarfieldView: View, Equatable {
         size: CGSize,
         into context: inout GraphicsContext
     ) {
+        // Authentic Win95 ssmyst.scr: crisp 1px discrete ring-buffer wireframe echoes with smooth RGB color morphing
         let trails = palette.mystifyTrails
-        let inset: CGFloat = 16
+        let inset: CGFloat = 12
         let usableW = max(1, size.width - inset * 2)
         let usableH = max(1, size.height - inset * 2)
-        let echoCount = 8
-        let echoSpacing = 0.020
-
-        func appendPolygon(vertices: [MystifyVertex], sampleTime: Double, into path: inout Path) {
-            for (vIndex, v) in vertices.enumerated() {
-                let pt = CGPoint(
-                    x: round(inset + StarSimulation.triangleBounce(v.x0 + sampleTime * v.vx) * usableW),
-                    y: round(inset + StarSimulation.triangleBounce(v.y0 + sampleTime * v.vy) * usableH)
-                )
-                if vIndex == 0 {
-                    path.move(to: pt)
-                } else {
-                    path.addLine(to: pt)
-                }
-            }
-            path.closeSubpath()
-        }
+        let echoCount = 7
+        let echoSpacing = 0.022
+        let lineW: CGFloat = renderMode == .hiDef ? 1.5 : 1.0
 
         for polyIndex in 0..<density.mystifyPolygonCount {
             let vertices = StarSimulation.mystifyPolygons[polyIndex]
-            let colorSet = trails[polyIndex % trails.count]
-            var leadPath = Path()
-            var midPath = Path()
-            var tailPath = Path()
-
+            var ringPath = Path()
             for echo in 0..<echoCount {
                 let sampleTime = elapsed - Double(echo) * echoSpacing
-                if echo < 2 {
-                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &leadPath)
-                } else if echo < 5 {
-                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &midPath)
-                } else {
-                    appendPolygon(vertices: vertices, sampleTime: sampleTime, into: &tailPath)
+                for (vIndex, v) in vertices.enumerated() {
+                    let pt = CGPoint(
+                        x: round(inset + StarSimulation.triangleBounce(v.x0 + sampleTime * v.vx) * usableW) + 0.5,
+                        y: round(inset + StarSimulation.triangleBounce(v.y0 + sampleTime * v.vy) * usableH) + 0.5
+                    )
+                    if vIndex == 0 {
+                        ringPath.move(to: pt)
+                    } else {
+                        ringPath.addLine(to: pt)
+                    }
                 }
+                ringPath.closeSubpath()
             }
 
-            context.stroke(tailPath, with: .color(colorSet.tail), style: StrokeStyle(lineWidth: 1.5, lineJoin: .miter))
-            context.stroke(midPath, with: .color(colorSet.mid), style: StrokeStyle(lineWidth: 2.0, lineJoin: .miter))
-            context.stroke(leadPath, with: .color(colorSet.lead), style: StrokeStyle(lineWidth: 2.5, lineJoin: .miter))
+            let strokeCol: Color = palette == .ega
+                ? Color(hue: (elapsed * 0.12 + Double(polyIndex) * 0.41).truncatingRemainder(dividingBy: 1.0), saturation: 0.92, brightness: 0.98)
+                : trails[polyIndex % trails.count].lead
+            context.stroke(ringPath, with: .color(strokeCol), style: StrokeStyle(lineWidth: lineW, lineJoin: .miter))
         }
     }
 }

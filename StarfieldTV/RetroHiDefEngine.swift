@@ -15,7 +15,8 @@ enum RetroHiDefEngine {
         size: CGSize,
         elapsed: Double,
         density: StarDensity,
-        palette: DisplayPalette
+        palette: DisplayPalette,
+        saverOptions: SaverOptions = SaverOptions()
     ) -> Bool {
         switch mode {
         case .fishTank:
@@ -25,7 +26,7 @@ enum RetroHiDefEngine {
             RetroAquariumHD.draw(context: &context, size: size, elapsed: elapsed, density: density, palette: palette, isTropicalReef: true)
             return true
         case .adToasters:
-            drawToasters(&context, size, elapsed, density, palette)
+            drawToasters(&context, size, elapsed, density, palette, toastDarkness: saverOptions.toastDarkness)
             return true
         case .sierraCastaway:
             drawCastaway(&context, size, elapsed, palette)
@@ -80,12 +81,6 @@ enum RetroHiDefEngine {
             return true
         case .plus95Mystery:
             drawPlusMystery(&context, size, elapsed, palette)
-            return true
-        case .sgiAtlantis:
-            drawAtlantis(&context, size, elapsed, palette)
-            return true
-        case .osxFlurry:
-            drawFlurry(&context, size, elapsed, palette)
             return true
         case .adDaredevil:
             drawDaredevil(&context, size, elapsed, palette)
@@ -161,9 +156,10 @@ enum RetroHiDefEngine {
 
     private static func loadBundledPlate(_ name: String) -> CGImage? {
         #if canImport(UIKit)
+        if let img = UIImage(named: name, in: StarfieldBundleToken.bundle, with: nil)?.cgImage { return img }
         if let img = UIImage(named: name)?.cgImage { return img }
         #elseif canImport(AppKit)
-        if let ns = NSImage(named: NSImage.Name(name)),
+        if let ns = StarfieldBundleToken.bundle.image(forResource: NSImage.Name(name)) ?? NSImage(named: NSImage.Name(name)),
            let cg = ns.cgImage(forProposedRect: nil, context: nil, hints: nil) {
             return cg
         }
@@ -351,14 +347,17 @@ enum RetroHiDefEngine {
         cg.clip()
         let c0: CGColor
         let c1: CGColor
-        if darkness > 0.68 {
-            c0 = RetroHDMath.cgRGB255(186, 114, 40); c1 = RetroHDMath.cgRGB255(130, 69, 22)
+        let c2: CGColor
+        if darkness > 0.85 {
+            c0 = RetroHDMath.cgRGB255(59, 35, 16); c1 = RetroHDMath.cgRGB255(34, 18, 8); c2 = RetroHDMath.cgRGB255(15, 7, 4)
+        } else if darkness > 0.68 {
+            c0 = RetroHDMath.cgRGB255(186, 114, 40); c1 = RetroHDMath.cgRGB255(130, 69, 22); c2 = RetroHDMath.cgRGB255(82, 40, 12)
         } else if darkness > 0.48 {
-            c0 = RetroHDMath.cgRGB255(226, 166, 76); c1 = RetroHDMath.cgRGB255(182, 108, 40)
+            c0 = RetroHDMath.cgRGB255(226, 166, 76); c1 = RetroHDMath.cgRGB255(182, 108, 40); c2 = RetroHDMath.cgRGB255(124, 66, 24)
         } else {
-            c0 = RetroHDMath.cgRGB255(250, 224, 142); c1 = RetroHDMath.cgRGB255(219, 160, 74)
+            c0 = RetroHDMath.cgRGB255(250, 224, 142); c1 = RetroHDMath.cgRGB255(219, 160, 74); c2 = RetroHDMath.cgRGB255(154, 92, 34)
         }
-        if let g = RetroHDMath.makeLinearGradient([(0.0, c0), (0.65, c1), (1.0, RetroHDMath.cgRGB255(124, 66, 24))]) {
+        if let g = RetroHDMath.makeLinearGradient([(0.0, c0), (0.65, c1), (1.0, c2)]) {
             cg.drawRadialGradient(g, startCenter: CGPoint(x: -w * 0.08, y: -h * 0.08), startRadius: w * 0.05, endCenter: .zero, endRadius: w * 0.72, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
         cg.restoreGState()
@@ -380,7 +379,7 @@ enum RetroHiDefEngine {
         cg.restoreGState()
     }
 
-    private static func drawToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ density: StarDensity, _ pal: DisplayPalette) {
+    private static func drawToasters(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ density: StarDensity, _ pal: DisplayPalette, toastDarkness: ToastDarknessOption) {
         let t = elapsed * 11.0
         let w = size.width, h = size.height, u = min(w, h)
         let dMul = density.scaleFactor
@@ -406,7 +405,7 @@ enum RetroHiDefEngine {
                 cg.translateBy(x: px, y: py + bob)
                 if item.isToast {
                     cg.rotate(by: CGFloat(sin(t * 1.8 + item.flapPhase) * 0.14 - 0.18))
-                    drawToastSlice(cg, sz: sz, darkness: item.darkness)
+                    drawToastSlice(cg, sz: sz, darkness: toastDarkness.darknessValue)
                 } else {
                     drawToasterBody(cg, sz: sz, flap: CGFloat(sin(t * item.flapFreq + item.flapPhase)))
                 }
@@ -2025,114 +2024,7 @@ enum RetroHiDefEngine {
         }
     }
 
-    // MARK: - 18. Hi-Def SGI Atlantis
-
-    private static func drawAtlantis(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
-        let t = elapsed * 8.5, w = size.width, h = size.height, u = min(w, h)
-        ctx.withCGContext { cg in
-            if let ocean = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(18,132,186)), (0.40, RetroHDMath.cgRGB255(7,74,126)), (1.0, RetroHDMath.cgRGB255(2,24,52))]) {
-                cg.drawLinearGradient(ocean, start: .zero, end: CGPoint(x: 0, y: h), options: [])
-            }
-            cg.saveGState(); cg.setBlendMode(.screen)
-            for i in 0..<6 {
-                let bx = w * CGFloat(0.12 + Double(i) * 0.16) + CGFloat(sin(t * 0.4 + Double(i) * 1.5)) * w * 0.04
-                let bw = w * 0.15
-                cg.saveGState()
-                cg.translateBy(x: bx, y: 0); cg.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.16, d: 1, tx: 0, ty: 0))
-                cg.clip(to: CGRect(x: -bw * 0.5, y: 0, width: bw, height: h * 1.05))
-                if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(110,232,255,0.0)), (0.5, RetroHDMath.cgRGB255(160,245,255,0.12)), (1.0, RetroHDMath.cgRGB255(110,232,255,0.0))]) {
-                    cg.drawLinearGradient(g, start: CGPoint(x: -bw * 0.5, y: 0), end: CGPoint(x: bw * 0.5, y: 0), options: [])
-                }
-                cg.restoreGState()
-            }
-            cg.restoreGState()
-            if let abyss = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(2,22,48,0.0)), (1.0, RetroHDMath.cgRGB255(2,18,42,0.88))]) {
-                cg.drawLinearGradient(abyss, start: CGPoint(x: 0, y: h * 0.45), end: CGPoint(x: 0, y: h), options: [])
-            }
-
-            let wx = CGFloat(((t * 0.045 + 0.48).truncatingRemainder(dividingBy: 1.5)) - 0.25) * w
-            let wy = h * 0.46 + CGFloat(sin(t * 0.55)) * h * 0.05
-            let wl = u * 0.58, tb = CGFloat(sin(t * 1.4)) * wl * 0.06
-            cg.saveGState(); cg.translateBy(x: wx, y: wy)
-            let wp = CGMutablePath()
-            wp.move(to: CGPoint(x: wl * 0.48, y: 0))
-            wp.addCurve(to: CGPoint(x: -wl * 0.46, y: tb), control1: CGPoint(x: wl * 0.30, y: -wl * 0.15), control2: CGPoint(x: -wl * 0.10, y: -wl * 0.16))
-            wp.addLine(to: CGPoint(x: -wl * 0.60, y: -wl * 0.10 + tb * 1.4)); wp.addLine(to: CGPoint(x: -wl * 0.52, y: tb * 1.1)); wp.addLine(to: CGPoint(x: -wl * 0.60, y: wl * 0.10 + tb * 1.4)); wp.addLine(to: CGPoint(x: -wl * 0.46, y: tb + wl * 0.02))
-            wp.addCurve(to: CGPoint(x: wl * 0.48, y: 0), control1: CGPoint(x: -wl * 0.10, y: wl * 0.14), control2: CGPoint(x: wl * 0.28, y: wl * 0.16))
-            wp.closeSubpath()
-            cg.saveGState(); cg.addPath(wp); cg.clip()
-            if let wg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(36,86,124)), (0.55, RetroHDMath.cgRGB255(18,52,84)), (1.0, RetroHDMath.cgRGB255(84,130,156))]) {
-                cg.drawLinearGradient(wg, start: CGPoint(x: 0, y: -wl * 0.18), end: CGPoint(x: 0, y: wl * 0.18), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            }
-            cg.restoreGState()
-            cg.setFillColor(RetroHDMath.cgRGB255(24, 66, 102))
-            cg.beginPath(); cg.move(to: CGPoint(x: wl * 0.14, y: wl * 0.08)); cg.addQuadCurve(to: CGPoint(x: -wl * 0.14, y: wl * 0.22), control: CGPoint(x: wl * 0.04, y: wl * 0.24)); cg.addQuadCurve(to: CGPoint(x: wl * 0.04, y: wl * 0.06), control: CGPoint(x: 0, y: wl * 0.12)); cg.closePath(); cg.fillPath()
-            cg.restoreGState()
-
-            for s in 0..<4 {
-                let dir: CGFloat = s % 2 == 0 ? 1 : -1
-                let prog = ((t * (0.07 + Double(s) * 0.015) + Double(s) * 0.28).truncatingRemainder(dividingBy: 1.4)) - 0.2
-                let sx = CGFloat(dir > 0 ? prog : 1.0 - prog) * w
-                let sy = h * CGFloat(0.24 + Double(s) * 0.18) + CGFloat(sin(t * 1.1 + Double(s) * 2.0)) * h * 0.04
-                let sl = u * CGFloat(0.14 + Double(s % 2) * 0.07), wag = CGFloat(sin(t * 4.2 + Double(s) * 1.8)) * sl * 0.08
-                cg.saveGState(); cg.translateBy(x: sx, y: sy); cg.scaleBy(x: dir, y: 1)
-                let sp = CGMutablePath()
-                sp.move(to: CGPoint(x: sl * 0.50, y: 0))
-                sp.addCurve(to: CGPoint(x: -sl * 0.48, y: wag), control1: CGPoint(x: sl * 0.26, y: -sl * 0.14), control2: CGPoint(x: -sl * 0.16, y: -sl * 0.12))
-                sp.addLine(to: CGPoint(x: -sl * 0.64, y: -sl * 0.18 + wag)); sp.addLine(to: CGPoint(x: -sl * 0.54, y: wag)); sp.addLine(to: CGPoint(x: -sl * 0.60, y: sl * 0.12 + wag)); sp.addLine(to: CGPoint(x: -sl * 0.48, y: wag + sl * 0.02))
-                sp.addCurve(to: CGPoint(x: sl * 0.50, y: 0), control1: CGPoint(x: -sl * 0.14, y: sl * 0.10), control2: CGPoint(x: sl * 0.26, y: sl * 0.12))
-                sp.closeSubpath()
-                cg.saveGState(); cg.addPath(sp); cg.clip()
-                if let sg = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(76,114,140)), (0.55, RetroHDMath.cgRGB255(116,152,176)), (1.0, RetroHDMath.cgRGB255(207,224,236))]) {
-                    cg.drawLinearGradient(sg, start: CGPoint(x: 0, y: -sl * 0.14), end: CGPoint(x: 0, y: sl * 0.14), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-                }
-                cg.restoreGState()
-                cg.setFillColor(RetroHDMath.cgRGB255(60, 96, 120))
-                cg.beginPath(); cg.move(to: CGPoint(x: sl * 0.10, y: -sl * 0.09)); cg.addQuadCurve(to: CGPoint(x: -sl * 0.08, y: -sl * 0.08), control: CGPoint(x: sl * 0.02, y: -sl * 0.28)); cg.closePath(); cg.fillPath()
-                cg.restoreGState()
-            }
-            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
-        }
-    }
-
-    // MARK: - 19. Hi-Def OS X Flurry
-
-    private static func drawFlurry(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
-        let t = elapsed * 9.5, w = size.width, h = size.height, u = min(w, h)
-        let cx = w * 0.5 + CGFloat(sin(t * 0.55)) * u * 0.08
-        let cy = h * 0.5 + CGFloat(cos(t * 0.47)) * u * 0.06
-
-        ctx.withCGContext { cg in
-            cg.setFillColor(RetroHDMath.cgRGBA(0, 0, 0, 1)); cg.fill(CGRect(origin: .zero, size: size))
-            cg.saveGState(); cg.setBlendMode(.plusLighter)
-            if let core = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgRGB255(255,250,255,0.92)), (0.28, RetroHDMath.cgHSLA(t * 28.0, 0.95, 0.65, 0.42)), (1.0, RetroHDMath.cgRGBA(0,0,0,0))]) {
-                cg.drawRadialGradient(core, startCenter: CGPoint(x: cx, y: cy), startRadius: 0, endCenter: CGPoint(x: cx, y: cy), endRadius: u * 0.16, options: [])
-            }
-            let streams = 7
-            for s in 0..<streams {
-                let baseHue = (Double(s) * 48.0 + t * 24.0).truncatingRemainder(dividingBy: 360.0)
-                let baseAng = (Double(s) / Double(streams)) * .pi * 2.0 + sin(t * 0.65 + Double(s)) * 0.65
-                for p in 0..<44 {
-                    let age = Double(p) / 43.0
-                    let pt = t - age * 0.85
-                    let swirl = baseAng + sin(pt * 1.45 + Double(s) * 1.7 + age * 2.8) * 1.15 + age * 1.65
-                    let rad = age * Double(u) * 0.48 * (0.75 + 0.25 * sin(pt * 1.1 + Double(s)))
-                    let px = cx + CGFloat(cos(swirl) * rad)
-                    let py = cy + CGFloat(sin(swirl) * rad * 0.84)
-                    let puffR = u * CGFloat(0.014 + sin(age * .pi) * 0.062 + age * 0.025)
-                    let alpha = pow(1.0 - age, 1.35) * 0.28
-                    let hue = (baseHue + age * 72.0).truncatingRemainder(dividingBy: 360.0)
-                    if let g = RetroHDMath.makeLinearGradient([(0.0, RetroHDMath.cgHSLA(hue, 1.0, 0.84 - age * 0.28, alpha * 1.5)), (0.45, RetroHDMath.cgHSLA(hue, 0.96, 0.56, alpha)), (1.0, RetroHDMath.cgHSLA(hue, 0.92, 0.38, 0.0))]) {
-                        cg.drawRadialGradient(g, startCenter: CGPoint(x: px, y: py), startRadius: 0, endCenter: CGPoint(x: px, y: py), endRadius: puffR, options: [])
-                    }
-                }
-            }
-            cg.restoreGState()
-            RetroHDMath.applyPaletteOverlay(cg, size: size, palette: pal)
-        }
-    }
-
-    // MARK: - 20. Hi-Def Daredevil Dan
+    // MARK: - 18. Hi-Def Daredevil Dan
 
     private static func drawDaredevil(_ ctx: inout GraphicsContext, _ size: CGSize, _ elapsed: Double, _ pal: DisplayPalette) {
         let t = elapsed * 9.5, w = size.width, h = size.height, u = min(w, h), groundY = h * 0.80

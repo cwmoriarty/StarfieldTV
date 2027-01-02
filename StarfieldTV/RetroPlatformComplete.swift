@@ -85,6 +85,28 @@ enum RetroPlatformComplete {
         }
     }
 
+    // Authentic 16x14 Wingdings 0xFF Windows 3.1/95 Flag bitmap silhouette + 15 non-black VGA EGA colors
+    private static let winFlagRows: [String] = [
+        "..........#####.",
+        "......##########",
+        "....####.###.###",
+        "..#.####.###.###",
+        "....####.###.###",
+        "..#..###.###.###",
+        "#....###########",
+        "..#.####.###.###",
+        "....####.###.###",
+        "#.#.####.###.###",
+        "....###..###.###",
+        "..#......#######",
+        ".........#####..",
+        "................"
+    ]
+    private static let vga15Cols: [(Int, Int, Int)] = [
+        (128, 0, 0), (0, 128, 0), (128, 128, 0), (0, 0, 128), (128, 0, 128), (0, 128, 128), (192, 192, 192),
+        (128, 128, 128), (255, 0, 0), (0, 255, 0), (255, 255, 0), (0, 0, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255)
+    ]
+
     // MARK: - 1. Windows 3.1 / 95: Flying Windows (ssflywin.scr)
 
     private static func drawFlyingWindows(
@@ -103,14 +125,10 @@ enum RetroPlatformComplete {
         case .normal: 40
         case .high: 56
         }
-        let tintCols: [(Int, Int, Int)] = [
-            (255, 68, 68), (68, 221, 85), (68, 153, 255),
-            (255, 221, 51), (68, 238, 238), (255, 85, 221)
-        ]
 
-        let items: [(FlyWinSeed, Double)] = flyWinSeeds.prefix(count).map { st in
+        let items: [(FlyWinSeed, Double, Int)] = flyWinSeeds.prefix(count).enumerated().map { idx, st in
             let travel = (st.z0 + prog).truncatingRemainder(dividingBy: 1.0)
-            return (st, max(0.05, 1.0 - travel))
+            return (st, max(0.05, 1.0 - travel), idx)
         }.sorted { $0.1 > $1.1 }
 
         context.withCGContext { cg in
@@ -118,52 +136,70 @@ enum RetroPlatformComplete {
             cg.fill(CGRect(origin: .zero, size: size))
             cg.setShouldAntialias(hiDef)
 
-            for (st, z) in items {
+            for (st, z, idx) in items {
                 let p = 1.0 / z
                 let px = cx + st.x * sx * p
                 let py = cy + st.y * sy * p
-                let sz = max(4.0, (w * 0.024) * p)
+                let sz = max(5.0, (w * 0.025) * p)
                 if px + sz < 0 || px - sz > w || py + sz < 0 || py - sz > h { continue }
 
                 cg.saveGState()
-                cg.setAlpha(z > 0.88 ? 0.4 : 1.0)
+                cg.setAlpha(z > 0.88 ? 0.45 : 1.0)
                 cg.translateBy(x: px, y: py)
 
                 if !hiDef {
-                    let s = max(4.0, round(sz))
-                    let c = tintCols[st.ci % tintCols.count]
+                    let cell = max(1.0, sz / 14.0)
+                    let ox = -cell * 8.0, oy = -cell * 7.0
+                    let c = vga15Cols[idx % vga15Cols.count]
                     cg.setFillColor(RetroHDMath.cgRGB255(c.0, c.1, c.2))
-                    let pw = max(2.0, round(s * 0.34)), ph = max(2.0, round(s * 0.30))
-                    cg.fill(CGRect(x: -pw - 1, y: -ph - 1, width: pw, height: ph))
-                    cg.fill(CGRect(x: 1, y: -ph - 2, width: pw, height: ph))
-                    cg.fill(CGRect(x: -pw - 1, y: 1, width: pw, height: ph))
-                    cg.fill(CGRect(x: 1, y: 0, width: pw, height: ph))
-                    let ts = max(1.0, round(s * 0.12))
-                    cg.fill(CGRect(x: -pw - ts * 2 - 2, y: -ph, width: ts, height: ts))
-                    cg.fill(CGRect(x: -pw - ts * 2 - 2, y: 2, width: ts, height: ts))
-                    cg.fill(CGRect(x: -pw - ts * 4 - 2, y: -ts, width: ts, height: ts))
+                    for (r, row) in winFlagRows.enumerated() {
+                        for (col, ch) in row.enumerated() where ch == "#" {
+                            cg.fill(CGRect(
+                                x: round(ox + CGFloat(col) * cell),
+                                y: round(oy + CGFloat(r) * cell),
+                                width: ceil(cell),
+                                height: ceil(cell)
+                            ))
+                        }
+                    }
                 } else {
-                    let s = sz * 0.42
-                    let panes: [(CGFloat, CGFloat, CGColor, CGColor)] = [
-                        (-s, -s, RetroHDMath.cgRGB255(240, 60, 42), RetroHDMath.cgRGB255(158, 22, 16)),
-                        (s * 0.08, -s * 1.08, RetroHDMath.cgRGB255(56, 200, 72), RetroHDMath.cgRGB255(22, 108, 34)),
-                        (-s, s * 0.06, RetroHDMath.cgRGB255(40, 132, 248), RetroHDMath.cgRGB255(14, 62, 150)),
-                        (s * 0.08, -s * 0.02, RetroHDMath.cgRGB255(255, 208, 40), RetroHDMath.cgRGB255(168, 112, 8))
+                    let s = sz * 0.46
+                    cg.setFillColor(RetroHDMath.cgRGB255(18, 21, 28))
+                    cg.fill(CGRect(x: -s * 0.65, y: -s * 0.96, width: s * 1.72, height: s * 1.88))
+                    let panes: [(CGFloat, CGFloat, CGColor, CGColor, CGFloat)] = [
+                        (-s * 0.56, -s * 0.86, RetroHDMath.cgRGB255(245, 68, 48), RetroHDMath.cgRGB255(158, 22, 16), s * 0.08),
+                        (s * 0.24, -s * 0.94, RetroHDMath.cgRGB255(58, 210, 74), RetroHDMath.cgRGB255(22, 108, 34), -s * 0.07),
+                        (-s * 0.56, s * 0.04, RetroHDMath.cgRGB255(40, 132, 248), RetroHDMath.cgRGB255(14, 62, 150), s * 0.08),
+                        (s * 0.24, -s * 0.04, RetroHDMath.cgRGB255(255, 208, 40), RetroHDMath.cgRGB255(168, 112, 8), -s * 0.07)
                     ]
-                    let pw = s * 0.92, ph = s * 0.88
-                    for (x0, y0, c0, c1) in panes {
-                        let r = CGRect(x: x0, y: y0, width: pw, height: ph)
+                    let pw = s * 0.74, ph = s * 0.78
+                    for (x0, y0, c0, c1, arch) in panes {
+                        let path = CGMutablePath()
+                        path.move(to: CGPoint(x: x0, y: y0 + arch))
+                        path.addQuadCurve(to: CGPoint(x: x0 + pw, y: y0 + arch * 0.4), control: CGPoint(x: x0 + pw * 0.5, y: y0 - arch))
+                        path.addLine(to: CGPoint(x: x0 + pw, y: y0 + ph + arch * 0.4))
+                        path.addQuadCurve(to: CGPoint(x: x0, y: y0 + ph + arch), control: CGPoint(x: x0 + pw * 0.5, y: y0 + ph - arch))
+                        path.closeSubpath()
                         if let g = RetroHDMath.makeLinearGradient([(0, c0), (1, c1)]) {
                             cg.saveGState()
-                            cg.clip(to: r)
+                            cg.addPath(path); cg.clip()
                             cg.drawLinearGradient(g, start: CGPoint(x: x0, y: y0), end: CGPoint(x: x0 + pw, y: y0 + ph), options: [])
                             cg.restoreGState()
                         }
                     }
-                    cg.setFillColor(RetroHDMath.cgRGBA(1, 1, 1, 0.45))
-                    cg.fill(CGRect(x: -s * 1.38, y: -s * 0.65, width: s * 0.24, height: s * 0.24))
-                    cg.fill(CGRect(x: -s * 1.38, y: s * 0.25, width: s * 0.24, height: s * 0.24))
-                    cg.fill(CGRect(x: -s * 1.72, y: -s * 0.20, width: s * 0.18, height: s * 0.18))
+                    let trail: [(CGFloat, CGFloat, CGFloat, CGColor)] = [
+                        (-0.95, -0.62, 0.22, RetroHDMath.cgRGB255(245, 68, 48)),
+                        (-0.95, -0.22, 0.22, RetroHDMath.cgRGB255(245, 68, 48)),
+                        (-0.95, 0.18, 0.22, RetroHDMath.cgRGB255(40, 132, 248)),
+                        (-0.95, 0.56, 0.22, RetroHDMath.cgRGB255(40, 132, 248)),
+                        (-1.26, -0.44, 0.18, RetroHDMath.cgRGB255(255, 120, 84)),
+                        (-1.26, 0.36, 0.18, RetroHDMath.cgRGB255(90, 164, 255)),
+                        (-1.54, -0.04, 0.14, RetroHDMath.cgRGB255(208, 216, 228))
+                    ]
+                    for (tx, ty, ts, tc) in trail {
+                        cg.setFillColor(tc)
+                        cg.fill(CGRect(x: tx * s, y: ty * s, width: ts * s, height: ts * s))
+                    }
                 }
                 cg.restoreGState()
             }

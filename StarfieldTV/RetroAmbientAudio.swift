@@ -1,8 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Opt-in procedural stereo ambient soundscape synthesizer powered by AVAudioEngine.
-/// Muted by default; starts only when explicitly enabled by the user and stops immediately on pause/background/sleep.
+/// Opt-in procedural stereo ambient & event-synced vintage SFX synthesizer powered by AVAudioEngine.
+/// Muted by default; starts only when explicitly enabled and stops immediately on pause/background/sleep.
 final class RetroAmbientAudio: @unchecked Sendable {
     static let shared = RetroAmbientAudio()
 
@@ -12,6 +12,9 @@ final class RetroAmbientAudio: @unchecked Sendable {
         case rain = 2
         case cosmos = 3
         case crt = 4
+        case mystery = 5
+        case toasters = 6
+        case baddog = 7
 
         static func forMode(_ mode: ScreensaverMode) -> Profile {
             switch mode {
@@ -19,6 +22,12 @@ final class RetroAmbientAudio: @unchecked Sendable {
                 return .aquarium
             case .sierraCastaway, .osxBeach:
                 return .ocean
+            case .plus95Mystery:
+                return .mystery
+            case .adToasters:
+                return .toasters
+            case .adBadDog:
+                return .baddog
             case .rain, .adHardRain, .raindropsGlass, .lightning:
                 return .rain
             case .starfield, .warpDrive, .osxCosmos, .plus95Space, .osxFlurry,
@@ -35,7 +44,7 @@ final class RetroAmbientAudio: @unchecked Sendable {
     private var sourceNode: AVAudioSourceNode?
     private var isRunning = false
 
-    // DSP state (accessed on audio render thread; atomic profile target read)
+    // DSP state (accessed on audio render thread)
     private var targetProfileRaw: Int32 = Int32(Profile.crt.rawValue)
     private var targetGain: Float = 0.0
     private var currentGain: Float = 0.0
@@ -48,10 +57,12 @@ final class RetroAmbientAudio: @unchecked Sendable {
     private var lpR: Float = 0
     private var lp2L: Float = 0
     private var lp2R: Float = 0
-    private var bubbleEnv: Float = 0
-    private var bubbleFreq: Double = 420
-    private var bubblePhase: Double = 0
-    private var bubbleCountdown: Int = 18_000
+    private var sfxEnv: Float = 0
+    private var sfxFreq: Double = 420
+    private var sfxPhase: Double = 0
+    private var sfxKind: Int = 0
+    private var sfxCountdown: Int = 18_000
+    private var thunderEnv: Float = 0
 
     private init() {}
 
@@ -111,7 +122,6 @@ final class RetroAmbientAudio: @unchecked Sendable {
 
             for i in 0..<Int(frameCount) {
                 self.currentGain += (self.targetGain - self.currentGain) * 0.0008
-                // Fast deterministic white noise
                 self.noiseState = self.noiseState &* 1_664_525 &+ 1_013_904_223
                 let w1 = (Float(Int32(bitPattern: self.noiseState)) / 2_147_483_648.0)
                 self.noiseState = self.noiseState &* 1_664_525 &+ 1_013_904_223
@@ -122,29 +132,27 @@ final class RetroAmbientAudio: @unchecked Sendable {
 
                 switch prof {
                 case .aquarium:
-                    // Gentle low-passed aquarium filter rumble + soft upward-chirping bubbles
                     self.lpL += (w1 - self.lpL) * 0.035
                     self.lpR += (w2 - self.lpR) * 0.035
                     self.lp2L += (self.lpL - self.lp2L) * 0.04
                     self.lp2R += (self.lpR - self.lp2R) * 0.04
-                    self.bubbleCountdown -= 1
-                    if self.bubbleCountdown <= 0 {
-                        self.bubbleEnv = 0.28
-                        self.bubbleFreq = 320.0 + Double(self.noiseState & 511) * 0.9
-                        self.bubbleCountdown = Int(sr * (0.22 + Double(self.noiseState % 1000) / 1400.0))
+                    self.sfxCountdown -= 1
+                    if self.sfxCountdown <= 0 {
+                        self.sfxEnv = 0.28
+                        self.sfxFreq = 320.0 + Double(self.noiseState & 511) * 0.9
+                        self.sfxCountdown = Int(sr * (0.22 + Double(self.noiseState % 1000) / 1400.0))
                     }
                     var bub: Float = 0
-                    if self.bubbleEnv > 0.001 {
-                        self.bubblePhase += twoPi * self.bubbleFreq * invSR
-                        self.bubbleFreq *= 1.00022
-                        bub = Float(sin(self.bubblePhase)) * self.bubbleEnv
-                        self.bubbleEnv *= 0.9986
+                    if self.sfxEnv > 0.001 {
+                        self.sfxPhase += twoPi * self.sfxFreq * invSR
+                        self.sfxFreq *= 1.00022
+                        bub = Float(sin(self.sfxPhase)) * self.sfxEnv
+                        self.sfxEnv *= 0.9986
                     }
                     outL = self.lp2L * 0.85 + bub * 0.45
                     outR = self.lp2R * 0.85 + bub * 0.35
 
                 case .ocean:
-                    // Rhythmic rolling ocean surf swells (~7 second swell period)
                     self.lfoPhase += twoPi * 0.14 * invSR
                     let swell = Float(0.32 + 0.68 * pow(0.5 + 0.5 * sin(self.lfoPhase), 1.8))
                     let cutoff: Float = 0.02 + swell * 0.06
@@ -152,11 +160,102 @@ final class RetroAmbientAudio: @unchecked Sendable {
                     self.lpR += (w2 - self.lpR) * cutoff
                     self.lp2L += (self.lpL - self.lp2L) * 0.05
                     self.lp2R += (self.lpR - self.lp2R) * 0.05
-                    outL = self.lp2L * swell * 1.4
-                    outR = self.lp2R * swell * 1.4
+                    // Periodic distant seagull call
+                    self.sfxCountdown -= 1
+                    if self.sfxCountdown <= 0 {
+                        self.sfxEnv = 0.16
+                        self.sfxFreq = 1640.0 + Double(self.noiseState & 255)
+                        self.sfxCountdown = Int(sr * (4.2 + Double(self.noiseState % 1000) / 240.0))
+                    }
+                    var gull: Float = 0
+                    if self.sfxEnv > 0.001 {
+                        self.sfxPhase += twoPi * self.sfxFreq * invSR
+                        self.sfxFreq *= 0.99992
+                        gull = Float(sin(self.sfxPhase)) * self.sfxEnv
+                        self.sfxEnv *= 0.99968
+                    }
+                    outL = self.lp2L * swell * 1.35 + gull * 0.25
+                    outR = self.lp2R * swell * 1.35 + gull * 0.18
+
+                case .mystery:
+                    // Eerie wind + periodic rolling thunderclap & two-tone owl hoot
+                    self.lfoPhase += twoPi * 0.18 * invSR
+                    let wind = Float(0.45 + 0.55 * sin(self.lfoPhase))
+                    self.lpL += (w1 - self.lpL) * (0.025 + wind * 0.03)
+                    self.lpR += (w2 - self.lpR) * (0.025 + wind * 0.03)
+                    self.sfxCountdown -= 1
+                    if self.sfxCountdown <= 0 {
+                        if (self.noiseState & 1) == 0 {
+                            self.thunderEnv = 0.95
+                        } else {
+                            self.sfxEnv = 0.24
+                            self.sfxFreq = 420.0
+                        }
+                        self.sfxCountdown = Int(sr * (4.5 + Double(self.noiseState % 1000) / 220.0))
+                    }
+                    var owl: Float = 0
+                    if self.sfxEnv > 0.001 {
+                        self.sfxPhase += twoPi * self.sfxFreq * invSR
+                        self.sfxFreq = max(330.0, self.sfxFreq * 0.99997)
+                        owl = Float(sin(self.sfxPhase)) * self.sfxEnv
+                        self.sfxEnv *= 0.99975
+                    }
+                    var thunder: Float = 0
+                    if self.thunderEnv > 0.001 {
+                        self.lp2L += (w1 - self.lp2L) * 0.014
+                        thunder = self.lp2L * self.thunderEnv * 2.2
+                        self.thunderEnv *= 0.99993
+                    }
+                    outL = self.lpL * 0.55 + owl * 0.35 + thunder
+                    outR = self.lpR * 0.55 + owl * 0.28 + thunder * 0.92
+
+                case .toasters:
+                    // Quiet cabinet hum + soft rhythmic feathered wing flutter & occasional chrome pop ding
+                    self.phase1 += twoPi * 60.0 * invSR
+                    self.sfxCountdown -= 1
+                    if self.sfxCountdown <= 0 {
+                        self.sfxKind = (self.noiseState % 5 == 0) ? 1 : 0
+                        self.sfxEnv = self.sfxKind == 1 ? 0.18 : 0.22
+                        self.sfxFreq = 1760.0
+                        self.sfxCountdown = Int(sr * (0.95 + Double(self.noiseState % 1000) / 800.0))
+                    }
+                    var ev: Float = 0
+                    if self.sfxEnv > 0.001 {
+                        if self.sfxKind == 1 {
+                            self.sfxPhase += twoPi * self.sfxFreq * invSR
+                            ev = Float(sin(self.sfxPhase)) * self.sfxEnv
+                            self.sfxEnv *= 0.99975
+                        } else {
+                            self.lpL += (w1 - self.lpL) * 0.09
+                            ev = self.lpL * self.sfxEnv * 1.1
+                            self.sfxEnv *= 0.9991
+                        }
+                    }
+                    let hum = Float(sin(self.phase1)) * 0.04
+                    outL = hum + ev
+                    outR = hum + ev * 0.90
+
+                case .baddog:
+                    // Playful synthesized retro dog bark
+                    self.phase1 += twoPi * 60.0 * invSR
+                    self.sfxCountdown -= 1
+                    if self.sfxCountdown <= 0 {
+                        self.sfxEnv = 0.24
+                        self.sfxFreq = 360.0
+                        self.sfxCountdown = Int(sr * (3.6 + Double(self.noiseState % 1000) / 300.0))
+                    }
+                    var bark: Float = 0
+                    if self.sfxEnv > 0.001 {
+                        self.sfxPhase += twoPi * self.sfxFreq * invSR
+                        self.sfxFreq = max(140.0, self.sfxFreq * 0.99972)
+                        let tri = Float(sin(self.sfxPhase) + 0.35 * sin(self.sfxPhase * 2.0))
+                        bark = tri * self.sfxEnv * 0.45
+                        self.sfxEnv *= 0.99935
+                    }
+                    outL = Float(sin(self.phase1)) * 0.03 + bark
+                    outR = Float(sin(self.phase1)) * 0.03 + bark * 0.92
 
                 case .rain:
-                    // Soft rain shower texture + subtle low rumble
                     self.lfoPhase += twoPi * 0.09 * invSR
                     let gust = Float(0.75 + 0.25 * sin(self.lfoPhase))
                     self.lpL += (w1 - self.lpL) * 0.14
@@ -165,7 +264,6 @@ final class RetroAmbientAudio: @unchecked Sendable {
                     outR = self.lpR * 0.42 * gust
 
                 case .cosmos:
-                    // Warm breathing cosmic fifth chord (110Hz + 165Hz + 220Hz soft sines)
                     self.lfoPhase += twoPi * 0.11 * invSR
                     let breath = Float(0.55 + 0.45 * sin(self.lfoPhase))
                     self.phase1 += twoPi * 110.0 * invSR
@@ -178,7 +276,6 @@ final class RetroAmbientAudio: @unchecked Sendable {
                     outR = s1 + s2 * 0.92 - s3 * 0.85
 
                 case .crt:
-                    // Whisper-quiet 60Hz/120Hz analog CRT cabinet hum + faint room noise
                     self.phase1 += twoPi * 60.0 * invSR
                     self.phase2 += twoPi * 120.0 * invSR
                     self.lpL += (w1 - self.lpL) * 0.025

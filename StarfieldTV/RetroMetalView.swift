@@ -19,6 +19,7 @@ struct RetroMetalView {
     let clockFormat: ClockFormat
     let renderMode: RenderMode
     var filterMode: RetroFilterMode = .off
+    var saverOptions: SaverOptions = SaverOptions()
 
     final class Coordinator: NSObject, MTKViewDelegate {
         private let clock = StarfieldClock()
@@ -31,6 +32,7 @@ struct RetroMetalView {
         var clockFormat: ClockFormat
         var renderMode: RenderMode
         var filterMode: RetroFilterMode
+        var saverOptions: SaverOptions
 
         init(_ parent: RetroMetalView) {
             self.mode = parent.mode
@@ -42,6 +44,7 @@ struct RetroMetalView {
             self.clockFormat = parent.clockFormat
             self.renderMode = parent.renderMode
             self.filterMode = parent.filterMode
+            self.saverOptions = parent.saverOptions
         }
 
         func sync(from parent: RetroMetalView, view: MTKView) {
@@ -50,6 +53,7 @@ struct RetroMetalView {
                 palette != parent.palette ||
                 renderMode != parent.renderMode ||
                 filterMode != parent.filterMode ||
+                saverOptions != parent.saverOptions ||
                 clockFormat != parent.clockFormat
             mode = parent.mode
             speed = parent.speed
@@ -60,6 +64,7 @@ struct RetroMetalView {
             clockFormat = parent.clockFormat
             renderMode = parent.renderMode
             filterMode = parent.filterMode
+            saverOptions = parent.saverOptions
 
             if view.isPaused != parent.paused {
                 view.isPaused = parent.paused
@@ -92,7 +97,8 @@ struct RetroMetalView {
                 palette: palette,
                 hiDef: renderMode == .hiDef,
                 clockText: clockText,
-                filterMode: filterMode
+                filterMode: filterMode,
+                options: saverOptions
             )
         }
     }

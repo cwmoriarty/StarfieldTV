@@ -305,9 +305,163 @@ enum RenderMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum DisplayAspect: String, CaseIterable, Identifiable {
+    case fill = "Fill"
+    case crt4x3 = "4:3 CRT"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> DisplayAspect {
+        self == .fill ? .crt4x3 : .fill
+    }
+}
+
+enum MazeThemeOption: String, CaseIterable, Identifiable {
+    case auto = "Auto"
+    case brick = "Red Brick"
+    case marble = "Marble"
+    case psych = "Psychedelic"
+    case stone = "Stone"
+
+    var id: String { rawValue }
+
+    var fixedIndex: Int? {
+        switch self {
+        case .auto: nil
+        case .brick: 0
+        case .marble: 1
+        case .psych: 2
+        case .stone: 3
+        }
+    }
+
+    func stepped(by delta: Int) -> MazeThemeOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+enum PipeJointOption: String, CaseIterable, Identifiable {
+    case mixed = "Mixed"
+    case ball = "Ball"
+    case elbow = "Elbow"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> PipeJointOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+enum PipeSurfaceOption: String, CaseIterable, Identifiable {
+    case auto = "Auto"
+    case solid = "Solid"
+    case candy = "Candy Cane"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> PipeSurfaceOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+enum ToastDarknessOption: String, CaseIterable, Identifiable {
+    case light = "Light"
+    case medium = "Medium"
+    case dark = "Dark"
+    case burnt = "Burnt"
+
+    var id: String { rawValue }
+
+    var darknessValue: Double {
+        switch self {
+        case .light: 0.25
+        case .medium: 0.52
+        case .dark: 0.74
+        case .burnt: 0.94
+        }
+    }
+
+    func stepped(by delta: Int) -> ToastDarknessOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 1
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+enum TextSpinOption: String, CaseIterable, Identifiable {
+    case auto = "Auto"
+    case seesaw = "See-Saw"
+    case spin = "Spin"
+    case wobble = "Wobble"
+    case tumble = "Tumble"
+
+    var id: String { rawValue }
+
+    var fixedStyle: Int? {
+        switch self {
+        case .auto: nil
+        case .seesaw: 0
+        case .spin: 1
+        case .wobble: 2
+        case .tumble: 3
+        }
+    }
+
+    func stepped(by delta: Int) -> TextSpinOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+enum TextSurfaceOption: String, CaseIterable, Identifiable {
+    case chrome = "Chrome"
+    case solid = "Solid"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> TextSurfaceOption {
+        self == .chrome ? .solid : .chrome
+    }
+}
+
+enum FlurryPresetOption: String, CaseIterable, Identifiable {
+    case classic = "Classic"
+    case fire = "Fire"
+    case water = "Water"
+    case psychedelic = "Psychedelic"
+    case rgb = "RGB"
+
+    var id: String { rawValue }
+
+    func stepped(by delta: Int) -> FlurryPresetOption {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[((idx + delta) % all.count + all.count) % all.count]
+    }
+}
+
+struct SaverOptions: Equatable {
+    var mazeTheme: MazeThemeOption = .auto
+    var mazeOverlay: Bool = false
+    var pipeJoint: PipeJointOption = .mixed
+    var pipeSurface: PipeSurfaceOption = .auto
+    var toastDarkness: ToastDarknessOption = .medium
+    var textSpin: TextSpinOption = .auto
+    var textSurface: TextSurfaceOption = .chrome
+    var flurryPreset: FlurryPresetOption = .classic
+}
+
 enum RetroFilterMode: String, CaseIterable, Identifiable {
     case off = "Off"
     case crtTrinitron = "CRT Trinitron"
+    case crtShadowMask = "VGA Shadow Mask"
     case sharpBilinear = "Sharp Bilinear"
     case scale2x = "Scale2x"
 
@@ -317,8 +471,9 @@ enum RetroFilterMode: String, CaseIterable, Identifiable {
         switch self {
         case .off: 0
         case .crtTrinitron: 1
-        case .sharpBilinear: 2
-        case .scale2x: 3
+        case .crtShadowMask: 2
+        case .sharpBilinear: 3
+        case .scale2x: 4
         }
     }
 
@@ -832,6 +987,7 @@ struct SettingsSnapshot: Equatable {
     var pack: ScreensaverPack = .featured
     var mode: ScreensaverMode = .pipes3D
     var renderMode: RenderMode = .hiDef
+    var displayAspect: DisplayAspect = .fill
     var filterMode: RetroFilterMode = .off
     var speed: StarSpeed = .normal
     var density: StarDensity = .normal
@@ -841,6 +997,7 @@ struct SettingsSnapshot: Equatable {
     var clockFormat: ClockFormat = .off
     var autoCycle: AutoCycleInterval = .off
     var sleepTimer: SleepTimerOption = .off
+    var saverOptions = SaverOptions()
     var paused = false
 }
 

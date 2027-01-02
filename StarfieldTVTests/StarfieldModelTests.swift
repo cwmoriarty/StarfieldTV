@@ -257,36 +257,90 @@ final class StarfieldModelTests: XCTestCase {
     func testResilienceAcrossViewportsFiltersAndAllAudioProfiles() {
         XCTAssertTrue(RetroMetalGL.handles(.osxFlurry))
         XCTAssertEqual(RetroFilterMode.off.stepped(by: 1), .crtTrinitron)
-        XCTAssertEqual(RetroFilterMode.crtTrinitron.stepped(by: 1), .sharpBilinear)
+        XCTAssertEqual(RetroFilterMode.crtTrinitron.stepped(by: 1), .crtShadowMask)
+        XCTAssertEqual(RetroFilterMode.crtShadowMask.stepped(by: 1), .sharpBilinear)
         XCTAssertEqual(RetroFilterMode.sharpBilinear.stepped(by: 1), .scale2x)
         XCTAssertEqual(RetroFilterMode.scale2x.stepped(by: 1), .off)
 
-        // Verify ambient audio profile mapping succeeds cleanly for all 176 modes
+        XCTAssertEqual(DisplayAspect.fill.stepped(by: 1), .crt4x3)
+        XCTAssertEqual(DisplayAspect.crt4x3.stepped(by: 1), .fill)
+        XCTAssertEqual(MazeThemeOption.auto.stepped(by: 1), .brick)
+        XCTAssertEqual(PipeJointOption.mixed.stepped(by: 1), .ball)
+        XCTAssertEqual(PipeSurfaceOption.auto.stepped(by: 1), .solid)
+        XCTAssertEqual(ToastDarknessOption.medium.stepped(by: 1), .dark)
+        XCTAssertEqual(TextSpinOption.auto.stepped(by: 1), .seesaw)
+        XCTAssertEqual(TextSurfaceOption.chrome.stepped(by: 1), .solid)
+        XCTAssertEqual(FlurryPresetOption.classic.stepped(by: 1), .fire)
+
+        // Verify ambient audio profile mapping covers all 8 sound profiles cleanly
+        var seenProfiles: Set<RetroAmbientAudio.Profile> = []
         for mode in ScreensaverMode.allCases {
-            _ = RetroAmbientAudio.Profile.forMode(mode)
+            seenProfiles.insert(RetroAmbientAudio.Profile.forMode(mode))
+        }
+        XCTAssertEqual(seenProfiles.count, 8)
+        XCTAssertEqual(RetroAmbientAudio.Profile.forMode(.adToasters), .toasters)
+        XCTAssertEqual(RetroAmbientAudio.Profile.forMode(.adBadDog), .baddog)
+        XCTAssertEqual(RetroAmbientAudio.Profile.forMode(.plus95Mystery), .mystery)
+
+        // Verify GPU Metal CRT Trinitron, VGA Shadow Mask, Sharp Bilinear, and Scale2x filter passes + custom SaverOptions
+        let customOpts = SaverOptions(
+            mazeTheme: .marble,
+            mazeOverlay: true,
+            pipeJoint: .ball,
+            pipeSurface: .candy,
+            toastDarkness: .burnt,
+            textSpin: .tumble,
+            textSurface: .solid,
+            flurryPreset: .fire
+        )
+        for filter in RetroFilterMode.allCases {
+            for mode: ScreensaverMode in [.osxFlurry, .maze3D, .pipes3D, .text3D] {
+                var ok = false
+                let v = Canvas { ctx, sz in
+                    ok = RetroMetalGL.draw(
+                        mode: mode,
+                        context: &ctx,
+                        size: sz,
+                        elapsed: 0.65,
+                        density: .normal,
+                        palette: .ega,
+                        hiDef: true,
+                        clockText: "",
+                        filterMode: filter,
+                        options: customOpts
+                    )
+                }
+                .frame(width: 480, height: 270)
+                let r = ImageRenderer(content: v)
+                r.scale = 1.0
+                XCTAssertNotNil(r.cgImage, "Metal filter \(filter.rawValue) failed for \(mode.rawValue)")
+                XCTAssertTrue(ok, "Expected Metal draw to handle \(mode.rawValue) with filter \(filter.rawValue)")
+            }
         }
 
-        // Verify GPU Metal CRT Trinitron, Sharp Bilinear, and Scale2x filter passes succeed cleanly
-        for filter in RetroFilterMode.allCases {
-            var ok = false
-            let v = Canvas { ctx, sz in
-                ok = RetroMetalGL.draw(
-                    mode: .osxFlurry,
-                    context: &ctx,
-                    size: sz,
-                    elapsed: 0.65,
+        // Verify 4:3 CRT framing + uniform SwiftUI Metal post-FX on 2D modes + Wingdings Flying Windows & Burnt Toasters
+        for mode: ScreensaverMode in [.win95FlyingWindows, .mystify, .bezier, .adToasters] {
+            for renderMode in RenderMode.allCases {
+                let v = StarfieldView(
+                    speed: .normal,
+                    paused: false,
+                    reduceMotion: false,
+                    mode: mode,
                     density: .normal,
                     palette: .ega,
-                    hiDef: true,
-                    clockText: "",
-                    filterMode: filter
+                    scanlines: false,
+                    clockFormat: .off,
+                    renderMode: renderMode,
+                    displayAspect: .crt4x3,
+                    filterMode: .crtShadowMask,
+                    saverOptions: customOpts,
+                    directMetalPresentation: false
                 )
+                .frame(width: 480, height: 270)
+                let r = ImageRenderer(content: v)
+                r.scale = 1.0
+                XCTAssertNotNil(r.cgImage, "4:3 + CRT Shadow Mask failed for \(mode.rawValue) (\(renderMode.rawValue))")
             }
-            .frame(width: 480, height: 270)
-            let r = ImageRenderer(content: v)
-            r.scale = 1.0
-            XCTAssertNotNil(r.cgImage, "Metal filter \(filter.rawValue) failed")
-            XCTAssertTrue(ok, "Expected Metal draw to handle osxFlurry with filter \(filter.rawValue)")
         }
 
         // Edge-case viewports & all 4 CRT phosphor palettes
